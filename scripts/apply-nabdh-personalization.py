@@ -28,13 +28,24 @@ bar_source = once(bar_source, "    private boolean centerTitleAndGlass;",
     }
 
     private void measureTitle(SimpleTextView title, int availableWidth, int heightSpec) {
-        if (centerTitleAndGlass) title.setWidthWrapContent(true);
-        title.measure(MeasureSpec.makeMeasureSpec(availableWidth, MeasureSpec.AT_MOST), heightSpec);
-        if (centerTitleAndGlass) {
-            // Recompute text drawing offsets for the final, wrapped width.
-            title.setWidthWrapContent(false);
-            title.measure(MeasureSpec.makeMeasureSpec(title.getMeasuredWidth(), MeasureSpec.EXACTLY), heightSpec);
+        CharSequence text = title.getText();
+        if (!centerTitleAndGlass || TextUtils.isEmpty(text)) {
+            title.measure(MeasureSpec.makeMeasureSpec(availableWidth, MeasureSpec.AT_MOST), heightSpec);
+            return;
         }
+        // SimpleTextView's wrap result omits the width of the Telegram
+        // status/emoji drawable. Reserve it before creating the final layout.
+        int insets = title.getPaddingLeft() + title.getPaddingRight()
+                + title.getRightDrawableWidth() + dp(2);
+        int textBudget = Math.max(0, availableWidth - insets);
+        float naturalWidth = android.text.Layout.getDesiredWidth(text, title.getTextPaint());
+        if (TextUtils.equals(text, "NabdhGram") && textBudget > 0 && naturalWidth > textBudget) {
+            int fitted = (int) Math.floor(title.getTextPaint().getTextSize() * textBudget / naturalWidth);
+            title.setTextSizePx(Math.max(dp(11), fitted));
+            naturalWidth = android.text.Layout.getDesiredWidth(text, title.getTextPaint());
+        }
+        int measured = Math.min(availableWidth, (int) Math.ceil(naturalWidth) + insets);
+        title.measure(MeasureSpec.makeMeasureSpec(measured, MeasureSpec.EXACTLY), heightSpec);
     }""", "centered title bounds")
 bar_source = once(bar_source, """                int menuWidth = menu != null ? menu.getMeasuredWidth() : 0;
                 int availableWidth;
@@ -70,6 +81,14 @@ bar_source = once(bar_source,
                 glassDrawable.setBounds(titleLeft, t, Math.max(titleLeft, titleRight), b);""",
     "align glass with the laid-out title")
 bar.write_text(bar_source, encoding="utf-8")
+dialogs_title = ui / "DialogsActivity.java"
+source = dialogs_title.read_text(encoding="utf-8")
+source = once(source, "            actionBar.getTitlesContainer().setTranslationX(dp(4));",
+    """            actionBar.getTitlesContainer().setTranslationX(
+                    org.telegram.ui.Components.NabdhHomePrefs.enabled(context, "center_title") ? 0 : dp(4));""",
+    "source title container alignment")
+dialogs_title.write_text(source, encoding="utf-8")
+
 
 for file, destination in [
     ("NabdhHomePrefs.java", "Components/NabdhHomePrefs.java"),
@@ -344,6 +363,10 @@ d = once(d,
         // Only the native main chat list owns these presentation controls.
         if (initialDialogsType == DIALOGS_TYPE_DEFAULT && !onlySelect && folderId == 0 && communityId == 0) {
             ''' + prefix + '''.applyTitle(actionBar, getContext());
+            if (hasMainTabs && actionBar.getTitlesContainer() != null) {
+                actionBar.getTitlesContainer().setTranslationX(
+                        ''' + prefix + '''.enabled(getContext(), "center_title") ? 0 : dp(4));
+            }
             updateStoriesVisibility(false);
             updateFloatingButtonVisibility(false);
             updateFilterTabs(true, false);

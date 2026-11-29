@@ -331,11 +331,11 @@ checks = {
     "compact Glass card text and height":
         "row.setMinimumHeight(dp(context, TextUtils.isEmpty(subtitle) ? 54 : 66))" in
             (ui / "Components/NabdhCompactSettings.java").read_text(encoding="utf-8")
-        and "summary.setTextSize(12);" in
+        and "summary.setTextSize(13);" in
             (ui / "Components/NabdhCompactSettings.java").read_text(encoding="utf-8"),
     "device default font preserves native weights, custom fonts keep headings": all(
         part in typefaces for part in (
-            'getString("font_family", "system-default")',
+            'getString("font_family", "noto-sans")',
             'boolean bold = userBold || nativeHeading;',
             'if (!"system-default".equals(family) || userBold)',
         )
@@ -370,9 +370,9 @@ checks = {
         'localeFilters += ["zz", "ar"]' in
         (root / "TMessagesProj_App/build.gradle").read_text(encoding="utf-8")
         and "<string name=\"NabdhGramSettingsTitle\">إعدادات نبض جرام</string>" in appearance_ar,
-    "NabdhGram settings spacing compacted":
+    "NabdhGram settings spacing keeps text inside the inset cards":
         "int pad = (int) (12 * context.getResources().getDisplayMetrics().density);" in settings
-        and "row.setPadding(dp(context, 14), dp(context, 9)," in
+        and "row.setPadding(dp(context, 22), dp(context, 10)," in
             (ui / "Components/NabdhCompactSettings.java").read_text(encoding="utf-8")
         and 'params.bottomMargin = dp(context, 16);' in
             (ui / "Components/NabdhCompactSettings.java").read_text(encoding="utf-8"),
@@ -431,7 +431,7 @@ checks = {
         name in typefaces for name in font_files if name != "NotoSansArabic.ttf"
     ) and "NabdhNotoFallback.createArabic(" in typefaces
       and '"noto-sans-arabic".equals(family)' in typefaces,
-    "native font choice restored on resume": "nabdhApplyVisibleFonts();" in launch and 'getString("font_family", "system-default")' in launch,
+    "native font choice restored on resume": "nabdhApplyVisibleFonts();" in launch and 'getString("font_family", "noto-sans")' in launch,
     "native font scan skips editors": "!(view instanceof android.widget.EditText)" in launch,
     "native font scan only when layout dirty": "nabdhFontLayoutListener = () -> nabdhFontDirty = true;" in launch,
     "font size and weight persisted with scope": all(
@@ -529,9 +529,9 @@ checks = {
     "custom bold font avoids stale mediumTypeface": 'if (!"system-default".equals(selectedFamily))' in typefaces
         and "getTypeface(TYPEFACE_ROBOTO_MEDIUM)" in typefaces,
     "composer refreshes text and hint typography": "nabdhRefreshComposerFont();" in composer
-        and "messageEditText.setTypeface(chosen, bold" in composer
-        and 'getString("font_family", "system-default")' in composer,
-    "font preference consumed by Telegram typeface resolver": 'getString("font_family", "system-default")' in typefaces
+        and "messageEditText.setTypeface(chosen);" in composer
+        and 'getString("font_family", "noto-sans")' in composer,
+    "font preference consumed by Telegram typeface resolver": 'getString("font_family", "noto-sans")' in typefaces
         and '"ReadexPro.ttf"' in typefaces
         and '"sans-serif".equals(family)' in typefaces
         and '"serif".equals(family)' in typefaces,
@@ -640,7 +640,7 @@ checks["global font renderer respects secondary explanatory labels"] = (
 checks["NabdhGram settings descriptions opt into readable body weight"] = (
     'summary.setTextColor(secondary);' in
         (ui / "Components/NabdhCompactSettings.java").read_text(encoding="utf-8")
-    and 'summary.setTextSize(12);' in
+    and 'summary.setTextSize(13);' in
         (ui / "Components/NabdhCompactSettings.java").read_text(encoding="utf-8")
 )
 checks["feature category explanations opt into readable body weight"] = (

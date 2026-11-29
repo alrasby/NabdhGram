@@ -68,8 +68,8 @@ public final class NabdhCompactSettings {
         title.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlueText));
         title.setGravity(LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT);
         if (Build.VERSION.SDK_INT >= 28) title.setAccessibilityHeading(true);
-        title.setPadding(dp(context, 10), dp(context, 16),
-                dp(context, 10), dp(context, 8));
+        title.setPadding(dp(context, 20), dp(context, 16),
+                dp(context, 20), dp(context, 8));
         parent.addView(title, new LinearLayout.LayoutParams(-1, -2));
     }
 
@@ -95,8 +95,8 @@ public final class NabdhCompactSettings {
         row.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setMinimumHeight(dp(context, TextUtils.isEmpty(subtitle) ? 54 : 66));
-        row.setPadding(dp(context, 14), dp(context, 9),
-                dp(context, 14), dp(context, 9));
+        row.setPadding(dp(context, 22), dp(context, 10),
+                dp(context, 22), dp(context, 10));
         row.setClickable(true);
         row.setFocusable(true);
         row.setContentDescription(TextUtils.isEmpty(subtitle) ? title : title + ". " + subtitle);
@@ -144,14 +144,18 @@ public final class NabdhCompactSettings {
         heading.setTextColor(primary);
         heading.setTextSize(15);
         heading.setGravity(rtl ? Gravity.RIGHT : Gravity.LEFT);
+        heading.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);
         heading.setTypeface(AndroidUtilities.getTypeface("fonts/rmedium.ttf"));
         text.addView(heading, new LinearLayout.LayoutParams(-1, -2));
 
         if (!TextUtils.isEmpty(subtitle)) {
             TextView summary = new TextView(context);
             summary.setText(subtitle);
-            summary.setTextSize(12);
+            summary.setTextSize(13);
+            summary.setTypeface(AndroidUtilities.getTypeface("fonts/rregular.ttf"));
+            summary.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);
             summary.setTextColor(secondary);
+            summary.setTag("nabdh:secondary-text");
             summary.setGravity(rtl ? Gravity.RIGHT : Gravity.LEFT);
             LinearLayout.LayoutParams summaryParams =
                     new LinearLayout.LayoutParams(-1, -2);

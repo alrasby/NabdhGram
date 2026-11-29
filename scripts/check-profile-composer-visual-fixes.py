@@ -56,7 +56,7 @@ check("messageEditText.getHintLayoutEx() != null" in composer
       "typeface refresh fails to recreate the cached Arabic hint StaticLayout")
 check("ThemeBind.textColor(messageEditText, Theme.key_chat_messagePanelText, resourcesProvider)" in composer
       and "nabdhRefreshComposerFont();" in composer
-      and "messageEditText.setTypeface(chosen, bold" in composer,
+      and "messageEditText.setTypeface(chosen);" in composer,
       "native live-theme binding or immediate font refresh changed")
 bot_menu = (ui / "bots/BotCommandsMenuView.java").read_text(encoding="utf-8")
 check("menuTextLayout.getLineLeft(0)" in bot_menu

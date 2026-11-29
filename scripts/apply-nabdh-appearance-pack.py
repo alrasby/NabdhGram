@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Install functional Appearance/Language groups and licensed original icon variants.
 
-This late overlay reuses Telegram theme, locale, launcher-icon and emoji paths;
+This late overlay reuses Telegram theme and emoji paths;
 the only new native integration is a safe notification smallIcon drawable swap.
 """
 from pathlib import Path
@@ -151,11 +151,6 @@ methods = r'''    private void nabdhAppearancePicker(Context context, String kin
                 R.drawable.settings_chat,
                 () -> nabdhAppearancePicker(context, NabdhAppearancePickerActivity.EMOJI_SETS));
         org.telegram.ui.Components.NabdhCompactSettings.row(context, content,
-                NabdhStrings.get(context, R.string.NabdhAppearanceLauncher),
-                NabdhStrings.get(context, R.string.NabdhAppearanceLauncherInfo),
-                R.drawable.settings_features,
-                () -> presentFragment(new ThemeActivity(ThemeActivity.THEME_TYPE_BASIC)));
-        org.telegram.ui.Components.NabdhCompactSettings.row(context, content,
                 NabdhStrings.get(context, R.string.NabdhAppearanceNotification),
                 NabdhStrings.get(context, R.string.NabdhAppearanceNotificationInfo),
                 R.drawable.nabdh_alt_ai,
@@ -168,11 +163,6 @@ methods = r'''    private void nabdhAppearancePicker(Context context, String kin
 
         org.telegram.ui.Components.NabdhCompactSettings.header(context, content,
                 NabdhStrings.get(context, R.string.NabdhAppearanceLanguageGroup));
-        org.telegram.ui.Components.NabdhCompactSettings.row(context, content,
-                NabdhStrings.get(context, R.string.NabdhAppearanceLanguage),
-                NabdhStrings.get(context, R.string.NabdhAppearanceLanguageInfo),
-                R.drawable.settings_language,
-                () -> presentFragment(new LanguageSelectActivity()));
         nabdhFeatureRow(context, content, 401);
         nabdhFeatureRow(context, content, 402);
 
@@ -192,14 +182,10 @@ messages = {
         "NabdhAppearanceIconPacksInfo": "Classic, Duotone, Linear or Bold for NabdhGram tools",
         "NabdhAppearanceEmojis": "Emoji set",
         "NabdhAppearanceEmojisInfo": "Original Telegram or Android system emojis",
-        "NabdhAppearanceLauncher": "App icon",
-        "NabdhAppearanceLauncherInfo": "Telegram's built-in launcher icon chooser",
         "NabdhAppearanceNotification": "Notification icon",
         "NabdhAppearanceNotificationInfo": "Independent monochrome status icon",
         "NabdhAppearanceThemesGroup": "Themes and colors",
-        "NabdhAppearanceLanguageGroup": "Language and content",
-        "NabdhAppearanceLanguage": "App language",
-        "NabdhAppearanceLanguageInfo": "Change Telegram's in-app interface language",
+        "NabdhAppearanceLanguageGroup": "Translation and voice",
         "NabdhAppearanceBackupGroup": "Settings backup",
     },
     "values-ar": {
@@ -208,14 +194,10 @@ messages = {
         "NabdhAppearanceIconPacksInfo": "الكلاسيكية، ثنائية اللون، الخطية أو المصمتة لأدوات نبض جرام",
         "NabdhAppearanceEmojis": "حزم الإيموجي",
         "NabdhAppearanceEmojisInfo": "إيموجي Telegram الأصلي أو نظام Android",
-        "NabdhAppearanceLauncher": "أيقونة التطبيق",
-        "NabdhAppearanceLauncherInfo": "اختيار الأيقونة عبر واجهة Telegram الحالية",
         "NabdhAppearanceNotification": "أيقونة الإشعارات",
         "NabdhAppearanceNotificationInfo": "أيقونة مستقلة وأحادية اللون لشريط الحالة",
         "NabdhAppearanceThemesGroup": "الثيمات والألوان",
-        "NabdhAppearanceLanguageGroup": "اللغة والمحتوى",
-        "NabdhAppearanceLanguage": "لغة التطبيق",
-        "NabdhAppearanceLanguageInfo": "تغيير لغة واجهة Telegram من داخل التطبيق",
+        "NabdhAppearanceLanguageGroup": "الترجمة والصوت",
         "NabdhAppearanceBackupGroup": "نسخ الإعدادات",
     }
 }
