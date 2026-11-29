@@ -781,8 +781,7 @@ for cell in ("typeCell[a]", "pasteCell", "shareCell"):
         raise SystemExit("Proxy editor action surface anchor changed: " + cell)
     # Let the native selector retain ownership in Classic. The shared rounded
     # drawable owns press feedback in the other styles.
-    source = source.replace(before, f"if (classic) {before}
-"
+    source = source.replace(before, f"if (classic) {before}\n"
                             + ("            " if cell == "typeCell[a]" else "        ")
                             + f"else org.telegram.ui.Components.NabdhGlassRowDecoration.applyCardStyle({cell}, true);", 1)
 proxy_editor.write_text(source, encoding="utf-8")

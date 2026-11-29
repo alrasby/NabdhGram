@@ -134,14 +134,14 @@ def main():
     }""", "native connection update")
     manager.write_text(source, encoding="utf-8")
 
-    proxy = java / "ui/ProxyListActivity.java"
-    source = proxy.read_text(encoding="utf-8")
-    source = once(source,
-        "proxyInfo.checking || SystemClock.elapsedRealtime() - proxyInfo.availableCheckTime < 2 * 60 * 1000",
-        "proxyInfo.checking || (proxyInfo.availableCheckTime != 0\n"
-        "                    && SystemClock.elapsedRealtime() - proxyInfo.availableCheckTime < 2 * 60 * 1000)",
-        "probe a new proxy immediately without changing the retry interval")
-    proxy.write_text(source, encoding="utf-8")
+    for file in ("ui/ProxyListActivity.java", "messenger/ProxyRotationController.java"):
+        proxy = java / file
+        source = once(proxy.read_text(encoding="utf-8"),
+            "proxyInfo.checking || SystemClock.elapsedRealtime() - proxyInfo.availableCheckTime < 2 * 60 * 1000",
+            "proxyInfo.checking || (proxyInfo.availableCheckTime != 0\n"
+            "                    && SystemClock.elapsedRealtime() - proxyInfo.availableCheckTime < 2 * 60 * 1000)",
+            f"{file}: probe a new proxy immediately without changing the retry interval")
+        proxy.write_text(source, encoding="utf-8")
     print("PASS: Android default-network handoffs feed native Telegram; proxy retries retain their existing interval")
 
 
