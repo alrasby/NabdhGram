@@ -58,7 +58,8 @@ public final class NabdhGlassRowDecoration extends RecyclerView.ItemDecoration {
                 || view instanceof org.telegram.ui.Cells.RadioCell
                 || view instanceof org.telegram.ui.Cells.TextColorCell
                 || view instanceof org.telegram.ui.Cells.CheckBoxCell
-                || view instanceof org.telegram.ui.Cells.TextCheckBoxCell;
+                || view instanceof org.telegram.ui.Cells.TextCheckBoxCell
+                || view instanceof org.telegram.ui.ProxyListActivity.TextDetailProxyCell;
     }
 
     public static boolean isGlassCard(View child) {
@@ -743,3 +744,45 @@ data_src = data_src.replace(legacy_hit, "nabdhToggleHit")
 data_settings.write_text(data_src, encoding="utf-8")
 
 print("NabdhGram Glass backgrounds installed on native settings and profile rows.")
+
+
+# The native proxy entry includes a status label and a separate edit button.
+# Apply the shared surface to it without changing either touch target.
+proxy_list = ui / "ProxyListActivity.java"
+source = proxy_list.read_text(encoding="utf-8")
+divider = "            canvas.drawLine(LocaleController.isRTL ? 0 : AndroidUtilities.dp(20), getMeasuredHeight() - 1, getMeasuredWidth() - (LocaleController.isRTL ? AndroidUtilities.dp(20) : 0), getMeasuredHeight() - 1, Theme.dividerPaint);"
+if source.count(divider) != 1:
+    raise SystemExit("Proxy row divider anchor changed")
+source = source.replace(divider, """            if (!org.telegram.ui.Components.NabdhGlassRowDecoration.isGlassCard(this)) {
+    """ + divider + """
+            }""", 1)
+proxy_list.write_text(source, encoding="utf-8")
+
+proxy_editor = ui / "ProxySettingsActivity.java"
+source = proxy_editor.read_text(encoding="utf-8")
+patches = (
+    ("        scrollView.setDrawBackground(true);",
+     """        boolean classic = org.telegram.ui.Components.NabdhAppearancePrefs.isClassic();
+        scrollView.setDrawBackground(classic);
+        if (!classic) {
+            frameLayout.setBackground(org.telegram.ui.Components.NabdhGlassRowDecoration.newOpaquePageBackground());
+        }"""),
+    ("            inputFieldsContainer.addView(container, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 64));",
+     """            org.telegram.ui.Components.NabdhGlassRowDecoration.applyCardStyle(container, true);
+            inputFieldsContainer.addView(container, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 64));"""),
+)
+for before, after in patches:
+    if source.count(before) != 1:
+        raise SystemExit("Proxy editor surface anchor changed: " + before)
+    source = source.replace(before, after, 1)
+for cell in ("typeCell[a]", "pasteCell", "shareCell"):
+    before = f"ThemeBind.selectorBackground({cell}, Theme.getSelectorDrawable(true), ThemeBind.of(Theme.key_windowBackgroundWhite), ThemeBind.of(Theme.key_listSelector));"
+    if source.count(before) != 1:
+        raise SystemExit("Proxy editor action surface anchor changed: " + cell)
+    # Let the native selector retain ownership in Classic. The shared rounded
+    # drawable owns press feedback in the other styles.
+    source = source.replace(before, f"if (classic) {before}
+"
+                            + ("            " if cell == "typeCell[a]" else "        ")
+                            + f"else org.telegram.ui.Components.NabdhGlassRowDecoration.applyCardStyle({cell}, true);", 1)
+proxy_editor.write_text(source, encoding="utf-8")

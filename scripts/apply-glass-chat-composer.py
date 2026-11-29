@@ -82,7 +82,7 @@ resume_replacement = """    // Read persisted typography for both the message an
         }
         String family = getContext().getSharedPreferences(
                 "nabdhgram_appearance", android.content.Context.MODE_PRIVATE)
-                .getString("font_family", "system-default");
+                .getString("font_family", "noto-sans");
         boolean bold = getContext().getSharedPreferences(
                 "nabdhgram_appearance", android.content.Context.MODE_PRIVATE)
                 .getBoolean("font_bold", false);
@@ -90,25 +90,16 @@ resume_replacement = """    // Read persisted typography for both the message an
         if (appearanceKey.equals(nabdhAppliedComposerFamily)) {
             return;
         }
-        android.graphics.Typeface chosen;
-        if ("system-default".equals(family)) {
-            chosen = android.graphics.Typeface.DEFAULT;
-        } else if ("sans-serif".equals(family) || "serif".equals(family)) {
-            chosen = android.graphics.Typeface.create(family, android.graphics.Typeface.NORMAL);
-        } else {
-            String filename = "vazirmatn".equals(family) ? "Vazirmatn.ttf"
-                    : "noto-sans-arabic".equals(family) ? "NotoSansArabic.ttf"
-                    : "tajawal".equals(family) ? "Tajawal.ttf"
-                    : "rubik".equals(family) ? "Rubik.ttf" : "ReadexPro.ttf";
-            chosen = org.telegram.messenger.AndroidUtilities.getTypeface("fonts/" + filename);
-        }
+        android.graphics.Typeface chosen = "system-default".equals(family)
+                ? android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT,
+                        bold ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL)
+                : org.telegram.messenger.AndroidUtilities.getTypeface("fonts/rregular.ttf");
         if (chosen != null) {
             // EditTextBoldCursor caches a hint StaticLayout created with old
             // glyph advances. A Typeface replacement alone leaves stale
             // advances in the hint, causing Arabic letters to overlap.
             final boolean hadHint = messageEditText.getHintLayoutEx() != null;
-            messageEditText.setTypeface(chosen, bold
-                    ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL);
+            messageEditText.setTypeface(chosen);
             if (hadHint) {
                 // Rebuild with the NEW paint, without changing user text.
                 messageEditText.setHintText("", false);

@@ -170,7 +170,7 @@ fields = """    // NabdhGram: weak tracking avoids retaining recycled chat cells
         try {
         android.content.SharedPreferences appearance =
                 getSharedPreferences("nabdhgram_appearance", MODE_PRIVATE);
-        final String family = appearance.getString("font_family", "system-default");
+        final String family = appearance.getString("font_family", "noto-sans");
         final int uiPercent = Math.max(85, Math.min(115,
                 appearance.getInt("ui_scale_percent", 100)));
         final boolean forceBold = appearance.getBoolean("font_bold", false);

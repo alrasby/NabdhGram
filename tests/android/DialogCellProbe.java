@@ -49,6 +49,7 @@ public final class DialogCellProbe extends Instrumentation {
                 } else {
                     exerciseCell();
                     exerciseCenteredTitle();
+                    exerciseProxySurface();
                 }
             } catch (Throwable error) {
                 failure[0] = error;
@@ -64,7 +65,7 @@ public final class DialogCellProbe extends Instrumentation {
         }
         if (failure[0] == null) {
             String success = phase == null
-                    ? "DIALOG_CELL_PASS: 500 gesture cycles, 500 render cycles, tray dispatch, native local action transitions encrypted Workspace, full centered title, offline WebView and Camera2 capture"
+                    ? "DIALOG_CELL_PASS: 500 gesture cycles, 500 render cycles, tray dispatch, native local action transitions encrypted Workspace, full centered title with status badge, proxy surface, offline WebView and Camera2 capture"
                     : "THEME_RESTART_PASS: " + phase;
             result.putString("stream", "\n" + success + "\n");
             finish(Activity.RESULT_OK, result);
@@ -84,12 +85,18 @@ public final class DialogCellProbe extends Instrumentation {
         for (int direction : new int[]{View.LAYOUT_DIRECTION_LTR, View.LAYOUT_DIRECTION_RTL}) {
             View bar = (View) actionBar.getConstructor(Context.class).newInstance(app);
             bar.setLayoutDirection(direction);
+            actionBar.getMethod("setUseContainerForTitles").invoke(bar);
             actionBar.getMethod("setCenterTitleAndGlass", boolean.class).invoke(bar, true);
             Object menu = actionBar.getMethod("createMenu").invoke(bar);
             Method add = menu.getClass().getMethod("addItemWithWidth", int.class, int.class, int.class);
             for (int i = 1; i <= 3; i++) add.invoke(menu, i, 0, Math.round(48 * density));
-            actionBar.getMethod("setTitle", CharSequence.class).invoke(bar, "NabdhGram");
-            int width = Math.round(324 * density);
+            android.graphics.drawable.Drawable status = new android.graphics.drawable.ColorDrawable(0xff007f80) {
+                @Override public int getIntrinsicWidth() { return Math.round(26 * density); }
+                @Override public int getIntrinsicHeight() { return Math.round(26 * density); }
+            };
+            actionBar.getMethod("setTitle", CharSequence.class, android.graphics.drawable.Drawable.class)
+                    .invoke(bar, "NabdhGram", status);
+            int width = Math.round(296 * density);
             bar.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
                     View.MeasureSpec.makeMeasureSpec(Math.round(56 * density), View.MeasureSpec.EXACTLY));
             bar.layout(0, 0, width, bar.getMeasuredHeight());
@@ -106,6 +113,35 @@ public final class DialogCellProbe extends Instrumentation {
             if (Math.abs(title.getLeft() + title.getRight() - width) > 2) {
                 throw new AssertionError("Title is not at the screen midpoint when room is available");
             }
+        }
+    }
+
+    private void exerciseProxySurface() throws Exception {
+        Context app = getTargetContext();
+        ClassLoader loader = app.getClassLoader();
+        Class<?> proxy = loader.loadClass("org.telegram.ui.ProxyListActivity");
+        Class<?> cell = loader.loadClass("org.telegram.ui.ProxyListActivity$TextDetailProxyCell");
+        Class<?> decoration = loader.loadClass("org.telegram.ui.Components.NabdhGlassRowDecoration");
+        Class<?> styles = loader.loadClass("org.telegram.ui.Components.NabdhAppearancePrefs");
+        Method setStyle = styles.getMethod("setUiStyle", Context.class, int.class);
+        int previous = (int) styles.getMethod("uiStyle").invoke(null);
+        View row = (View) cell.getConstructor(proxy, Context.class)
+                .newInstance(proxy.getConstructor().newInstance(), app);
+        Method style = decoration.getMethod("applyCardStyle", View.class);
+        Method isCard = decoration.getMethod("isGlassCard", View.class);
+        try {
+            setStyle.invoke(null, app, styles.getField("UI_CLASSIC").getInt(null));
+            style.invoke(null, row);
+            if ((boolean) isCard.invoke(null, row)) {
+                throw new AssertionError("Classic proxy row received a Glass card");
+            }
+            setStyle.invoke(null, app, styles.getField("UI_HYBRID").getInt(null));
+            style.invoke(null, row);
+            if (!(boolean) isCard.invoke(null, row)) {
+                throw new AssertionError("Proxy row did not receive the shared card surface");
+            }
+        } finally {
+            setStyle.invoke(null, app, previous);
         }
     }
 

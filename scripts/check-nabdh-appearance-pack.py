@@ -29,9 +29,11 @@ check("nabdhAppearanceLanguageMenu(context, content);" in page and
       "nabdhFeatureRow(context, content, 602);" in page and
       "nabdhFeatureRow(context, content, 603);" in page,
       "Appearance/Language must group existing live fonts, themes and backup")
-check("new ThemeActivity(ThemeActivity.THEME_TYPE_BASIC)" in page and
+check("R.string.NabdhAppearanceLauncher" not in page and
+      "R.string.NabdhAppearanceLanguageInfo" not in page and
+      "R.string.NabdhHOpenTranslation" in page and
       "new LanguageSelectActivity()" in page,
-      "app icon and language must reuse actual Telegram native destinations")
+      "hide redundant app icon/language rows and retain the translation entry")
 check("NabdhAppearancePickerActivity.ICON_PACKS" in page and
       "NabdhAppearancePickerActivity.EMOJI_SETS" in page and
       "NabdhAppearancePickerActivity.NOTIFICATION_ICON" in page,

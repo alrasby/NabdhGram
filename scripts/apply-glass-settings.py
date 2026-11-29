@@ -266,7 +266,7 @@ s = s.replace(anchor, anchor + """
             android.widget.RadioGroup choices = new android.widget.RadioGroup(context);
             choices.setOrientation(android.widget.RadioGroup.VERTICAL);
             android.content.SharedPreferences prefs = context.getSharedPreferences("nabdhgram_appearance", Context.MODE_PRIVATE);
-            String selectedFont = prefs.getString("font_family", "system-default");
+            String selectedFont = prefs.getString("font_family", "noto-sans");
             // Android's generic sans-serif is already the device-default
             // family: deduplicate its menu entry, migrate the old saved ID.
             if ("sans-serif".equals(selectedFont) || "dejavu-sans-condensed".equals(selectedFont)) {

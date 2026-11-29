@@ -20,7 +20,7 @@ bold_replacement = """    public static Typeface bold() {
         if (ApplicationLoader.applicationContext != null) {
             String selectedFamily = ApplicationLoader.applicationContext
                     .getSharedPreferences("nabdhgram_appearance", Context.MODE_PRIVATE)
-                    .getString("font_family", "system-default");
+                    .getString("font_family", "noto-sans");
             if (!"system-default".equals(selectedFamily)) {
                 Typeface chosenBold = getTypeface(TYPEFACE_ROBOTO_MEDIUM);
                 if (chosenBold != null) {
@@ -45,7 +45,7 @@ replacement = """    private static final java.util.HashMap<String, Typeface> na
             if (ApplicationLoader.applicationContext != null) {
                 String family = ApplicationLoader.applicationContext
                         .getSharedPreferences("nabdhgram_appearance", Context.MODE_PRIVATE)
-                        .getString("font_family", "system-default");
+                        .getString("font_family", "noto-sans");
                 // Old DejaVu selection must not survive app upgrades.
                 if ("dejavu-sans-condensed".equals(family)) {
                     family = "system-default";
