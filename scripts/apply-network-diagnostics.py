@@ -61,21 +61,25 @@ def main():
         ConnectivityManager.NetworkCallback callback = new ConnectivityManager.NetworkCallback() {
             private boolean validated;
 
-            @Override public void onAvailable(@NonNull Network network) {
+            @Override
+            public void onAvailable(@NonNull Network network) {
                 validated = false;
                 scheduleNabdhNetworkRefresh();
             }
 
-            @Override public void onLost(@NonNull Network network) {
+            @Override
+            public void onLost(@NonNull Network network) {
                 scheduleNabdhNetworkRefresh();
             }
 
-            @Override public void onLinkPropertiesChanged(@NonNull Network network,
+            @Override
+            public void onLinkPropertiesChanged(@NonNull Network network,
                     @NonNull android.net.LinkProperties properties) {
                 scheduleNabdhNetworkRefresh();
             }
 
-            @Override public void onCapabilitiesChanged(@NonNull Network network,
+            @Override
+            public void onCapabilitiesChanged(@NonNull Network network,
                     @NonNull NetworkCapabilities capabilities) {
                 lastKnownNetworkType = -1;
                 boolean nowValidated = capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED);
