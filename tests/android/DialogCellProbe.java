@@ -13,6 +13,7 @@ import android.os.SystemClock;
 import android.util.Log;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -25,7 +26,6 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import java.util.Arrays;
-import android.view.ViewGroup;
 
 /** Runs in the debug application's process and renders its actual DialogCell. */
 public final class DialogCellProbe extends Instrumentation {
@@ -179,6 +179,66 @@ public final class DialogCellProbe extends Instrumentation {
             if (Math.abs(title.getLeft() + title.getRight() - width) > 2) {
                 throw new AssertionError("Title is not at the screen midpoint when room is available");
             }
+        }
+        exerciseHomeConnectionTitle();
+    }
+
+    private void exerciseHomeConnectionTitle() throws Exception {
+        Context app = getTargetContext();
+        ClassLoader loader = app.getClassLoader();
+        Class<?> dialogs = loader.loadClass("org.telegram.ui.DialogsActivity");
+        Class<?> base = loader.loadClass("org.telegram.ui.ActionBar.BaseFragment");
+        Class<?> storiesClass = loader.loadClass("org.telegram.ui.Stories.DialogStoriesCell");
+        Class<?> strings = loader.loadClass("org.telegram.messenger.R$string");
+        Class<?> locale = loader.loadClass("org.telegram.messenger.LocaleController");
+        Object home = dialogs.getConstructor(Bundle.class).newInstance(new Bundle());
+        View toolbar = (View) dialogs.getMethod("createActionBar", Context.class).invoke(home, app);
+        Field toolbarField = base.getDeclaredField("actionBar");
+        toolbarField.setAccessible(true);
+        toolbarField.set(home, toolbar);
+        Class<?> actionBar = loader.loadClass("org.telegram.ui.ActionBar.ActionBar");
+        actionBar.getMethod("setTitle", CharSequence.class).invoke(toolbar, "NabdhGram");
+        actionBar.getMethod("setCenterTitleAndGlass", boolean.class).invoke(toolbar, true);
+        Object stories = storiesClass.getConstructor(Context.class, base, int.class, int.class)
+                .newInstance(app, home, 0, storiesClass.getField("TYPE_DIALOGS").getInt(null));
+        dialogs.getField("dialogStoriesCell").set(home, stories);
+        Field storiesSubtitle = storiesClass.getDeclaredField("subtitleOverlayContainer");
+        storiesSubtitle.setAccessible(true);
+        Field storiesTitleOverlay = storiesClass.getDeclaredField("hasOverlayText");
+        storiesTitleOverlay.setAccessible(true);
+        ViewGroup[] subtitles = {
+                (ViewGroup) actionBar.getMethod("getAdditionalSubTitleOverlayContainer").invoke(toolbar),
+                (ViewGroup) storiesSubtitle.get(stories),
+        };
+        Method update = dialogs.getMethod("setTitleOverlayText", String.class, int.class, Runnable.class);
+        Method getTitle = actionBar.getMethod("getTitle");
+        Method localized = locale.getMethod("getString", String.class, int.class);
+        int[] proxyClicks = {0};
+        Runnable openProxy = () -> proxyClicks[0]++;
+        for (String key : new String[]{"ConnectingToProxyWithDots", "Updating", "WaitingForNetwork", "Connecting"}) {
+            int id = strings.getField(key).getInt(null);
+            boolean canOpenProxy = key.startsWith("Connecting");
+            update.invoke(home, key, id, canOpenProxy ? openProxy : null);
+            if (!"NabdhGram".equals(getTitle.invoke(toolbar)) || storiesTitleOverlay.getBoolean(stories)) {
+                throw new AssertionError(key + " displaced the home title");
+            }
+            CharSequence expected = (CharSequence) localized.invoke(null, key, id);
+            for (ViewGroup subtitle : subtitles) {
+                int childCount = subtitle.getChildCount();
+                if (childCount == 0 || !android.text.TextUtils.equals(
+                        ((TextView) subtitle.getChildAt(childCount - 1)).getText(), expected)
+                        || subtitle.isClickable() != canOpenProxy) {
+                    throw new AssertionError(key + " is missing from the home connection subtitle");
+                }
+                if (canOpenProxy) {
+                    subtitle.performClick();
+                }
+            }
+        }
+        update.invoke(home, null, 0, null);
+        if (proxyClicks[0] != 4 || subtitles[0].isClickable() || subtitles[1].isClickable()
+                || !"NabdhGram".equals(getTitle.invoke(toolbar))) {
+            throw new AssertionError("Connected home header retained an obsolete proxy action");
         }
     }
 

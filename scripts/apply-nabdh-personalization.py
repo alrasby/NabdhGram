@@ -71,6 +71,16 @@ for view in ("titleTextView[i]", "subtitleTextView"):
         f"centerTitleAndGlass ? centeredTitleLeft({view}.getMeasuredWidth()) : textLeft",
         f"keep centered {view} clear of controls")
 bar_source = once(bar_source,
+    "            additionalSubTitleOverlayContainer.layout(textLeft, additionalTop + textTop, textLeft + additionalSubTitleOverlayContainer.getMeasuredWidth(), additionalTop + textTop + additionalSubTitleOverlayContainer.getMeasuredHeight());",
+    """            int subtitleWidth = additionalSubTitleOverlayContainer.getMeasuredWidth();
+            boolean centerConnection = centerTitleAndGlass && additionalSubTitleOverlayContainer.isNabdhConnectionSubtitle();
+            int subtitleLeft = centerConnection ? centeredTitleLeft(subtitleWidth) : textLeft;
+            if (additionalSubTitleOverlayContainer.isNabdhConnectionSubtitle()) {
+                additionalSubTitleOverlayContainer.setTranslationX(centerConnection ? 0 : dp(4));
+            }
+            additionalSubTitleOverlayContainer.layout(subtitleLeft, additionalTop + textTop, subtitleLeft + subtitleWidth, additionalTop + textTop + additionalSubTitleOverlayContainer.getMeasuredHeight());""",
+    "align home connection subtitle with the title")
+bar_source = once(bar_source,
     """                int titleLeft = (getWidth() - titleWidth) / 2 + Math.round(titleTextView[0].getTranslationX());
                 glassDrawable.setBounds(titleLeft, t, titleLeft + titleWidth, b);""",
     """                int titleCenter = titleTextView[0].getLeft()

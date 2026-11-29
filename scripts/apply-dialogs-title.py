@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
 """Brand Telegram's OWN two mutually animated title slots, without overlays.
 
-Keep upstream layout, alpha/scale/position, premium status and proxy handling.
-No forced title visibility, resume rebinding or stories layout translations.
+Keep the native title and show home connection states in its existing subtitle.
 """
 from pathlib import Path
 import sys
@@ -43,7 +42,80 @@ def main():
             float s = "NabdhGram".equals(actionBar.getTitle())
                     ? 1.0f : 0.4f + 0.6f * containersAlpha;""",
          "native main header title scale floor")
+    d = once(d,
+         """    @Override
+    public void setTitleOverlayText(String title, int titleId, Runnable action) {
+        super.setTitleOverlayText(title, titleId, action);""",
+         """    private CharSequence nabdhConnectionStatus;
+    private Runnable nabdhConnectionAction;
+
+    @Override
+    public void setTitleOverlayText(String title, int titleId, Runnable action) {
+        if (isMainDialogList() && !onlySelect && !inPreviewMode && folderId == 0 && communityId == 0) {
+            nabdhConnectionStatus = title == null ? null : LocaleController.getString(title, titleId);
+            nabdhConnectionAction = action;
+            if (actionBar != null) {
+                actionBar.setNabdhConnectionStatus(nabdhConnectionStatus, action);
+            }
+            if (dialogStoriesCell != null) {
+                dialogStoriesCell.setNabdhConnectionStatus(nabdhConnectionStatus, action);
+            }
+            return;
+        }
+        super.setTitleOverlayText(title, titleId, action);""",
+         "keep the home title during Telegram connection updates")
+    d = once(d,
+         "        dialogStoriesCell.setActionBar(actionBar);",
+         """        dialogStoriesCell.setActionBar(actionBar);
+        if (nabdhConnectionStatus != null) {
+            actionBar.setNabdhConnectionStatus(nabdhConnectionStatus, nabdhConnectionAction);
+            dialogStoriesCell.setNabdhConnectionStatus(nabdhConnectionStatus, nabdhConnectionAction);
+        }""",
+         "restore an active connection status after the stories header is created")
     dialogs.write_text(d, encoding="utf-8")
+
+    action_bar = ui / "ActionBar/ActionBar.java"
+    a = action_bar.read_text(encoding="utf-8")
+    a = once(a, "    public FrameLayout getAdditionalSubTitleOverlayContainer() {",
+             """    public void setNabdhConnectionStatus(CharSequence status, Runnable action) {
+        if (additionalSubTitleOverlayContainer != null) {
+            additionalSubTitleOverlayContainer.setNabdhConnectionStatus(status, action);
+        }
+    }
+
+    public FrameLayout getAdditionalSubTitleOverlayContainer() {""", "toolbar subtitle connection route")
+    action_bar.write_text(a, encoding="utf-8")
+
+    subtitle = ui / "ActionBar/ActionBarAnimatedSubtitleOverlayContainer.java"
+    sub = subtitle.read_text(encoding="utf-8")
+    sub = once(sub, "    public void setText(CharSequence text, boolean animated) {",
+             """    private boolean nabdhConnectionSubtitle;
+    private CharSequence nabdhConnectionStatus;
+
+    public boolean isNabdhConnectionSubtitle() {
+        return nabdhConnectionSubtitle;
+    }
+
+    public void setNabdhConnectionStatus(CharSequence status, Runnable action) {
+        nabdhConnectionSubtitle = true;
+        boolean canOpenProxy = !TextUtils.isEmpty(status) && action != null;
+        setOnClickListener(canOpenProxy ? view -> action.run() : null);
+        setClickable(canOpenProxy);
+        setFocusable(canOpenProxy);
+        if (!TextUtils.equals(nabdhConnectionStatus, status)) {
+            nabdhConnectionStatus = status;
+            setText(status, true);
+        }
+    }
+
+    public void setText(CharSequence text, boolean animated) {""", "native animated connection subtitle")
+    sub = once(sub, "        overlayTextView.setText(text);",
+               """        if (nabdhConnectionSubtitle) {
+            overlayTextView.setSingleLine(true);
+            overlayTextView.setEllipsize(TextUtils.TruncateAt.END);
+        }
+        overlayTextView.setText(text);""", "bound long translated connection states")
+    subtitle.write_text(sub, encoding="utf-8")
 
     # Preserve Telegram's ORIGINAL ImageView type, native
     # translation, visibility, alpha and scale. The previous TextView with
@@ -52,6 +124,12 @@ def main():
     # the wordmark in the same animated slot at its text-appropriate width.
     stories = ui / "Stories/DialogStoriesCell.java"
     s = stories.read_text(encoding="utf-8")
+    s = once(s, "    public void setTitleOverlayText(String titleOverlayText, int textId) {",
+             """    public void setNabdhConnectionStatus(CharSequence status, Runnable action) {
+        subtitleOverlayContainer.setNabdhConnectionStatus(status, action);
+    }
+
+    public void setTitleOverlayText(String titleOverlayText, int textId) {""", "stories subtitle connection route")
     # The original logo ImageView was allowed to shrink into a tiny emblem.
     # The text replacement must stay readable even when Telegram changes
     # scaleX/scaleY during a stories-to-toolbar transition. Keep this within
