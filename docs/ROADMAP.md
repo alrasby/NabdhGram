@@ -105,7 +105,7 @@ Owner approved all fifteen workstreams below. This is planned scope, not impleme
 | 4 | Nabdh Smart Contacts | Favorites, encrypted local notes, categories and follow-up shortcuts. |
 | 5 | Nabdh Smart Search | Arabic-aware search, date/sender/file filters, in-chat search and richer File Finder; semantic retrieval subject to compliance review. |
 | 6 | Nabdh Smart Reminders | Reply/chat reminders, snooze, recurrence, unified center and contextual chat-card actions. |
-| 7 | Nabdh Privacy Center | Locked chats, notification previews, sessions, permissions and recents protection. |
+| 7 | Nabdh Privacy Center | Locked chats, notification previews, sessions, permissions, recents protection and Visibility Privacy for stories and chats. |
 | 8 | Nabdh Smart Replies | Custom quick replies, templates, text shortcuts and categories without mandatory AI. |
 | 9 | Focus Lens 2.0 | Local rule-based extraction of dates, questions, links, files, tasks and decisions with source navigation. |
 | 10 | Message Workspace | Notes, tasks, checklists, deadlines and source-message links. |
@@ -113,7 +113,7 @@ Owner approved all fifteen workstreams below. This is planned scope, not impleme
 | 12 | NabdhShield 2.0 | Suspicious links, pre-open file checks, misleading extensions, scam signals, trustworthy permitted hash sources and reduced false positives. |
 | 13 | Voice Clarity | Playback clarity, leveling, noise reduction, speech enhancement and speed controls. |
 | 14 | Media Guardian | Metadata privacy, optional location removal on sharing, cache and duplicate management, local media privacy. |
-| 15 | Network Intelligence | Allowed transfer optimization, data controls, connection-aware downloads, caching and background battery efficiency. |
+| 15 | Network Intelligence | Client-side download and upload optimization within Telegram limits, data controls, connection-aware transfers, caching and background battery efficiency. |
 
 ### Delivery sequence
 1. Translate, Forward Pro, Smart Replies.
@@ -124,6 +124,19 @@ Owner approved all fifteen workstreams below. This is planned scope, not impleme
 6. Regression, security, performance, physical-device testing and signed release.
 
 Smart Alerts remains in scope through contextual notifications and reminders. Preserve Arabic/English and RTL, native UI integration, accessibility, local-first privacy, and no mandatory paid services. Hide unfinished features. Verify existing native capabilities before implementation; respect Telegram API, licensing and Google Play rules. Measure memory, battery, responsiveness and false positives where applicable. No feature is shipped until tested in a downloadable build.
+
+### Approved v1.5 refinements — 2026-11-29
+
+**Visibility Privacy (Nabdh Privacy Center, batch 4)**
+
+- Provide a dedicated entry in the Privacy Center, independent of Smart View. Expose Telegram's existing last-seen/online rules and exact read-time privacy for eligible private chats. Preserve normal read receipts, typing indicators and auto-delete behavior.
+- Expose [Telegram's official Story Stealth Mode](https://core.telegram.org/api/stories#stealth-mode) for eligible Premium accounts. Activate it only on explicit user action. Display the remaining duration and cooldown from the server and explain that story replies and reactions reveal the viewer. Follow the [Telegram API Terms](https://core.telegram.org/api/terms).
+- Verify with two accounts that the story viewer list follows Telegram's rules during the active window and after it expires, that Premium eligibility and cooldown are respected, and that normal chat receipts and typing still work.
+
+**Network Intelligence (batch 5)**
+
+- Improve the native file transfer pipeline for downloads and uploads. Prioritize user-requested transfers, adapt concurrency to connection quality and Telegram configuration, and reuse completed parts where the protocol allows. Observe Premium entitlements, file limits and server retry delays in both directions. See [Telegram file transfer documentation](https://core.telegram.org/api/files).
+- Compare download and upload completion times before and after on the same files and comparable account and network conditions, using Wi-Fi and mobile data. Cover weak connections and reconnects across multiple Android versions and device manufacturers. Verify successful completion, file integrity, and absence of material regressions in battery or data use before claiming a speed improvement.
 
 ### NabdhAI — deferred independent research
 Owner explicitly deferred NabdhAI on 2026-11-24 to study a distinctive, correct implementation. Retain the research scope (advanced AI summaries, semantic retrieval, task/decision extraction and optional on-device models), but exclude AI-dependent functionality from mandatory v1.5 release gates until separately approved. Keep unfinished AI UI hidden. Local execution alone does not establish Telegram API compliance; review applicable terms, data permissions, privacy, licensing, model quality, device compatibility and resource costs before implementation. Do not remove existing approved research plans or claim AI is shipped.
