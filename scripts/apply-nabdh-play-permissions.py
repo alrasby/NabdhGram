@@ -1,45 +1,50 @@
 #!/usr/bin/env python3
-"""Minimize Play-only Release permissions without changing working Debug builds.
-
-Google Play disallows ordinary messaging apps using REQUEST_INSTALL_PACKAGES
-for self-updates. READ_CALL_LOG is restricted to qualifying default dialer
-apps; Telegram's outgoing/in-app VoIP does not require a full device call log.
-Only run after the overlay checks, and before signed Release manifest merging.
-"""
+"""Separate the Google Play bundle's install policy from the direct APK."""
 from pathlib import Path
 import sys
 import xml.etree.ElementTree as ET
 
-EXPECTED = {
-    "TMessagesProj/src/main/AndroidManifest.xml":
-        ('    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />\n',),
-    "TMessagesProj/config/release/AndroidManifest_SDK23.xml":
-        ('    <uses-permission android:name="android.permission.READ_CALL_LOG" />\n',),
-}
-DANGEROUS = ("REQUEST_INSTALL_PACKAGES", "READ_CALL_LOG")
+ANDROID = "http://schemas.android.com/apk/res/android"
+TOOLS = "http://schemas.android.com/tools"
+NAME = "{" + ANDROID + "}name"
+INSTALL = "android.permission.REQUEST_INSTALL_PACKAGES"
+CALL_LOG = "android.permission.READ_CALL_LOG"
+
+
+def permissions(path):
+    return {
+        node.get(NAME)
+        for node in ET.parse(path).getroot()
+        if node.tag in ("uses-permission", "uses-permission-sdk-23")
+    }
 
 
 def apply(root):
-    for path, removals in EXPECTED.items():
-        file = root / path
-        data = file.read_text(encoding="utf-8")
-        for unwanted in removals:
-            if data.count(unwanted) != 1:
-                raise SystemExit("Release permission overlay upstream drift: " + path)
-            data = data.replace(unwanted, "", 1)
-        # Validate the file before overwriting, even if build checks are skipped.
-        ET.fromstring(data)
-        file.write_text(data, encoding="utf-8")
-    for rel in ("TMessagesProj/src/main/AndroidManifest.xml",
-                "TMessagesProj/config/release/AndroidManifest.xml",
-                "TMessagesProj/config/release/AndroidManifest_SDK23.xml"):
-        tree = ET.parse(root / rel)
-        permissions = [node.get("{http://schemas.android.com/apk/res/android}name", "")
-                       for node in tree.getroot().findall("uses-permission")]
-        for banned in DANGEROUS:
-            if "android.permission." + banned in permissions:
-                raise SystemExit("Play Release contains restricted permission: " + banned)
-    print("PASS: Play Release permission policy: no app-install or call-log scope")
+    library = root / "TMessagesProj"
+    main_manifest = library / "src/main/AndroidManifest.xml"
+    release_manifest = library / "config/release/AndroidManifest.xml"
+    sdk23_manifest = library / "config/release/AndroidManifest_SDK23.xml"
+    play_manifest = root / "TMessagesProj_App/src/bundleAfatRelease/AndroidManifest.xml"
+    if INSTALL not in permissions(main_manifest) or CALL_LOG in permissions(main_manifest):
+        raise SystemExit("Unexpected install or call-log declarations in upstream main manifest")
+    if CALL_LOG in permissions(release_manifest):
+        raise SystemExit("Unexpected call-log declaration in upstream release manifest")
+    line = f'    <uses-permission android:name="{CALL_LOG}" />\n'
+    data = sdk23_manifest.read_text(encoding="utf-8")
+    if data.count(line) != 1 or play_manifest.exists():
+        raise SystemExit("Pinned release permission layout changed")
+    data = data.replace(line, "", 1)
+    ET.fromstring(data)
+    sdk23_manifest.write_text(data, encoding="utf-8")
+    play_manifest.parent.mkdir(parents=True, exist_ok=True)
+    play_manifest.write_text(
+        f'<manifest xmlns:android="{ANDROID}" xmlns:tools="{TOOLS}">\n'
+        f'    <uses-permission android:name="{INSTALL}" tools:node="remove" />\n'
+        f'    <uses-permission android:name="{CALL_LOG}" tools:node="remove" />\n'
+        '</manifest>\n',
+        encoding="utf-8",
+    )
+    print("PASS: direct APK retains Android installer permission; only Play flavor removes it")
 
 
 if __name__ == "__main__":

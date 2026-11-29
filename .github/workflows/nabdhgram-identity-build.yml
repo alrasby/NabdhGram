@@ -523,6 +523,7 @@ jobs:
         run: |
           set -euo pipefail
           python3 nabdhgram/scripts/apply-nabdh-v1-signatures.py Telegram-upstream
+          python3 nabdhgram/scripts/apply-nabdh-apk-attachments.py Telegram-upstream
           python3 nabdhgram/scripts/apply-nabdh-v1-hierarchy.py Telegram-upstream
           python3 nabdhgram/scripts/apply-nabdh-voice-clarity.py Telegram-upstream
           python3 nabdhgram/scripts/apply-nabdh-settings-order.py Telegram-upstream
@@ -856,13 +857,13 @@ jobs:
         run: |
           set -euo pipefail
           python3 nabdhgram/scripts/configure-release-signing.py Telegram-upstream
-          # The previous owner-signed 13.2.2 APK used 73039. Bump the same
+          # The previous owner-signed 13.2.2 APK used 73049. Bump the same
           # Gradle input for both the APK and Play AAB so either can upgrade.
           properties=Telegram-upstream/gradle.properties
           grep -qx 'APP_VERSION_CODE=7303' "$properties"
-          sed -i 's/^APP_VERSION_CODE=7303$/APP_VERSION_CODE=7304/' "$properties"
-          grep -qx 'APP_VERSION_CODE=7304' "$properties"
-      - name: Enforce Google Play Release-only sensitive-permission policy
+          sed -i 's/^APP_VERSION_CODE=7303$/APP_VERSION_CODE=7305/' "$properties"
+          grep -qx 'APP_VERSION_CODE=7305' "$properties"
+      - name: Apply direct APK and Google Play permission policies
         if: ${{ inputs.release_mode }}
         shell: bash
         run: |
@@ -992,10 +993,14 @@ jobs:
             exit 1
           fi
           if [[ "${{ inputs.release_mode }}" == "true" ]]; then
-            ! grep -E "uses-permission: name='android.permission.(REQUEST_INSTALL_PACKAGES|READ_CALL_LOG)'" apk-permissions.txt || {
-              echo "::error::Restricted Play installation/call-log permission in signed APK"
+            grep -Fxq "uses-permission: name='android.permission.REQUEST_INSTALL_PACKAGES'" apk-permissions.txt || {
+              echo "::error::Direct signed APK cannot send user-selected APKs to the Android installer"
               exit 1
             }
+            if grep -Fq "android.permission.READ_CALL_LOG" apk-permissions.txt; then
+              echo "::error::Unexpected call-log access in direct signed APK"
+              exit 1
+            fi
           fi
           "$APKSIGNER" verify --verbose --print-certs "$APK" > apk-signature.txt
           if [[ "${{ inputs.release_mode }}" == "true" ]]; then

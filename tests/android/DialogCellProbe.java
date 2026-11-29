@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.app.Instrumentation;
 import android.content.Context;
 import android.content.Intent;
+import android.net.Uri;
 import android.webkit.WebView;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
@@ -50,6 +51,7 @@ public final class DialogCellProbe extends Instrumentation {
                     exerciseCell();
                     exerciseCenteredTitle();
                     exerciseProxySurface();
+                    exerciseApkAttachment();
                 }
             } catch (Throwable error) {
                 failure[0] = error;
@@ -65,13 +67,77 @@ public final class DialogCellProbe extends Instrumentation {
         }
         if (failure[0] == null) {
             String success = phase == null
-                    ? "DIALOG_CELL_PASS: 500 gesture cycles, 500 render cycles, tray dispatch, native local action transitions encrypted Workspace, full centered title with status badge, proxy surface, offline WebView and Camera2 capture"
+                    ? "DIALOG_CELL_PASS: 500 gesture cycles, 500 render cycles, tray dispatch, native local action transitions encrypted Workspace, full centered title with status badge, proxy surface, APK installer intent, offline WebView and Camera2 capture"
                     : "THEME_RESTART_PASS: " + phase;
             result.putString("stream", "\n" + success + "\n");
             finish(Activity.RESULT_OK, result);
         } else {
             result.putString("stream", "\nDIALOG_CELL_FAIL: " + Log.getStackTraceString(failure[0]));
             finish(Activity.RESULT_CANCELED, result);
+        }
+    }
+
+    private static final class ApkSourceActivity extends Activity {
+        Intent opened;
+
+        ApkSourceActivity(Context context) {
+            attachBaseContext(context);
+        }
+
+        @Override public void startActivityForResult(Intent intent, int requestCode) {
+            if (opened != null) {
+                throw new AssertionError("Attachment started more than one activity");
+            }
+            opened = intent;
+        }
+    }
+
+    private void exerciseApkAttachment() throws Exception {
+        Context app = getTargetContext();
+        if (!app.getPackageManager().canRequestPackageInstalls()) {
+            throw new AssertionError("Direct APK test requires the Android install-source app-op");
+        }
+        File cache = new File(app.getFilesDir(), "cache");
+        if (!cache.isDirectory() && !cache.mkdirs()) {
+            throw new AssertionError("Could not create attachment fixture directory");
+        }
+        ClassLoader loader = app.getClassLoader();
+        Class<?> utilities = loader.loadClass("org.telegram.messenger.AndroidUtilities");
+        Class<?> theme = loader.loadClass("org.telegram.ui.ActionBar.Theme$ResourcesProvider");
+        Method openForView = utilities.getMethod("openForView", File.class, String.class,
+                String.class, Activity.class, theme, boolean.class);
+        File attachment = File.createTempFile("installer-attachment-", ".bin", cache);
+        try {
+            try (FileOutputStream output = new FileOutputStream(attachment)) {
+                output.write(0x50);
+            }
+            ApkSourceActivity source = new ApkSourceActivity(app);
+            if (!(boolean) openForView.invoke(null, attachment, "fixture.APK",
+                    "application/octet-stream", source, null, false)) {
+                throw new AssertionError("Generic-MIME APK was not handled");
+            }
+            Intent opened = source.opened;
+            Uri uri = opened == null ? null : opened.getData();
+            if (uri == null || !Intent.ACTION_VIEW.equals(opened.getAction())
+                    || !"application/vnd.android.package-archive".equals(opened.getType())
+                    || !"content".equals(uri.getScheme())
+                    || !(app.getPackageName() + ".provider").equals(uri.getAuthority())
+                    || (opened.getFlags() & Intent.FLAG_GRANT_READ_URI_PERMISSION) == 0
+                    || (opened.getFlags() & Intent.FLAG_GRANT_WRITE_URI_PERMISSION) != 0) {
+                throw new AssertionError("Direct APK was not passed to Android as a read-only package archive");
+            }
+            try (InputStream input = app.getContentResolver().openInputStream(uri)) {
+                if (input == null || input.read() != 0x50) {
+                    throw new AssertionError("The installer URI does not expose the selected attachment");
+                }
+            }
+            ApkSourceActivity restricted = new ApkSourceActivity(app);
+            if (!(boolean) openForView.invoke(null, attachment, "fixture.apk",
+                    "application/octet-stream", restricted, null, true) || restricted.opened != null) {
+                throw new AssertionError("Restricted attachments must never launch the installer");
+            }
+        } finally {
+            attachment.delete();
         }
     }
 
