@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Generated-native appearance acceptance checks; no fake packs or emoji choices."""
+import re
 import sys
 from pathlib import Path
 import xml.etree.ElementTree as ET
@@ -89,13 +90,18 @@ check(notification_icon.exists() and ET.parse(notification_icon).getroot().tag =
 for language in ("values","values-ar"):
     f = root / "res" / language / "nabdh_appearance_pack.xml"
     check(f.exists(), "appearance strings absent in " + language)
-    labels = {node.get("name"): node.text for node in ET.parse(f).getroot()}
-    if language == "values":
-        raw = f.read_text(encoding="utf-8")
-        check("Telegram\\'s" in raw and "Telegram's" not in raw,
-              "Android AAPT requires escaped apostrophes in generated English strings")
-    check(len(labels) == 14 and len(set(labels)) == 14 and
-          all(value for value in labels.values()), "incomplete " + language + " label list")
+    nodes = list(ET.parse(f).getroot())
+    labels = {node.get("name"): node.text for node in nodes}
+    expected = {
+        "NabdhAppearance" + suffix for suffix in (
+            "TextIcons", "IconPacks", "IconPacksInfo", "Emojis", "EmojisInfo",
+            "Notification", "NotificationInfo", "ThemesGroup", "LanguageGroup", "BackupGroup",
+        )
+    }
+    check(set(labels) == expected and len(nodes) == len(expected) and
+          all(value for value in labels.values()), "incorrect " + language + " label list")
+    check(all(not re.search(r"(?<!\\)'", value) for value in labels.values()),
+          "Android AAPT requires escaped apostrophes in generated strings")
 check("AlarmManager" not in picker and "READ_CONTACTS" not in picker and
       "sendMessage(" not in picker,
       "appearance screen cannot monitor chats or trigger send operations")
