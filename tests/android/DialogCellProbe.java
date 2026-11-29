@@ -50,7 +50,6 @@ public final class DialogCellProbe extends Instrumentation {
                     exerciseCell();
                     exerciseCenteredTitle();
                     exerciseProxySurface();
-                    exerciseHomeConnectionTitle();
                 }
             } catch (Throwable error) {
                 failure[0] = error;
@@ -115,6 +114,7 @@ public final class DialogCellProbe extends Instrumentation {
                 throw new AssertionError("Title is not at the screen midpoint when room is available");
             }
         }
+        exerciseHomeConnectionTitle();
     }
 
     private void exerciseHomeConnectionTitle() throws Exception {
