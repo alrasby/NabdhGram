@@ -32,6 +32,11 @@ def check_archive(path):
                          "base/dex/classes.dex"):
             if required not in names:
                 raise ValueError("Missing mandatory Android bundle entry: " + required)
+        manifest = archive.read("base/manifest/AndroidManifest.xml")
+        # Bundle manifests encode permission names as UTF-8 strings in protobuf.
+        for permission in (b"REQUEST_INSTALL_PACKAGES", b"READ_CALL_LOG"):
+            if b"android.permission." + permission in manifest:
+                raise ValueError("Restricted Play permission: " + permission.decode("ascii"))
         if not any(n.startswith("base/lib/arm64-v8a/") for n in names):
             raise ValueError("Play bundle missing ARM64 shared libraries")
         if not any(n.startswith("base/lib/armeabi-v7a/") for n in names):

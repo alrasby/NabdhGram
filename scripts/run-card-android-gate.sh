@@ -71,10 +71,12 @@ if [[ -n "$TARGET_APK" ]]; then
   adb shell dumpsys gfxinfo "$TARGET_PACKAGE" > "$OUT/runtime-idle-gfxinfo.txt"
   adb shell dumpsys batterystats --charged "$TARGET_PACKAGE" > "$OUT/runtime-batterystats.txt"
   awk '/TOTAL PSS:/ {print FILENAME ": " $0}' "$OUT"/runtime-*-meminfo.txt
+  adb shell appops set "$TARGET_PACKAGE" REQUEST_INSTALL_PACKAGES allow
   set +e
   timeout 180 adb shell am instrument -w -r "$PKG/.DialogCellProbe" | tee "$OUT/dialog-android.log"
   status=$?
   set -e
+  adb shell appops set "$TARGET_PACKAGE" REQUEST_INSTALL_PACKAGES default
   for f in dialog-rest dialog-right dialog-left dialog-rest-after; do
     adb exec-out run-as net.nabdhserv.nabdhgram cat "files/$f.png" > "$OUT/$f.png" || true
   done
