@@ -370,9 +370,9 @@ checks = {
         'localeFilters += ["zz", "ar"]' in
         (root / "TMessagesProj_App/build.gradle").read_text(encoding="utf-8")
         and "<string name=\"NabdhGramSettingsTitle\">إعدادات نبض جرام</string>" in appearance_ar,
-    "NabdhGram settings spacing compacted":
+    "NabdhGram settings spacing keeps text inside the inset cards":
         "int pad = (int) (12 * context.getResources().getDisplayMetrics().density);" in settings
-        and "row.setPadding(dp(context, 14), dp(context, 9)," in
+        and "row.setPadding(dp(context, 22), dp(context, 10)," in
             (ui / "Components/NabdhCompactSettings.java").read_text(encoding="utf-8")
         and 'params.bottomMargin = dp(context, 16);' in
             (ui / "Components/NabdhCompactSettings.java").read_text(encoding="utf-8"),
