@@ -89,9 +89,19 @@ for name in ("shield","privacy","productivity","language","network","ai",
     attr = "{http://schemas.android.com/apk/res/android}pathData"
     check(len(pulse) == 4 and len({p.get(attr) for p in pulse}) == 4,
           "Pulse Glass layered artwork incomplete: " + name)
+    ns = "{http://schemas.android.com/apk/res/android}"
+    check(pulse[0].get(ns + "fillColor") == "#FF123E49" and
+          pulse[1].get(ns + "strokeColor") == "#FFD5EFF1" and
+          pulse[2].get(ns + "strokeColor") == "#FF009AA6" and
+          pulse[3].get(ns + "strokeColor") == "#FFE5FCFF",
+          "Pulse Glass single-frame signature colors missing: " + name)
     base_icon = ET.parse(root / "res/drawable" / ("nabdh_alt_" + name + ".xml")).getroot()
     check(pulse[-1].get(attr) not in {p.get(attr) for p in base_icon},
           "Pulse Glass must have original glyph geometry: " + name)
+check("image.clearColorFilter();" in prefs and "image.setColorFilter(accent);" in prefs and
+      "NabdhAppearancePrefs.applyIconTint(this, current, accent);" in renderer and
+      "NabdhAppearancePrefs.applyIconTint(image, current," in picker,
+      "Pulse Glass signature colors must survive initial render, refresh and preview")
 notification_icon = root / "res/drawable/nabdh_notification_symbol.xml"
 check(notification_icon.exists() and ET.parse(notification_icon).getroot().tag == "vector",
       "no valid local status-bar icon")

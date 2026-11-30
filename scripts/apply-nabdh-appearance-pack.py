@@ -99,9 +99,9 @@ for style, fill_alpha, outer_width, detail_width in (
             '</vector>\n', encoding="utf-8")
 
 # Nabdh Pulse Glass: distinct glyph geometry, not a restyled copy of the
-# original 11 paths. A split rounded frame and asymmetric pulse notch form
-# the family signature. Alpha-only vector layers preserve the renderer's
-# theme-driven tint, without bitmap assets, external fonts or dependencies.
+# original 11 paths. One rounded square uses a silver upper-left edge,
+# turquoise lower-right edge and a small integrated pulse notch. Fixed
+# signature colors are intentionally retained by the icon renderer.
 pulse_glyphs = {
     "shield": "M12,5 L17.5,7.4 L17,12.7 Q16.6,15.5 12,18 Q7.4,15.5 7,12.7 L6.5,7.4 Z M9,11.8 L11.2,14 L15,9.5",
     "privacy": "M6,12 Q12,5.5 18,12 Q12,18.5 6,12 Z M10,12 A2,2 0 1,0 14,12 A2,2 0 1,0 10,12 M6,18 L18,6",
@@ -117,7 +117,9 @@ pulse_glyphs = {
 }
 if set(pulse_glyphs) != set(vectors):
     raise SystemExit("Pulse Glass icon inventory mismatch")
-pulse_frame = "M3,10 L3,7 Q3,3 7,3 L15,3 M21,14 L21,17 Q21,21 17,21 L9,21 M3,14 L3,17 Q3,21 7,21 M21,10 L21,7 Q21,3 17,3"
+pulse_surface = "M1.8,7 Q1.8,1.8 7,1.8 L17,1.8 Q22.2,1.8 22.2,7 L22.2,17 Q22.2,22.2 17,22.2 L7,22.2 Q1.8,22.2 1.8,17 Z"
+pulse_silver_edge = "M1.8,12 L1.8,7 Q1.8,1.8 7,1.8 L13.5,1.8 L15,1.8 L16,3.5 L17,1.8 Q22.2,1.8 22.2,7 L22.2,8"
+pulse_teal_edge = "M22.2,8 L22.2,17 Q22.2,22.2 17,22.2 L7,22.2 Q1.8,22.2 1.8,17 L1.8,12"
 for name, glyph in pulse_glyphs.items():
     file = drawables / ("nabdh_pulse_glass_" + name + ".xml")
     if file.exists():
@@ -127,15 +129,15 @@ for name, glyph in pulse_glyphs.items():
         '<vector xmlns:android="http://schemas.android.com/apk/res/android" '
         'android:width="24dp" android:height="24dp" '
         'android:viewportWidth="24" android:viewportHeight="24">\n'
-        '  <path android:pathData="M3,7 Q3,3 7,3 L17,3 Q21,3 21,7 L21,17 Q21,21 17,21 L7,21 Q3,21 3,17 Z" '
-        'android:fillColor="#FFFFFFFF" android:fillAlpha="0.10"/>\n'
-        '  <path android:pathData="' + pulse_frame + '" android:fillColor="@android:color/transparent" '
-        'android:strokeColor="#FFFFFFFF" android:strokeAlpha="0.55" android:strokeWidth="1.05" '
+        '  <path android:pathData="' + pulse_surface + '" android:fillColor="#FF123E49"/>\n'
+        '  <path android:pathData="' + pulse_silver_edge + '" android:fillColor="@android:color/transparent" '
+        'android:strokeColor="#FFD5EFF1" android:strokeWidth="0.9" '
         'android:strokeLineCap="round" android:strokeLineJoin="round"/>\n'
-        '  <path android:pathData="M15,3 L16,1.8 L17,4.2 L18,3" android:fillColor="@android:color/transparent" '
-        'android:strokeColor="#FFFFFFFF" android:strokeWidth="1.15" android:strokeLineCap="round" android:strokeLineJoin="round"/>\n'
+        '  <path android:pathData="' + pulse_teal_edge + '" android:fillColor="@android:color/transparent" '
+        'android:strokeColor="#FF009AA6" android:strokeWidth="0.9" '
+        'android:strokeLineCap="round" android:strokeLineJoin="round"/>\n'
         '  <path android:pathData="' + glyph + '" android:fillColor="@android:color/transparent" '
-        'android:strokeColor="#FFFFFFFF" android:strokeWidth="1.45" '
+        'android:strokeColor="#FFE5FCFF" android:strokeWidth="1.45" '
         'android:strokeLineCap="round" android:strokeLineJoin="round"/>\n'
         '</vector>\n', encoding="utf-8")
 

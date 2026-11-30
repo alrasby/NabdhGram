@@ -117,6 +117,25 @@ public final class NabdhAppearancePrefs {
         return original;
     }
 
+    /** Pulse Glass vectors have their own two-tone border; never flatten it with a theme tint. */
+    public static void applyIconTint(android.widget.ImageView image, int resource, int accent) {
+        if (resource == R.drawable.nabdh_pulse_glass_shield
+                || resource == R.drawable.nabdh_pulse_glass_privacy
+                || resource == R.drawable.nabdh_pulse_glass_productivity
+                || resource == R.drawable.nabdh_pulse_glass_language
+                || resource == R.drawable.nabdh_pulse_glass_network
+                || resource == R.drawable.nabdh_pulse_glass_ai
+                || resource == R.drawable.nabdh_pulse_glass_browser
+                || resource == R.drawable.nabdh_pulse_glass_camera
+                || resource == R.drawable.nabdh_pulse_glass_feed
+                || resource == R.drawable.nabdh_pulse_glass_lock
+                || resource == R.drawable.nabdh_pulse_glass_swipe) {
+            image.clearColorFilter();
+        } else {
+            image.setColorFilter(accent);
+        }
+    }
+
     private static int choose(String style, int duotone, int linear, int bold, int pulseGlass) {
         return PULSE_GLASS.equals(style) ? pulseGlass : LINEAR.equals(style) ? linear : BOLD.equals(style) ? bold : duotone;
     }

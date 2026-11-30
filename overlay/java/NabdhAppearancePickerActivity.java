@@ -99,8 +99,9 @@ public final class NabdhAppearancePickerActivity extends Activity {
                 R.drawable.settings_language, R.drawable.settings_privacy};
         for (int original : resources) {
             ImageView image = new ImageView(this);
-            image.setImageResource(NabdhAppearancePrefs.icon(this, original));
-            image.setColorFilter(Theme.getColor(Theme.key_windowBackgroundWhiteBlueText));
+            int current = NabdhAppearancePrefs.icon(this, original);
+            image.setImageResource(current);
+            NabdhAppearancePrefs.applyIconTint(image, current, Theme.getColor(Theme.key_windowBackgroundWhiteBlueText));
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(25), 1);
             lp.setMarginStart(dp(3));
             lp.setMarginEnd(dp(3));
@@ -138,8 +139,8 @@ public final class NabdhAppearancePickerActivity extends Activity {
                     R.drawable.nabdh_bold_browser, NabdhAppearancePrefs.BOLD.equals(style),
                     () -> NabdhAppearancePrefs.setIconStyle(this, NabdhAppearancePrefs.BOLD));
             selection(local("Nabdh Pulse Glass", "نبض — زجاج النبض"),
-                    local("Signature split-frame symbols with a luminous pulse accent",
-                            "رموز بهوية نبض وإطار زجاجي مفتوح ولمسة نبض مميزة"),
+                    local("Signature single-frame symbols with silver and turquoise edges",
+                            "رموز بهوية نبض بإطار زجاجي واحد وحواف فضية وتركوازية"),
                     R.drawable.nabdh_pulse_glass_browser, NabdhAppearancePrefs.PULSE_GLASS.equals(style),
                     () -> NabdhAppearancePrefs.setIconStyle(this, NabdhAppearancePrefs.PULSE_GLASS));
             previewIcons();
