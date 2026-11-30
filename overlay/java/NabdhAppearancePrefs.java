@@ -11,7 +11,7 @@ public final class NabdhAppearancePrefs {
     public static final String DUOTONE = "duotone";
     public static final String LINEAR = "linear";
     public static final String BOLD = "bold";
-    public static final String PULSE_GLASS = "pulse_glass";
+    public static final String NABDH_GLASS = "pulse_glass";
     // Independent from Telegram themeconfig and from icon_style.
     private static final String UI_STYLE = "ui_style_v2";
     public static final int UI_CLASSIC = 0, UI_MATERIAL = 1, UI_GLASS = 2, UI_HYBRID = 3;
@@ -57,7 +57,7 @@ public final class NabdhAppearancePrefs {
 
     private static boolean isValid(String style) {
         return CLASSIC.equals(style) || DUOTONE.equals(style)
-                || LINEAR.equals(style) || BOLD.equals(style) || PULSE_GLASS.equals(style);
+                || LINEAR.equals(style) || BOLD.equals(style) || NABDH_GLASS.equals(style);
     }
 
     public static void setIconStyle(Context context, String style) {
@@ -117,7 +117,7 @@ public final class NabdhAppearancePrefs {
         return original;
     }
 
-    /** Pulse Glass vectors have their own two-tone border; never flatten it with a theme tint. */
+    /** Nabdh Glass vectors contain intrinsic gradients; never flatten them with a theme tint. */
     public static void applyIconTint(android.widget.ImageView image, int resource, int accent) {
         if (resource == R.drawable.nabdh_pulse_glass_shield
                 || resource == R.drawable.nabdh_pulse_glass_privacy
@@ -137,6 +137,6 @@ public final class NabdhAppearancePrefs {
     }
 
     private static int choose(String style, int duotone, int linear, int bold, int pulseGlass) {
-        return PULSE_GLASS.equals(style) ? pulseGlass : LINEAR.equals(style) ? linear : BOLD.equals(style) ? bold : duotone;
+        return NABDH_GLASS.equals(style) ? pulseGlass : LINEAR.equals(style) ? linear : BOLD.equals(style) ? bold : duotone;
     }
 }

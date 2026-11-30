@@ -54,9 +54,9 @@ check("NabdhEmojiPacks" not in picker and
       "native Telegram/system emoji picker and preview; no obsolete packs")
 check("NabdhAppearancePrefs.iconStyle(this)" in picker and
       all('NabdhAppearancePrefs.' + name + '.equals(style)' in picker
-          for name in ("CLASSIC", "DUOTONE", "LINEAR", "BOLD", "PULSE_GLASS")) and
+          for name in ("CLASSIC", "DUOTONE", "LINEAR", "BOLD", "NABDH_GLASS")) and
       all('NabdhAppearancePrefs.setIconStyle(this, NabdhAppearancePrefs.' + name + ')' in picker
-          for name in ("CLASSIC", "DUOTONE", "LINEAR", "BOLD", "PULSE_GLASS")) and
+          for name in ("CLASSIC", "DUOTONE", "LINEAR", "BOLD", "NABDH_GLASS")) and
       "NabdhAppearancePrefs.icon(context, icon)" in renderer and
       "onWindowVisibilityChanged(int visibility)" in renderer and
       '"nabdh_duotone"' in prefs and '"icon_style"' in prefs,
@@ -71,6 +71,9 @@ check("NabdhAppearancePrefs.notificationIcon(" in notifications and
 check("return useNabdhNotification(context)" in prefs and
       "R.drawable.notification;" in prefs,
       "default existing notification icon must remain unchanged")
+check('local("Nabdh Glass",' in picker and 'Nabdh Pulse Glass' not in picker and
+      'NABDH_GLASS = "pulse_glass"' in prefs,
+      "Nabdh Glass display name and compatible preference key")
 check("Telegram's own navigation icons remain unchanged" in picker,
       "scope of first-party icon pack must be disclosed")
 for name in ("shield","privacy","productivity","language","network","ai",
@@ -85,23 +88,32 @@ for name in ("shield","privacy","productivity","language","network","ai",
           "R.drawable.nabdh_bold_" + name in prefs and
           "R.drawable.nabdh_pulse_glass_" + name in prefs,
           "icon style missing mapped UI action for " + name)
-    pulse = ET.parse(root / "res/drawable" / ("nabdh_pulse_glass_" + name + ".xml")).getroot()
-    attr = "{http://schemas.android.com/apk/res/android}pathData"
-    check(len(pulse) == 4 and len({p.get(attr) for p in pulse}) == 4,
-          "Pulse Glass layered artwork incomplete: " + name)
+    fallback = ET.parse(root / "res/drawable" / ("nabdh_pulse_glass_" + name + ".xml")).getroot()
+    glass = ET.parse(root / "res/drawable-v24" / ("nabdh_pulse_glass_" + name + ".xml")).getroot()
     ns = "{http://schemas.android.com/apk/res/android}"
-    check(pulse[0].get(ns + "fillColor") == "#FF123E49" and
-          pulse[1].get(ns + "strokeColor") == "#FFD5EFF1" and
-          pulse[2].get(ns + "strokeColor") == "#FF009AA6" and
-          pulse[3].get(ns + "strokeColor") == "#FFE5FCFF",
-          "Pulse Glass single-frame signature colors missing: " + name)
+    aapt = "{http://schemas.android.com/aapt}"
+    paths = [p.get(ns + "pathData") for p in glass]
+    check(glass.tag == "vector" and 2 <= len(paths) <= 3 and
+          paths == [p.get(ns + "pathData") for p in fallback] and
+          all(p for p in paths), "Nabdh Glass fallback geometry mismatch: " + name)
+    for path in glass:
+        check(path.get(ns + "pathData") not in (
+              "M1.8,7 Q1.8,1.8 7,1.8 L17,1.8 Q22.2,1.8 22.2,7 L22.2,17 Q22.2,22.2 17,22.2 L7,22.2 Q1.8,22.2 1.8,17 Z",
+              "M3,7 Q3,3 7,3 L17,3 Q21,3 21,7 L21,17 Q21,21 17,21 L7,21 Q3,21 3,17 Z"),
+              "Nabdh Glass must not include the former outer frame")
+        for gradient in path.findall(aapt + "attr/gradient"):
+            check([x.get(ns + "color") for x in gradient] ==
+                  ["#FFB8E3E6", "#FF69BFC5", "#FF237F8B"],
+                  "Nabdh Glass gradient palette mismatch")
+    check(any(path.findall(aapt + "attr/gradient") for path in glass),
+          "Nabdh Glass requires real glyph gradients: " + name)
     base_icon = ET.parse(root / "res/drawable" / ("nabdh_alt_" + name + ".xml")).getroot()
-    check(pulse[-1].get(attr) not in {p.get(attr) for p in base_icon},
-          "Pulse Glass must have original glyph geometry: " + name)
+    check(not set(paths).issubset({p.get(ns + "pathData") for p in base_icon}),
+          "Nabdh Glass must have distinct glyph geometry: " + name)
 check("image.clearColorFilter();" in prefs and "image.setColorFilter(accent);" in prefs and
       "NabdhAppearancePrefs.applyIconTint(this, current, accent);" in renderer and
       "NabdhAppearancePrefs.applyIconTint(image, current," in picker,
-      "Pulse Glass signature colors must survive initial render, refresh and preview")
+      "Nabdh Glass signature colors must survive initial render, refresh and preview")
 notification_icon = root / "res/drawable/nabdh_notification_symbol.xml"
 check(notification_icon.exists() and ET.parse(notification_icon).getroot().tag == "vector",
       "no valid local status-bar icon")

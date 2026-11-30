@@ -138,11 +138,11 @@ public final class NabdhAppearancePickerActivity extends Activity {
                             "رموز هندسية بارزة بتعبئة ناعمة"),
                     R.drawable.nabdh_bold_browser, NabdhAppearancePrefs.BOLD.equals(style),
                     () -> NabdhAppearancePrefs.setIconStyle(this, NabdhAppearancePrefs.BOLD));
-            selection(local("Nabdh Pulse Glass", "نبض — زجاج النبض"),
-                    local("Signature single-frame symbols with silver and turquoise edges",
-                            "رموز بهوية نبض بإطار زجاجي واحد وحواف فضية وتركوازية"),
-                    R.drawable.nabdh_pulse_glass_browser, NabdhAppearancePrefs.PULSE_GLASS.equals(style),
-                    () -> NabdhAppearancePrefs.setIconStyle(this, NabdhAppearancePrefs.PULSE_GLASS));
+            selection(local("Nabdh Glass", "نبض الزجاجية"),
+                    local("Frameless glass symbols in soft silver and turquoise gradients",
+                            "رموز زجاجية بتدرج فضي وتركوازي هادئ دون إطار"),
+                    R.drawable.nabdh_pulse_glass_browser, NabdhAppearancePrefs.NABDH_GLASS.equals(style),
+                    () -> NabdhAppearancePrefs.setIconStyle(this, NabdhAppearancePrefs.NABDH_GLASS));
             previewIcons();
         } else if (EMOJI_SETS.equals(kind)) {
             items.addView(note(local(
