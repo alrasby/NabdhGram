@@ -54,13 +54,13 @@ check("NabdhEmojiPacks" not in picker and
       "native Telegram/system emoji picker and preview; no obsolete packs")
 check("NabdhAppearancePrefs.iconStyle(this)" in picker and
       all('NabdhAppearancePrefs.' + name + '.equals(style)' in picker
-          for name in ("CLASSIC", "DUOTONE", "LINEAR", "BOLD")) and
+          for name in ("CLASSIC", "DUOTONE", "LINEAR", "BOLD", "PULSE_GLASS")) and
       all('NabdhAppearancePrefs.setIconStyle(this, NabdhAppearancePrefs.' + name + ')' in picker
-          for name in ("CLASSIC", "DUOTONE", "LINEAR", "BOLD")) and
+          for name in ("CLASSIC", "DUOTONE", "LINEAR", "BOLD", "PULSE_GLASS")) and
       "NabdhAppearancePrefs.icon(context, icon)" in renderer and
       "onWindowVisibilityChanged(int visibility)" in renderer and
       '"nabdh_duotone"' in prefs and '"icon_style"' in prefs,
-      "all four icon packs must apply, persist and refresh across existing settings")
+      "all five icon packs must apply, persist and refresh across existing settings")
 check("nbdh_" not in picker and "nabdh_appearance_packs_v1" in prefs,
       "appearance options must use local scoped persistence")
 check("NabdhAppearancePrefs.notificationIcon(" in notifications and
@@ -75,15 +75,23 @@ check("Telegram's own navigation icons remain unchanged" in picker,
       "scope of first-party icon pack must be disclosed")
 for name in ("shield","privacy","productivity","language","network","ai",
              "browser","camera","feed","lock","swipe"):
-    for pack_name in ("alt", "linear", "bold"):
+    for pack_name in ("alt", "linear", "bold", "pulse_glass"):
         icon = root / "res/drawable" / ("nabdh_" + pack_name + "_" + name + ".xml")
         check(icon.exists(), "missing first-party icon vector " + pack_name + ":" + name)
         vector = ET.parse(icon).getroot()
         check(vector.tag == "vector" and len(vector) >= 2,
               "invalid or decorative-only icon " + pack_name + ":" + name)
     check("R.drawable.nabdh_linear_" + name in prefs and
-          "R.drawable.nabdh_bold_" + name in prefs,
+          "R.drawable.nabdh_bold_" + name in prefs and
+          "R.drawable.nabdh_pulse_glass_" + name in prefs,
           "icon style missing mapped UI action for " + name)
+    pulse = ET.parse(root / "res/drawable" / ("nabdh_pulse_glass_" + name + ".xml")).getroot()
+    attr = "{http://schemas.android.com/apk/res/android}pathData"
+    check(len(pulse) == 4 and len({p.get(attr) for p in pulse}) == 4,
+          "Pulse Glass layered artwork incomplete: " + name)
+    base_icon = ET.parse(root / "res/drawable" / ("nabdh_alt_" + name + ".xml")).getroot()
+    check(pulse[-1].get(attr) not in {p.get(attr) for p in base_icon},
+          "Pulse Glass must have original glyph geometry: " + name)
 notification_icon = root / "res/drawable/nabdh_notification_symbol.xml"
 check(notification_icon.exists() and ET.parse(notification_icon).getroot().tag == "vector",
       "no valid local status-bar icon")
@@ -105,5 +113,5 @@ for language in ("values","values-ar"):
 check("AlarmManager" not in picker and "READ_CONTACTS" not in picker and
       "sendMessage(" not in picker,
       "appearance screen cannot monitor chats or trigger send operations")
-print("PASS: Appearance/Language, native Telegram/Android emoji, four icon styles "
-      "(33 real first-party vectors) and native notification variants")
+print("PASS: Appearance/Language, native Telegram/Android emoji, five icon styles "
+      "(44 real first-party vectors) and native notification variants")

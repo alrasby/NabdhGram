@@ -137,6 +137,11 @@ public final class NabdhAppearancePickerActivity extends Activity {
                             "رموز هندسية بارزة بتعبئة ناعمة"),
                     R.drawable.nabdh_bold_browser, NabdhAppearancePrefs.BOLD.equals(style),
                     () -> NabdhAppearancePrefs.setIconStyle(this, NabdhAppearancePrefs.BOLD));
+            selection(local("Nabdh Pulse Glass", "نبض — زجاج النبض"),
+                    local("Signature split-frame symbols with a luminous pulse accent",
+                            "رموز بهوية نبض وإطار زجاجي مفتوح ولمسة نبض مميزة"),
+                    R.drawable.nabdh_pulse_glass_browser, NabdhAppearancePrefs.PULSE_GLASS.equals(style),
+                    () -> NabdhAppearancePrefs.setIconStyle(this, NabdhAppearancePrefs.PULSE_GLASS));
             previewIcons();
         } else if (EMOJI_SETS.equals(kind)) {
             items.addView(note(local(
