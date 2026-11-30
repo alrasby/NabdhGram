@@ -2,7 +2,8 @@ name: NabdhGram owner-signed Release APK
 
 # Private manual release only. CI never invents a signing key or falls back to
 # Telegram's bundled sample key. Only maintainers with repository permissions
-# can dispatch this from main after approved real-device QA.
+# can dispatch this from main after CI passes. A signed device-test candidate
+# precedes real-device QA; final distribution approval still requires that QA.
 on:
   workflow_dispatch:
     inputs:
@@ -11,6 +12,11 @@ on:
         required: false
         default: ''
         type: string
+      candidate_only:
+        description: 'Owner-signed device-test candidate; not approved for distribution'
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: read
@@ -28,11 +34,17 @@ jobs:
         shell: bash
         env:
           EXPECTED_SHA: ${{ inputs.expected_sha }}
+          CANDIDATE_ONLY: ${{ inputs.candidate_only }}
         run: |
           set -euo pipefail
           if [[ -n "$EXPECTED_SHA" ]]; then
             [[ "$GITHUB_REF" == refs/heads/main && "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ && "$EXPECTED_SHA" == "$GITHUB_SHA" ]] ||
               { echo "::error::Approved revision is no longer main; request again"; exit 1; }
+          fi
+          if [[ "$CANDIDATE_ONLY" == true ]]; then
+            echo "Signed device-test candidate only — real-device upgrade/visual acceptance pending; not approved for public distribution." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Owner-signed artifacts — verify real-device QA before distribution." >> "$GITHUB_STEP_SUMMARY"
           fi
   android-validation:
     needs: approval-revision

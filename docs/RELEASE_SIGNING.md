@@ -7,7 +7,7 @@
 - Official Telegram pin: `upstream/TELEGRAM_COMMIT` (13.2.2 / 7303 at this checkpoint).
 - Debug CI: `assembleAfatDebug`, `net.nabdhserv.nabdhgram`, arm64 test APK, Firebase disabled. This is not suitable for distribution.
 - Owner Release: `assembleAfatRelease`, `net.nabdhserv.nabdhgram`, native ARM (32+64) and other declared ABI filters, R8 and resource shrinking, no debuggable flag.
-- Production APK is built only by a **manual dispatch on main** of [NabdhGram owner-signed Release APK](../.github/workflows/nabdhgram-signed-release.yml). There is no automatic push-to-public release or Play Store action.
+- Production-key-signed APK is built only by an **owner-authorized workflow dispatch on main** (manual or the SHA-bound owner-request bridge) of [NabdhGram owner-signed Release APK](../.github/workflows/nabdhgram-signed-release.yml). There is no automatic push-to-public release or Play Store action.
 - The release flow applies the same pinned source overlays/compatibility checks and final day/night logo checks used by Debug. Firebase must be configured for the exact package.
 
 ## Practical setup on your own computer
@@ -46,7 +46,7 @@ later by rerunning `--existing`, but owner-signed Release cannot build until
 all required inputs exist. Your existing Telegram API secrets are untouched.
 
 **Important:** this signed-release workflow becomes eligible for manual
-dispatch on `main` only after the feature PR passes tests and is merged.
+dispatch on `main` only after the feature PR passes tests and is merged. For upgrade QA, an explicitly owner-approved signed device-test candidate may be built before physical-device testing. It is not a public/stable release and must not be distributed before real-device QA and separate approval.
 A new Release certificate cannot update an installed differently signed Debug
 APK with the same package name.
 
