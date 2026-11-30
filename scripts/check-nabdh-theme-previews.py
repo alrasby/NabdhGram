@@ -26,6 +26,21 @@ for filename in filenames:
     assert (root / "assets" / filename).stat().st_size > 100, filename + ": incomplete asset"
     assert theme_source.count('themeInfo.assetName = "' + filename + '";') == 1, filename + ": registration mismatch"
 
+# The actual native theme parser must repair selection ink only for the
+# four approved bundled themes, without mutating approved assets.
+assert theme_source.count("nabdhEnsureSelectionContrast(assetName, stringMap);") == 1
+contrast_start = theme_source.index("private static void nabdhEnsureSelectionContrast(")
+contrast_end = theme_source.index("public static void createCommonResources", contrast_start)
+contrast = theme_source[contrast_start:contrast_end]
+for filename in filenames:
+    assert '"' + filename + '".equals(assetName)' in contrast
+assert 'assetName.startsWith(' not in contrast
+assert "colors.put(key_actionBarActionModeDefaultIcon, foreground);" in contrast
+assert "ColorUtils.calculateContrast(foreground, glassSurface)" in contrast
+assert "colors.put(key_actionBarActionModeDefault, surface);" in contrast
+assert "colors.put(key_actionBarActionModeDefaultTop, surface);" in contrast
+assert "< 4.5" in contrast
+
 assert preview.count("private final Paint nabdhPreviewPaint = new Paint(Paint.ANTI_ALIAS_FLAG);") == 1
 assert "Paint miniPaint = nabdhPreviewPaint;" in preview
 assert "Paint miniPaint = new Paint(Paint.ANTI_ALIAS_FLAG);" not in preview

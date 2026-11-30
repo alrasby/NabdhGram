@@ -211,6 +211,66 @@ source = source.replace(import_anchor, '''    private static boolean nabdhCanRea
         }
         try {''', 1)
 
+# Bundled themes may supply action-mode icons for an opaque accent bar,
+# while Telegram Glass renders a light/dark translucent surface. Normalize
+# the palette on load, not the approved theme or embedded wallpaper bytes.
+selection_palette_anchor = """        return stringMap;
+    }
+
+    public static void createCommonResources(Context context) {"""
+if source.count(selection_palette_anchor) != 1:
+    raise SystemExit("Pinned theme palette parser changed; inspect before patching")
+source = source.replace(selection_palette_anchor, """        nabdhEnsureSelectionContrast(assetName, stringMap);
+        return stringMap;
+    }
+
+    private static void nabdhEnsureSelectionContrast(String assetName, SparseIntArray colors) {
+        // Exact allowlist: official, imported and user-created themes remain native.
+        if (!"nabdh_siri_refined.attheme".equals(assetName)
+                && !"nabdh_soft_mint.attheme".equals(assetName)
+                && !"nabdh_dark.attheme".equals(assetName)
+                && !"nabdh_sand.attheme".equals(assetName)) {
+            return;
+        }
+        if (colors.indexOfKey(key_windowBackgroundWhite) < 0) {
+            return;
+        }
+        final int surface = ColorUtils.setAlphaComponent(colors.get(key_windowBackgroundWhite), 255);
+        final int glassSurface = ColorUtils.compositeColors(colors.get(key_actionBarDefault, surface), surface);
+        int foreground = ColorUtils.setAlphaComponent(colors.get(key_actionBarActionModeDefaultIcon,
+                colors.get(key_windowBackgroundWhiteBlackText, Color.BLACK)), 255);
+        // A shared palette key feeds native action icons, the close glyph and
+        // selected-message count. Keep the original ink if readable.
+        if (Math.min(ColorUtils.calculateContrast(foreground, surface),
+                ColorUtils.calculateContrast(foreground, glassSurface)) < 4.5) {
+            foreground = ColorUtils.setAlphaComponent(colors.get(key_windowBackgroundWhiteBlackText, Color.BLACK), 255);
+            if (Math.min(ColorUtils.calculateContrast(foreground, surface),
+                    ColorUtils.calculateContrast(foreground, glassSurface)) < 4.5) {
+                final double black = Math.min(ColorUtils.calculateContrast(Color.BLACK, surface),
+                        ColorUtils.calculateContrast(Color.BLACK, glassSurface));
+                final double white = Math.min(ColorUtils.calculateContrast(Color.WHITE, surface),
+                        ColorUtils.calculateContrast(Color.WHITE, glassSurface));
+                foreground = black >= white ? Color.BLACK : Color.WHITE;
+            }
+        }
+        colors.put(key_actionBarActionModeDefaultIcon, foreground);
+        // Preserve the original non-Glass selection surface wherever it has
+        // adequate contrast. Only repair an incompatible opaque accent surface.
+        final int actionSurface = colors.get(key_actionBarActionModeDefault, surface);
+        if (ColorUtils.calculateContrast(foreground,
+                ColorUtils.compositeColors(actionSurface, surface)) < 4.5) {
+            colors.put(key_actionBarActionModeDefault, surface);
+        }
+        final int topSurface = colors.get(key_actionBarActionModeDefaultTop,
+                colors.get(key_actionBarActionModeDefault, surface));
+        if (ColorUtils.calculateContrast(foreground,
+                ColorUtils.compositeColors(topSurface, surface)) < 4.5) {
+            colors.put(key_actionBarActionModeDefaultTop, surface);
+        }
+    }
+
+    public static void createCommonResources(Context context) {""", 1)
+
 target.write_text(source, encoding="utf-8")
 print("Registered 4 bundled NabdhGram theme assets in native Telegram selector.")
 
