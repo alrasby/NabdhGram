@@ -99,8 +99,9 @@ public final class NabdhAppearancePickerActivity extends Activity {
                 R.drawable.settings_language, R.drawable.settings_privacy};
         for (int original : resources) {
             ImageView image = new ImageView(this);
-            image.setImageResource(NabdhAppearancePrefs.icon(this, original));
-            image.setColorFilter(Theme.getColor(Theme.key_windowBackgroundWhiteBlueText));
+            int current = NabdhAppearancePrefs.icon(this, original);
+            image.setImageResource(current);
+            NabdhAppearancePrefs.applyIconTint(image, current, Theme.getColor(Theme.key_windowBackgroundWhiteBlueText));
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(25), 1);
             lp.setMarginStart(dp(3));
             lp.setMarginEnd(dp(3));
@@ -137,6 +138,11 @@ public final class NabdhAppearancePickerActivity extends Activity {
                             "رموز هندسية بارزة بتعبئة ناعمة"),
                     R.drawable.nabdh_bold_browser, NabdhAppearancePrefs.BOLD.equals(style),
                     () -> NabdhAppearancePrefs.setIconStyle(this, NabdhAppearancePrefs.BOLD));
+            selection(local("Nabdh Glass", "نبض الزجاجية"),
+                    local("Frameless glass symbols in soft silver and turquoise gradients",
+                            "رموز زجاجية بتدرج فضي وتركوازي هادئ دون إطار"),
+                    R.drawable.nabdh_pulse_glass_browser, NabdhAppearancePrefs.NABDH_GLASS.equals(style),
+                    () -> NabdhAppearancePrefs.setIconStyle(this, NabdhAppearancePrefs.NABDH_GLASS));
             previewIcons();
         } else if (EMOJI_SETS.equals(kind)) {
             items.addView(note(local(

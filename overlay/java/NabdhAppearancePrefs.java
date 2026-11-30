@@ -11,6 +11,7 @@ public final class NabdhAppearancePrefs {
     public static final String DUOTONE = "duotone";
     public static final String LINEAR = "linear";
     public static final String BOLD = "bold";
+    public static final String NABDH_GLASS = "pulse_glass";
     // Independent from Telegram themeconfig and from icon_style.
     private static final String UI_STYLE = "ui_style_v2";
     public static final int UI_CLASSIC = 0, UI_MATERIAL = 1, UI_GLASS = 2, UI_HYBRID = 3;
@@ -56,7 +57,7 @@ public final class NabdhAppearancePrefs {
 
     private static boolean isValid(String style) {
         return CLASSIC.equals(style) || DUOTONE.equals(style)
-                || LINEAR.equals(style) || BOLD.equals(style);
+                || LINEAR.equals(style) || BOLD.equals(style) || NABDH_GLASS.equals(style);
     }
 
     public static void setIconStyle(Context context, String style) {
@@ -92,31 +93,50 @@ public final class NabdhAppearancePrefs {
         String style = iconStyle(context);
         if (CLASSIC.equals(style)) return original;
         if (original == R.drawable.settings_privacy) return choose(style,
-                R.drawable.nabdh_alt_shield, R.drawable.nabdh_linear_shield, R.drawable.nabdh_bold_shield);
+                R.drawable.nabdh_alt_shield, R.drawable.nabdh_linear_shield, R.drawable.nabdh_bold_shield, R.drawable.nabdh_pulse_glass_shield);
         if (original == R.drawable.settings_devices) return choose(style,
-                R.drawable.nabdh_alt_privacy, R.drawable.nabdh_linear_privacy, R.drawable.nabdh_bold_privacy);
+                R.drawable.nabdh_alt_privacy, R.drawable.nabdh_linear_privacy, R.drawable.nabdh_bold_privacy, R.drawable.nabdh_pulse_glass_privacy);
         if (original == R.drawable.settings_folders) return choose(style,
-                R.drawable.nabdh_alt_productivity, R.drawable.nabdh_linear_productivity, R.drawable.nabdh_bold_productivity);
+                R.drawable.nabdh_alt_productivity, R.drawable.nabdh_linear_productivity, R.drawable.nabdh_bold_productivity, R.drawable.nabdh_pulse_glass_productivity);
         if (original == R.drawable.settings_language) return choose(style,
-                R.drawable.nabdh_alt_language, R.drawable.nabdh_linear_language, R.drawable.nabdh_bold_language);
+                R.drawable.nabdh_alt_language, R.drawable.nabdh_linear_language, R.drawable.nabdh_bold_language, R.drawable.nabdh_pulse_glass_language);
         if (original == R.drawable.settings_data) return choose(style,
-                R.drawable.nabdh_alt_network, R.drawable.nabdh_linear_network, R.drawable.nabdh_bold_network);
+                R.drawable.nabdh_alt_network, R.drawable.nabdh_linear_network, R.drawable.nabdh_bold_network, R.drawable.nabdh_pulse_glass_network);
         if (original == R.drawable.settings_features) return choose(style,
-                R.drawable.nabdh_alt_ai, R.drawable.nabdh_linear_ai, R.drawable.nabdh_bold_ai);
+                R.drawable.nabdh_alt_ai, R.drawable.nabdh_linear_ai, R.drawable.nabdh_bold_ai, R.drawable.nabdh_pulse_glass_ai);
         if (original == R.drawable.nabdh_tool_browser) return choose(style,
-                R.drawable.nabdh_alt_browser, R.drawable.nabdh_linear_browser, R.drawable.nabdh_bold_browser);
+                R.drawable.nabdh_alt_browser, R.drawable.nabdh_linear_browser, R.drawable.nabdh_bold_browser, R.drawable.nabdh_pulse_glass_browser);
         if (original == R.drawable.nabdh_tool_camera) return choose(style,
-                R.drawable.nabdh_alt_camera, R.drawable.nabdh_linear_camera, R.drawable.nabdh_bold_camera);
+                R.drawable.nabdh_alt_camera, R.drawable.nabdh_linear_camera, R.drawable.nabdh_bold_camera, R.drawable.nabdh_pulse_glass_camera);
         if (original == R.drawable.nabdh_tool_feed) return choose(style,
-                R.drawable.nabdh_alt_feed, R.drawable.nabdh_linear_feed, R.drawable.nabdh_bold_feed);
+                R.drawable.nabdh_alt_feed, R.drawable.nabdh_linear_feed, R.drawable.nabdh_bold_feed, R.drawable.nabdh_pulse_glass_feed);
         if (original == R.drawable.nabdh_tool_lock) return choose(style,
-                R.drawable.nabdh_alt_lock, R.drawable.nabdh_linear_lock, R.drawable.nabdh_bold_lock);
+                R.drawable.nabdh_alt_lock, R.drawable.nabdh_linear_lock, R.drawable.nabdh_bold_lock, R.drawable.nabdh_pulse_glass_lock);
         if (original == R.drawable.nabdh_tool_swipe) return choose(style,
-                R.drawable.nabdh_alt_swipe, R.drawable.nabdh_linear_swipe, R.drawable.nabdh_bold_swipe);
+                R.drawable.nabdh_alt_swipe, R.drawable.nabdh_linear_swipe, R.drawable.nabdh_bold_swipe, R.drawable.nabdh_pulse_glass_swipe);
         return original;
     }
 
-    private static int choose(String style, int duotone, int linear, int bold) {
-        return LINEAR.equals(style) ? linear : BOLD.equals(style) ? bold : duotone;
+    /** Nabdh Glass vectors contain intrinsic gradients; never flatten them with a theme tint. */
+    public static void applyIconTint(android.widget.ImageView image, int resource, int accent) {
+        if (resource == R.drawable.nabdh_pulse_glass_shield
+                || resource == R.drawable.nabdh_pulse_glass_privacy
+                || resource == R.drawable.nabdh_pulse_glass_productivity
+                || resource == R.drawable.nabdh_pulse_glass_language
+                || resource == R.drawable.nabdh_pulse_glass_network
+                || resource == R.drawable.nabdh_pulse_glass_ai
+                || resource == R.drawable.nabdh_pulse_glass_browser
+                || resource == R.drawable.nabdh_pulse_glass_camera
+                || resource == R.drawable.nabdh_pulse_glass_feed
+                || resource == R.drawable.nabdh_pulse_glass_lock
+                || resource == R.drawable.nabdh_pulse_glass_swipe) {
+            image.clearColorFilter();
+        } else {
+            image.setColorFilter(accent);
+        }
+    }
+
+    private static int choose(String style, int duotone, int linear, int bold, int pulseGlass) {
+        return NABDH_GLASS.equals(style) ? pulseGlass : LINEAR.equals(style) ? linear : BOLD.equals(style) ? bold : duotone;
     }
 }

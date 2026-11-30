@@ -114,6 +114,7 @@ public final class NabdhCompactSettings {
                     if (applied != current) {
                         applied = current;
                         setImageResource(current);
+                        NabdhAppearancePrefs.applyIconTint(this, current, accent);
                     }
                 }
                 @Override protected void onWindowVisibilityChanged(int visibility) {
@@ -123,7 +124,7 @@ public final class NabdhCompactSettings {
             };
             image.setImageResource(NabdhAppearancePrefs.icon(context, icon));
             image.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-            image.setColorFilter(accent);
+            NabdhAppearancePrefs.applyIconTint(image, NabdhAppearancePrefs.icon(context, icon), accent);
             image.setScaleType(ImageView.ScaleType.FIT_CENTER);
             LinearLayout.LayoutParams imageParams =
                     new LinearLayout.LayoutParams(dp(context, 24), dp(context, 24));

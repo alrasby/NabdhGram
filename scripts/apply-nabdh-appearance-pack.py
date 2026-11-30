@@ -98,6 +98,75 @@ for style, fill_alpha, outer_width, detail_width in (
             'android:strokeLineCap="round" android:strokeLineJoin="round"/>\n'
             '</vector>\n', encoding="utf-8")
 
+# Nabdh Glass: only the functional glyph, with no backing tile, surrounding
+# frame, pulse ribbon or ornament. Real gradients on API 24+; API 23 gets
+# a lightweight two-tone vector fallback. Stable resource IDs keep upgrades safe.
+glass_glyphs = {
+    "shield": [("fill", "M12,2.5 L21,6 L20,13 Q19,18 12,22 Q5,18 4,13 L3,6 Z", 0),
+               ("detail", "M7.8,12 L10.7,15 L16.5,8.8", 2.0)],
+    "privacy": [("stroke", "M2.8,12 Q12,1.2 21.2,12 Q12,22.8 2.8,12 Z", 2.7),
+                ("fill", "M12,8 A4,4 0 1,0 12,16 A4,4 0 1,0 12,8 Z", 0),
+                ("detail", "M4,20 L20,4", 1.8)],
+    "productivity": [("fill", "M5.5,2.5 L15,2.5 L20,7.5 L20,19.5 Q20,21 18.5,21 L5.5,21 Q4,21 4,19.5 L4,4 Q4,2.5 5.5,2.5 Z", 0),
+                     ("detail", "M15,3.8 L15,8 L19,8 M7.5,12 L10,14.5 L15,10 M7.5,17.5 L16.5,17.5", 1.5)],
+    "language": [("fill", "M3,3 L15,3 Q17,3 17,5 L17,12 Q17,14 15,14 L8,14 L4,17 L4,14 Q2,14 2,12 L2,5 Q2,3 3,3 Z", 0),
+                 ("stroke", "M19,8 L20,8 Q22,8 22,10 L22,17 Q22,19 20,19 L19,19 L19,21 L15,18 L11,18 Q10,18 10,16", 2.1),
+                 ("detail", "M6,10 L9,6 L12,10 M7,9 L11,9", 1.3)],
+    "network": [("stroke", "M3,15 L7,15 L10,6 L14,19 L17,10 L21,10", 2.9),
+                ("fill", "M3,13 A2,2 0 1,0 3,17 A2,2 0 1,0 3,13 Z M21,8 A2,2 0 1,0 21,12 A2,2 0 1,0 21,8 Z", 0)],
+    "ai": [("fill", "M12,2 L15.1,8.9 L22,12 L15.1,15.1 L12,22 L8.9,15.1 L2,12 L8.9,8.9 Z", 0),
+           ("detail", "M12,7 L12,17 M7,12 L17,12", 1.5)],
+    "browser": [("stroke", "M12,2.8 A9.2,9.2 0 1,0 12,21.2 A9.2,9.2 0 1,0 12,2.8 Z", 2.7),
+                ("fill", "M17,7 L14.5,14.5 L7,17 L9.5,9.5 Z", 0),
+                ("detail", "M10,14 L14,10", 1.2)],
+    "camera": [("fill", "M4,7 L7,7 L9,4 L15,4 L17,7 L20,7 Q22,7 22,9 L22,19 Q22,21 20,21 L4,21 Q2,21 2,19 L2,9 Q2,7 4,7 Z", 0),
+               ("detail", "M12,9 A4.5,4.5 0 1,0 12,18 A4.5,4.5 0 1,0 12,9 Z M18.5,10 L19,10", 1.7)],
+    "feed": [("fill", "M5,2.5 L19,2.5 Q20.5,2.5 20.5,4 L20.5,20 Q20.5,21.5 19,21.5 L5,21.5 Q3.5,21.5 3.5,20 L3.5,4 Q3.5,2.5 5,2.5 Z", 0),
+             ("detail", "M7,6.5 L11,6.5 L11,11 L7,11 Z M14,7 L17,7 M14,10.5 L17,10.5 M7,14.5 L17,14.5 M7,18 L17,18", 1.45)],
+    "lock": [("stroke", "M6.5,10 L6.5,7.5 A5.5,5.5 0 0,1 17.5,7.5 L17.5,10", 3.0),
+             ("fill", "M6,10 L18,10 Q20.5,10 20.5,12.5 L20.5,19 Q20.5,21.5 18,21.5 L6,21.5 Q3.5,21.5 3.5,19 L3.5,12.5 Q3.5,10 6,10 Z", 0),
+             ("detail", "M12,14 L12,17.5", 2.5)],
+    "swipe": [("stroke", "M3.5,8 L19.5,8 M15.5,4 L19.5,8 L15.5,12 M20.5,16 L4.5,16 M8.5,12 L4.5,16 L8.5,20", 2.8),
+              ("detail", "M5,8 L8,8 M16,16 L19,16", 1.0)],
+}
+if set(glass_glyphs) != set(vectors):
+    raise SystemExit("Nabdh Glass icon inventory mismatch")
+glass_header = ('<?xml version="1.0" encoding="utf-8"?>\n'
+    '<vector xmlns:android="http://schemas.android.com/apk/res/android" '
+    'xmlns:aapt="http://schemas.android.com/aapt" android:width="24dp" android:height="24dp" '
+    'android:viewportWidth="24" android:viewportHeight="24">\n')
+# Medium teal endpoints retain legibility on both light and dark backgrounds.
+glass_colors = ("#FFB8E3E6", "#FF69BFC5", "#FF237F8B")
+glass_v24 = drawables.parent / "drawable-v24"
+glass_v24.mkdir(exist_ok=True)
+for name, parts in glass_glyphs.items():
+    for gradient, folder in ((False, drawables), (True, glass_v24)):
+        file = folder / ("nabdh_pulse_glass_" + name + ".xml")
+        if file.exists():
+            raise SystemExit("Nabdh Glass vector conflict: " + str(file))
+        lines = [glass_header]
+        for role, path, width in parts:
+            attrs = '  <path android:pathData="' + path + '"'
+            if role != "fill":
+                attrs += (' android:fillColor="@android:color/transparent"'
+                          ' android:strokeWidth="' + str(width) + '"'
+                          ' android:strokeLineCap="round" android:strokeLineJoin="round"')
+            color_attr = "fillColor" if role == "fill" else "strokeColor"
+            if role == "detail":
+                lines.append(attrs + ' android:strokeColor="#FFF2FCFC"/>\n')
+            elif gradient:
+                lines.append(attrs + '>\n'
+                    '    <aapt:attr name="android:' + color_attr + '">\n'
+                    '      <gradient android:type="linear" android:startX="2" android:startY="2"'
+                    ' android:endX="21" android:endY="22">\n'
+                    '        <item android:offset="0.0" android:color="' + glass_colors[0] + '"/>\n'
+                    '        <item android:offset="0.48" android:color="' + glass_colors[1] + '"/>\n'
+                    '        <item android:offset="1.0" android:color="' + glass_colors[2] + '"/>\n'
+                    '      </gradient>\n    </aapt:attr>\n  </path>\n')
+            else:
+                lines.append(attrs + ' android:' + color_attr + '="#FF469DA8"/>\n')
+        file.write_text("".join(lines) + '</vector>\n', encoding="utf-8")
+
 status = drawables / "nabdh_notification_symbol.xml"
 if status.exists():
     raise SystemExit("Appearance status icon conflict")
@@ -179,7 +248,7 @@ messages = {
     "values": {
         "NabdhAppearanceTextIcons": "Text and icons",
         "NabdhAppearanceIconPacks": "Icon style",
-        "NabdhAppearanceIconPacksInfo": "Classic, Duotone, Linear or Bold for NabdhGram tools",
+        "NabdhAppearanceIconPacksInfo": "Classic, Duotone, Linear, Bold or Nabdh Glass for NabdhGram tools",
         "NabdhAppearanceEmojis": "Emoji set",
         "NabdhAppearanceEmojisInfo": "Original Telegram or Android system emojis",
         "NabdhAppearanceNotification": "Notification icon",
@@ -191,7 +260,7 @@ messages = {
     "values-ar": {
         "NabdhAppearanceTextIcons": "النصوص والأيقونات",
         "NabdhAppearanceIconPacks": "حزم الأيقونات",
-        "NabdhAppearanceIconPacksInfo": "الكلاسيكية، ثنائية اللون، الخطية أو المصمتة لأدوات نبض جرام",
+        "NabdhAppearanceIconPacksInfo": "الكلاسيكية، ثنائية اللون، الخطية، المصمتة أو نبض الزجاجية لأدوات نبض جرام",
         "NabdhAppearanceEmojis": "حزم الإيموجي",
         "NabdhAppearanceEmojisInfo": "إيموجي Telegram الأصلي أو نظام Android",
         "NabdhAppearanceNotification": "أيقونة الإشعارات",
@@ -222,5 +291,5 @@ n = n.replace(old,
     ".setSmallIcon(org.telegram.ui.Components.NabdhAppearancePrefs.notificationIcon("
     "ApplicationLoader.applicationContext))")
 notification.write_text(n, encoding="utf-8")
-print("PASS: functional grouped appearance choices, four real icon styles, bundled Twemoji, "
+print("PASS: functional grouped appearance choices, five real icon styles, "
       "built-in app icons and dynamic notification icon")
