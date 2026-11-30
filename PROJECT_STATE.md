@@ -2,4 +2,8 @@
 
 Baseline: signed Release #14, Debug #1165 and Foundation #1594 passed at bfb90be1. Physical-phone and Play acceptance not established. Active 1.5 integration: feat/v1-5-integration-20261130, draft PR #119; do not merge before all roadmap gates pass.
 
-Roadmap: docs/ROADMAP.md. This documentation-only checkpoint changes no application behavior or version. For future sessions record baseline/branch, changed files, test evidence, blockers and next action here; verify newer GitHub runs before relying on historical status.
+Roadmap: docs/ROADMAP.md. Maintenance integration only: no v1.5 version bump or claim that roadmap gates are complete. For future sessions record baseline/branch, changed files, test evidence, blockers and next action here; verify newer GitHub runs before relying on historical status.
+
+Selection toolbar regression (2026-11-30): user screenshots show white message-selection glyphs and count on pale Nabdh Glass. Existing DialogsActivity-only repair does not cover ChatActivity. Pinned native BaseFragment and ChatActivity bind the shared action-mode ink key; verified bundled archive includes white Soft Mint ink and dark ink in Dark Glass. Repair the four approved palette maps on load, preserving asset bytes and official/imported themes. Source guard added. Verified Android ARM64 Debug workflow 46360258266 passed both jobs and uploaded APK artifact 15353567338 at 7f063ab. Physical-phone theme acceptance remains pending.
+
+Owner requested integrating the tested update-notice and selection-contrast maintenance changes into main; keep release/update-version.txt inactive until a real signed distribution is approved. No signed build or real-phone acceptance has been verified for this maintenance change.
