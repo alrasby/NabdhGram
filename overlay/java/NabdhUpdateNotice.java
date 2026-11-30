@@ -13,7 +13,10 @@ import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.lang.ref.WeakReference;
 import java.net.URL;
+import java.nio.ByteBuffer;
+import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -130,7 +133,10 @@ public final class NabdhUpdateNotice {
                             SystemClock.elapsedRealtime() > deadline) throw new IllegalStateException("limit");
                     out.write(buf, 0, count);
                 }
-                return NabdhUpdatePolicy.parse(new String(out.toByteArray(), StandardCharsets.US_ASCII));
+                return NabdhUpdatePolicy.parse(StandardCharsets.UTF_8.newDecoder()
+                    .onMalformedInput(CodingErrorAction.REPORT)
+                    .onUnmappableCharacter(CodingErrorAction.REPORT)
+                    .decode(ByteBuffer.wrap(out.toByteArray())).toString());
             }
         } finally { conn.disconnect(); }
     }
@@ -158,12 +164,22 @@ public final class NabdhUpdateNotice {
             return;
         }
         if (!manual && p.getInt("shown", 0) >= release.code) return;
+        Locale selected = org.telegram.messenger.LocaleController.getInstance().getCurrentLocale();
+        List<String> notes = release.notes(selected != null && "ar".equals(selected.getLanguage()));
+        StringBuilder body = new StringBuilder(String.format(Locale.ROOT,
+                str(a, R.string.NabdhUpdateAvailable), release.label));
+        body.append("\n\n").append(str(a, R.string.NabdhUpdateWhatsNew));
+        if (notes.isEmpty()) {
+            body.append("\n").append(str(a, R.string.NabdhUpdateNotesUnavailable));
+        } else {
+            for (String note : notes) body.append("\n• ").append(note);
+        }
         Dialog dialog = new AlertDialog.Builder(a)
             .setTitle(str(a, R.string.NabdhUpdateTitle))
-            .setMessage(String.format(Locale.ROOT, str(a, R.string.NabdhUpdateAvailable), release.label))
+            .setMessage(body.toString())
             .setPositiveButton(str(a, R.string.NabdhUpdateChannel),
                 (d, w) -> Browser.openUrl(a, CHANNEL))
-            .setNegativeButton(str(a, R.string.NabdhUpdateLater), null).create();
+            .setNegativeButton(str(a, R.string.NabdhUpdateClose), null).create();
         dialog.setOnShowListener(d -> p.edit().putInt("shown", release.code).apply());
         fragment.showDialog(dialog);
     }

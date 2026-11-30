@@ -44,7 +44,7 @@ def apply(root):
         "AutoDisabled": "Disabled. You can still check manually.",
         "Enable": "Enable", "Disable": "Disable", "Close": "Close",
         "Title": "NabdhGram update", "Available": "NabdhGram %1$s is available. Open the official channel to download it.",
-        "Channel": "Open official channel", "Later": "Later", "Error": "Could not check for updates. Try again.",
+        "Channel": "Download update", "WhatsNew": "New in this version", "NotesUnavailable": "The release notes have not been published. See the official channel.", "Error": "Could not check for updates. Try again.",
         "NoAnnouncement": "No public update announcement is currently published.", "Current": "No newer announced version is available."
       },
       "values-ar": {
@@ -53,7 +53,7 @@ def apply(root):
         "AutoDisabled": "متوقفة. يمكنك التحقق يدويًا.",
         "Enable": "تفعيل", "Disable": "إيقاف", "Close": "إغلاق",
         "Title": "تحديث نبض جرام", "Available": "يتوفر نبض جرام %1$s. افتح القناة الرسمية للتحميل.",
-        "Channel": "فتح القناة الرسمية", "Later": "لاحقًا", "Error": "تعذر التحقق من التحديثات. حاول مجددًا.",
+        "Channel": "تحميل التحديث", "WhatsNew": "ما الجديد في هذا الإصدار؟", "NotesUnavailable": "لم تُنشر تفاصيل التحديث بعد. راجع القناة الرسمية.", "Error": "تعذر التحقق من التحديثات. حاول مجددًا.",
         "NoAnnouncement": "لا يوجد إعلان تحديث منشور حاليًا.", "Current": "لا يوجد إصدار أحدث معلن عنه."
       }
     }
