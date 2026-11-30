@@ -20,6 +20,7 @@ import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.NabdhCompactSettings;
 import org.telegram.ui.Components.NabdhToolUi;
 import org.telegram.ui.Components.NabdhAppearancePrefs;
+import org.telegram.ui.Components.NabdhIconRegistry;
 
 /**
  * Functional locally-applied selectors; never advertises undelivered third-party
@@ -80,7 +81,7 @@ public final class NabdhAppearancePickerActivity extends Activity {
 
     private void selection(String title, String subtitle, int icon,
                            boolean active, Runnable action) {
-        NabdhCompactSettings.row(this, items,
+        NabdhCompactSettings.rowFixedIcon(this, items,
                 (active ? "✓  " : "") + title, subtitle, icon,
                 () -> {
                     action.run();
@@ -89,34 +90,34 @@ public final class NabdhAppearancePickerActivity extends Activity {
     }
 
     private void previewIcons() {
-        LinearLayout preview = new LinearLayout(this);
-        preview.setOrientation(LinearLayout.HORIZONTAL);
-        preview.setGravity(Gravity.CENTER);
-        preview.setPadding(dp(6), dp(12), dp(6), dp(12));
-        preview.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
-        int[] resources = {R.drawable.nabdh_tool_browser, R.drawable.nabdh_tool_camera,
-                R.drawable.nabdh_tool_feed, R.drawable.nabdh_tool_lock,
-                R.drawable.settings_language, R.drawable.settings_privacy};
-        for (int original : resources) {
-            ImageView image = new ImageView(this);
-            int current = NabdhAppearancePrefs.icon(this, original);
-            image.setImageResource(current);
-            NabdhAppearancePrefs.applyIconTint(image, current, Theme.getColor(Theme.key_windowBackgroundWhiteBlueText));
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(25), 1);
-            lp.setMarginStart(dp(3));
-            lp.setMarginEnd(dp(3));
-            preview.addView(image, lp);
+        int[] resources = NabdhIconRegistry.originals();
+        for (int start = 0; start < resources.length; start += 7) {
+            LinearLayout preview = new LinearLayout(this);
+            preview.setOrientation(LinearLayout.HORIZONTAL);
+            preview.setGravity(Gravity.CENTER);
+            preview.setPadding(dp(6), dp(7), dp(6), dp(7));
+            preview.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
+            for (int i = start; i < Math.min(start + 7, resources.length); i++) {
+                ImageView image = new ImageView(this);
+                int current = NabdhAppearancePrefs.icon(this, resources[i]);
+                image.setImageResource(current);
+                NabdhAppearancePrefs.applyIconTint(image, current, Theme.getColor(Theme.key_windowBackgroundWhiteBlueText));
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(25), 1);
+                lp.setMarginStart(dp(3));
+                lp.setMarginEnd(dp(3));
+                preview.addView(image, lp);
+            }
+            items.addView(preview);
         }
-        items.addView(preview);
     }
 
     private void render() {
         items.removeAllViews();
         if (ICON_PACKS.equals(kind)) {
             items.addView(note(local(
-                    "Icon selection applies to NabdhGram settings and tools. "
+                    "Icon selection covers all 21 NabdhGram settings and tool icons. "
                     + "Telegram's own navigation icons remain unchanged.",
-                    "تُطبّق حزمة الأيقونات على إعدادات نبض جرام وأدواته. "
+                    "تُطبّق الحزمة على جميع أيقونات إعدادات نبض جرام وأدواته الـ21. "
                     + "أيقونات التنقل الأصلية في Telegram لا تتغير.")));
             String style = NabdhAppearancePrefs.iconStyle(this);
             NabdhCompactSettings.header(this, items,
@@ -133,11 +134,6 @@ public final class NabdhAppearancePickerActivity extends Activity {
                     local("Fine geometric outlines", "خطوط هندسية دقيقة وعصرية"),
                     R.drawable.nabdh_linear_browser, NabdhAppearancePrefs.LINEAR.equals(style),
                     () -> NabdhAppearancePrefs.setIconStyle(this, NabdhAppearancePrefs.LINEAR));
-            selection(local("Nabdh Bold", "نبض المصمتة"),
-                    local("Strong, softly filled geometric symbols",
-                            "رموز هندسية بارزة بتعبئة ناعمة"),
-                    R.drawable.nabdh_bold_browser, NabdhAppearancePrefs.BOLD.equals(style),
-                    () -> NabdhAppearancePrefs.setIconStyle(this, NabdhAppearancePrefs.BOLD));
             selection(local("Nabdh Glass", "نبض الزجاجية"),
                     local("Frameless glass symbols in soft silver and turquoise gradients",
                             "رموز زجاجية بتدرج فضي وتركوازي هادئ دون إطار"),

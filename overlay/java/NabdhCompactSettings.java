@@ -81,6 +81,19 @@ public final class NabdhCompactSettings {
 
     public static void row(Context context, LinearLayout parent, String title,
                            String subtitle, int icon, int accent, Runnable action) {
+        rowInternal(context, parent, title, subtitle, icon, accent, true, action);
+    }
+
+    /** Picker samples show the advertised style, independent of the current selection. */
+    public static void rowFixedIcon(Context context, LinearLayout parent, String title,
+                                   String subtitle, int icon, Runnable action) {
+        rowInternal(context, parent, title, subtitle, icon,
+                Theme.getColor(Theme.key_windowBackgroundWhiteBlueText), false, action);
+    }
+
+    private static void rowInternal(Context context, LinearLayout parent, String title,
+                                    String subtitle, int icon, int accent,
+                                    boolean resolveStyle, Runnable action) {
         LinearLayout group = ensureGroup(context, parent);
         final boolean rtl = LocaleController.isRTL;
         final int primary = Theme.getColor(Theme.key_windowBackgroundWhiteBlackText);
@@ -110,7 +123,7 @@ public final class NabdhCompactSettings {
             ImageView image = new ImageView(context) {
                 private int applied = -1;
                 private void refreshStyle() {
-                    int current = NabdhAppearancePrefs.icon(context, icon);
+                    int current = resolveStyle ? NabdhAppearancePrefs.icon(context, icon) : icon;
                     if (applied != current) {
                         applied = current;
                         setImageResource(current);
@@ -122,9 +135,10 @@ public final class NabdhCompactSettings {
                     if (visibility == View.VISIBLE) refreshStyle();
                 }
             };
-            image.setImageResource(NabdhAppearancePrefs.icon(context, icon));
+            int current = resolveStyle ? NabdhAppearancePrefs.icon(context, icon) : icon;
+            image.setImageResource(current);
             image.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-            NabdhAppearancePrefs.applyIconTint(image, NabdhAppearancePrefs.icon(context, icon), accent);
+            NabdhAppearancePrefs.applyIconTint(image, current, accent);
             image.setScaleType(ImageView.ScaleType.FIT_CENTER);
             LinearLayout.LayoutParams imageParams =
                     new LinearLayout.LayoutParams(dp(context, 24), dp(context, 24));
