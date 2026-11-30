@@ -5,6 +5,12 @@ name: NabdhGram owner-signed Release APK
 # can dispatch this from main after approved real-device QA.
 on:
   workflow_dispatch:
+    inputs:
+      expected_sha:
+        description: 'Optional exact approved main commit SHA (automation guard)'
+        required: false
+        default: ''
+        type: string
 
 permissions:
   contents: read
@@ -15,7 +21,21 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  approval-revision:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify exact approved main revision
+        shell: bash
+        env:
+          EXPECTED_SHA: ${{ inputs.expected_sha }}
+        run: |
+          set -euo pipefail
+          if [[ -n "$EXPECTED_SHA" ]]; then
+            [[ "$GITHUB_REF" == refs/heads/main && "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ && "$EXPECTED_SHA" == "$GITHUB_SHA" ]] ||
+              { echo "::error::Approved revision is no longer main; request again"; exit 1; }
+          fi
   android-validation:
+    needs: approval-revision
     if: ${{ github.ref == 'refs/heads/main' }}
     uses: ./.github/workflows/nabdhgram-identity-build.yml
     with:
