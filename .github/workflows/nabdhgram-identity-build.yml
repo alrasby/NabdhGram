@@ -868,8 +868,8 @@ jobs:
           # Gradle input for both the APK and Play AAB so either can upgrade.
           properties=Telegram-upstream/gradle.properties
           grep -qx 'APP_VERSION_CODE=7303' "$properties"
-          sed -i 's/^APP_VERSION_CODE=7303$/APP_VERSION_CODE=7305/' "$properties"
-          grep -qx 'APP_VERSION_CODE=7305' "$properties"
+          sed -i 's/^APP_VERSION_CODE=7303$/APP_VERSION_CODE=7306/' "$properties"
+          grep -qx 'APP_VERSION_CODE=7306' "$properties"
       - name: Apply direct APK and Google Play permission policies
         if: ${{ inputs.release_mode }}
         shell: bash
