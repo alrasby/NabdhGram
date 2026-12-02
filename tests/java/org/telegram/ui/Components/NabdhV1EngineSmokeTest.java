@@ -27,6 +27,23 @@ public final class NabdhV1EngineSmokeTest {
         check(NabdhV1Engine.bounded(edge).length() == 7999, "surrogate-safe bound");
         check(!NabdhV1Engine.shield("https://example.com", false).contains("Verified safe"),
               "no unconditional URL safety guarantee");
+        String preview = NabdhV1Engine.shield("Click here", java.util.Arrays.asList(
+                "https://login.example:secret@destination.example:8443/path?token=private#fragment",
+                "https://bücher.example/",
+                "https://[::1]/",
+                "javascript:alert(1)"), false);
+        check(preview.contains("https://destination.example:8443"), "actual hidden-link destination and port");
+        check(preview.contains("Embedded username/password"), "embedded credentials warning");
+        check(!preview.contains("login.example") && !preview.contains("secret")
+                && !preview.contains("private") && !preview.contains("fragment")
+                && !preview.contains("javascript"), "preview excludes credentials, tokens and non-web links");
+        check(preview.contains("xn--bcher-kva.example") && preview.contains("Punycode"),
+                "international domain is normalized and flagged");
+        check(preview.contains("[::1]") && preview.contains("Direct IP"), "IPv6 destination is flagged");
+        check(NabdhV1Engine.digestPriority("متابعة عادية", true) >
+                NabdhV1Engine.digestPriority("تم الاتفاق اليوم", false), "direct mention before decision");
+        check(NabdhV1Engine.digestPriority("تم الاتفاق اليوم", false) >
+                NabdhV1Engine.digestPriority("hello", false), "Arabic decision before routine chatter");
         String scam = NabdhV1Engine.scam("Urgent: give me your OTP to the official support team", false);
         check(scam.contains("Verification/login code"), "English OTP signal");
         check(scam.contains("urgency"), "English urgency signal");
