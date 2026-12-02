@@ -790,6 +790,10 @@ jobs:
             echo "::error::Release symbol substitution made no changes"; exit 1
           }
           echo "PASS: Real pinned Telegram release native symbol policy safely applicable"
+          version_plugin=buildSrc/src/main/kotlin/org/telegram/plugin/TelegramBuildAppPlugin.kt
+          install -D "Telegram-upstream/$version_plugin" "$tmp_release_gradle/$version_plugin"
+          cp Telegram-upstream/gradle.properties "$tmp_release_gradle/gradle.properties"
+          python3 nabdhgram/scripts/configure-release-versions.py "$tmp_release_gradle"
           python3 nabdhgram/scripts/report-play-aab-size.py --self-test
           python3 -m py_compile nabdhgram/scripts/apply-nabdh-maven-mirror.py
           python3 nabdhgram/scripts/apply-nabdh-maven-mirror.py --self-test

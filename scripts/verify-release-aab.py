@@ -34,7 +34,9 @@ def check_archive(path):
                 raise ValueError("Missing mandatory Android bundle entry: " + required)
         manifest = archive.read("base/manifest/AndroidManifest.xml")
         # Bundle manifests encode permission names as UTF-8 strings in protobuf.
-        for permission in (b"REQUEST_INSTALL_PACKAGES", b"READ_CALL_LOG"):
+        for permission in (b"REQUEST_INSTALL_PACKAGES", b"READ_CALL_LOG", b"MANAGE_EXTERNAL_STORAGE",
+                           b"READ_SMS", b"RECEIVE_SMS", b"SEND_SMS", b"QUERY_ALL_PACKAGES",
+                           b"BIND_ACCESSIBILITY_SERVICE"):
             if b"android.permission." + permission in manifest:
                 raise ValueError("Restricted Play permission: " + permission.decode("ascii"))
         if not any(n.startswith("base/lib/arm64-v8a/") for n in names):

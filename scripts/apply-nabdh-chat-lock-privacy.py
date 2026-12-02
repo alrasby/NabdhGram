@@ -150,8 +150,7 @@ s = chat.read_text(encoding="utf-8")
 # Window.clearFlags: native Telegram PIN can independently require FLAG_SECURE.
 # Keep this chat's reason attached until fragment destruction so system-recents
 # snapshots remain protected, including after onPause.
-head = """    public void onPause() {
-        super.onPause();
+head = """        super.onPause();
         if (getParentActivity() != null &&
             org.telegram.ui.Components.NabdhChatLock.isLocked(
                     getParentActivity(), currentAccount, dialog_id)) {
@@ -159,8 +158,7 @@ head = """    public void onPause() {
                     android.view.WindowManager.LayoutParams.FLAG_SECURE);
         }
         scrolling = false;"""
-s = once(s, head, """    public void onPause() {
-        super.onPause();
+s = once(s, head, """        super.onPause();
         // Keep FLAG_SECURE through system-recents snapshots and backgrounding.
         scrolling = false;""", "secure recents lifecycle")
 head = """        checkShowBlur(false);
@@ -201,9 +199,9 @@ method_block = """    private org.telegram.messenger.FlagSecureReason nabdhChatL
     private void createSearchHashtagViewsIfNeeded() {"""
 s = once(s, method_anchor, method_block, "per-chat secure reason")
 
-destroy_anchor = """    public void onFragmentDestroy() {
+destroy_anchor = """        getMessagesController().setSkipPeerDialogOnLoad(classGuid, false);
         super.onFragmentDestroy();"""
-destroy_replacement = """    public void onFragmentDestroy() {
+destroy_replacement = """        getMessagesController().setSkipPeerDialogOnLoad(classGuid, false);
         if (nabdhChatLockSecureReason != null) {
             nabdhChatLockSecureReason.detach();
             nabdhChatLockSecureReason = null;

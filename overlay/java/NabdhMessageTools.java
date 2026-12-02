@@ -11,12 +11,17 @@ import android.widget.Toast;
 import java.util.ArrayList;
 import java.util.List;
 
+import org.telegram.SQLite.SQLiteCursor;
+import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.DialogObject;
+import org.telegram.messenger.FileLog;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.MessagesController;
+import org.telegram.messenger.MessagesStorage;
 import org.telegram.messenger.R;
 import org.telegram.messenger.UserObject;
+import org.telegram.tgnet.NativeByteBuffer;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BaseFragment;
@@ -28,6 +33,8 @@ import org.telegram.ui.NabdhSwipeReminder;
 public final class NabdhMessageTools {
     private static final int MAX_DIGEST_DIALOGS = 12;
     private static final int MAX_SCAN = 240;
+    private static final int MAX_CACHED_MESSAGES_PER_CHAT = 8;
+    private static final int MAX_VISIBLE_EXCERPTS_PER_CHAT = 3;
 
     private NabdhMessageTools() {}
 
@@ -184,7 +191,6 @@ public final class NabdhMessageTools {
         MessagesController controller = fragment.getMessagesController();
         List<String> summaries = new ArrayList<>();
         List<Long> sources = new ArrayList<>();
-        List<Integer> targets = new ArrayList<>();
         List<TLRPC.Dialog> dialogs = controller.getAllDialogs();
         for (int i = 0; i < Math.min(dialogs.size(), MAX_SCAN)
                 && summaries.size() < MAX_DIGEST_DIALOGS; i++) {
@@ -203,22 +209,93 @@ public final class NabdhMessageTools {
             }
             String summary = LocaleController.formatString(
                     R.string.NabdhV1UnreadDigestRow, title, dialog.unread_count);
-            int target = 0;
-            List<MessageObject> cached = controller.dialogMessage.get(dialog.id);
-            if (cached != null) {
-                for (MessageObject message : cached) {
-                    if (canUse(fragment, message) && !message.isOut() && message.isUnread()
-                            && message.getDialogId() == dialog.id && message.getId() == dialog.top_message) {
-                        summary += "\n" + excerpt(message, 150);
-                        target = dialog.id > 0 || !controller.isForum(dialog.id) ? message.getId() : 0;
-                        break;
-                    }
-                }
-            }
             summaries.add(summary);
             sources.add(dialog.id);
-            targets.add(target);
         }
+        if (sources.isEmpty()) {
+            showDigest(fragment, account, ownerId, summaries, sources, new ArrayList<>());
+            return;
+        }
+        MessagesStorage storage = MessagesStorage.getInstance(account);
+        storage.getStorageQueue().postRunnable(() -> {
+            List<List<TLRPC.Message>> cache = new ArrayList<>(sources.size());
+            for (long dialogId : sources) {
+                cache.add(readCachedUnread(storage, dialogId));
+            }
+            AndroidUtilities.runOnUIThread(() -> {
+                if (!digestContextValid(fragment, account, ownerId)) return;
+                List<String> visibleSummaries = new ArrayList<>();
+                List<Long> visibleSources = new ArrayList<>();
+                List<Integer> visibleTargets = new ArrayList<>();
+                for (int i = 0; i < sources.size(); i++) {
+                    long dialogId = sources.get(i);
+                    if (!canAccess(fragment, dialogId)) continue;
+                    StringBuilder summary = new StringBuilder(summaries.get(i));
+                    int target = 0;
+                    int count = 0;
+                    for (TLRPC.Message cached : cache.get(i)) {
+                        MessageObject message = new MessageObject(account, cached, false, false);
+                        if (!canUse(fragment, message) || message.getDialogId() != dialogId) continue;
+                        String line = excerpt(message, 150);
+                        if (line.isEmpty()) continue;
+                        if (count == 0 && (dialogId > 0 || !controller.isForum(dialogId))) {
+                            target = message.getId();
+                        }
+                        summary.append("\n• ").append(line);
+                        if (++count >= MAX_VISIBLE_EXCERPTS_PER_CHAT) break;
+                    }
+                    visibleSummaries.add(summary.toString());
+                    visibleSources.add(dialogId);
+                    visibleTargets.add(target);
+                }
+                showDigest(fragment, account, ownerId, visibleSummaries, visibleSources, visibleTargets);
+            });
+        });
+    }
+
+    private static List<TLRPC.Message> readCachedUnread(MessagesStorage storage, long dialogId) {
+        List<TLRPC.Message> result = new ArrayList<>();
+        SQLiteCursor cursor = null;
+        try {
+            // Use the same unread-state flags as Telegram. This is a bounded, read-only
+            // snapshot from the existing account database; no server request or read receipt.
+            cursor = storage.getDatabase().queryFinalized(
+                    "SELECT mid, date, read_state, data FROM messages_v2 WHERE uid = " + dialogId
+                            + " AND out = 0 AND mid > 0 AND ttl = 0 AND read_state IN (0,2)"
+                            + " ORDER BY mid DESC LIMIT " + MAX_CACHED_MESSAGES_PER_CHAT);
+            while (cursor.next()) {
+                NativeByteBuffer data = cursor.byteBufferValue(3);
+                if (data == null) continue;
+                try {
+                    TLRPC.Message message = TLRPC.Message.TLdeserialize(data, data.readInt32(false), false);
+                    if (message == null) continue;
+                    message.id = cursor.intValue(0);
+                    message.date = cursor.intValue(1);
+                    message.dialog_id = dialogId;
+                    MessageObject.setUnreadFlags(message, cursor.intValue(2));
+                    result.add(message);
+                } finally {
+                    data.reuse();
+                }
+            }
+        } catch (Exception error) {
+            FileLog.e(error);
+        } finally {
+            if (cursor != null) cursor.dispose();
+        }
+        return result;
+    }
+
+    private static boolean digestContextValid(BaseFragment fragment, int account, long ownerId) {
+        return !fragment.isFinished && fragment.getParentActivity() != null
+                && fragment.getCurrentAccount() == account
+                && fragment.getUserConfig().getClientUserId() == ownerId;
+    }
+
+    private static void showDigest(BaseFragment fragment, int account, long ownerId,
+                                   List<String> summaries, List<Long> sources, List<Integer> targets) {
+        if (!digestContextValid(fragment, account, ownerId)) return;
+        Context context = fragment.getParentActivity();
         AlertDialog.Builder builder = new AlertDialog.Builder(context, fragment.getResourceProvider())
                 .setTitle(getString(R.string.NabdhV1UnreadDigestTitle))
                 .setNegativeButton(getString(R.string.NabdhV1Close), null);
@@ -227,8 +304,7 @@ public final class NabdhMessageTools {
         } else {
             builder.setMessage(getString(R.string.NabdhV1UnreadDigestScope));
             builder.setItems(summaries.toArray(new String[0]), (dialog, which) -> {
-                if (fragment.getCurrentAccount() == account
-                        && fragment.getUserConfig().getClientUserId() == ownerId) {
+                if (digestContextValid(fragment, account, ownerId) && canAccess(fragment, sources.get(which))) {
                     openMessage(fragment, sources.get(which), targets.get(which));
                 }
             });
