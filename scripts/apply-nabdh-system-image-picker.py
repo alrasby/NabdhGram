@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Route wallpaper and camera QR image selection through Android's pickers."""
+"""Route single-image wallpaper and QR selection through Android's pickers."""
 from pathlib import Path
 import sys
 
@@ -18,6 +18,12 @@ def insert_after(source, anchor, extra):
     if source.count(anchor) != 1:
         raise SystemExit("Pinned image picker anchor changed: " + anchor.strip())
     return source.replace(anchor, anchor + extra, 1)
+
+
+def replace_once(source, old, new):
+    if source.count(old) != 1:
+        raise SystemExit("Pinned image picker anchor changed: " + old.strip())
+    return source.replace(old, new, 1)
 
 
 wallpaper = ui / "Components/WallpaperUpdater.java"
@@ -55,4 +61,87 @@ source = insert_after(source, "                    final Activity activity = get
 if "requestCode == 11 && data != null && data.getData() != null" not in source:
     raise SystemExit("Pinned camera QR URI callback changed")
 camera.write_text(source, encoding="utf-8")
-print("PASS: wallpaper and camera QR use the system image picker with native URI callbacks")
+
+inline_qr = ui / "QrShare/QrScanOverlay.java"
+source = inline_qr.read_text(encoding="utf-8")
+source = replace_once(source, """            if (!checkGalleryPermission(fragment.getParentActivity())) {
+                return;
+            }
+            // the scanner shrinks back and the picker opens; a picked code goes the same way as a scanned one
+            overlay.close();
+            pickFromGallery(fragment, accept, onScanned);""",
+"""            pickFromGallery(fragment, accept, onScanned, overlay::close);""")
+source = insert_after(source,
+    "    public static void pickFromGallery(BaseFragment fragment, Utilities.CallbackReturn<String, Boolean> accept, Utilities.Callback<String> onScanned) {\n",
+"""        pickFromGallery(fragment, accept, onScanned, () -> {});
+    }
+
+    public static void pickFromGallery(BaseFragment fragment, Utilities.CallbackReturn<String, Boolean> accept,
+                                       Utilities.Callback<String> onScanned, Runnable onPickerOpened) {
+        if (org.telegram.ui.Components.NabdhImagePicker.openForResult(fragment.getParentActivity(), uri -> {
+            if (uri != null && !fragment.isFinished) {
+                readGalleryQr(fragment, null, uri, accept, onScanned);
+            }
+        })) {
+            onPickerOpened.run();
+            return;
+        }
+        if (!checkGalleryPermission(fragment.getParentActivity())) {
+            return;
+        }
+        onPickerOpened.run();
+""")
+old_start = "                Utilities.globalQueue.postRunnable(() -> {\n"
+old_end = "                });\n            }\n"
+start = source.index(old_start, source.index("public static void pickFromGallery"))
+end = source.index(old_end, start) + len("                });")
+decoder = source[start:end]
+decoder = replace_once(decoder, "ImageLoader.loadBitmap(path, null,", "ImageLoader.loadBitmap(path, uri,")
+decoder = replace_once(decoder, """                            text = readQr(bitmap, accept);
+                            bitmap.recycle();""",
+"""                            try {
+                                text = readQr(bitmap, accept);
+                            } finally {
+                                bitmap.recycle();
+                            }""")
+source = source[:start] + "                readGalleryQr(fragment, path, null, accept, onScanned);" + source[end:]
+source = insert_after(source, "        fragment.presentFragment(picker);\n    }\n", """
+    private static void readGalleryQr(BaseFragment fragment, String path, android.net.Uri uri,
+                                      Utilities.CallbackReturn<String, Boolean> accept,
+                                      Utilities.Callback<String> onScanned) {
+""" + "\n".join(line[8:] for line in decoder.splitlines()) + "\n    }\n")
+inline_qr.write_text(source, encoding="utf-8")
+
+qr_share = ui / "QrShare/QrShareActivity.java"
+source = replace_once(qr_share.read_text(encoding="utf-8"), """            if (!QrScanOverlay.checkGalleryPermission(getParentActivity())) {
+                return;
+            }
+            overlay.close();
+            QrScanOverlay.pickFromGallery(this, QrScanOverlay::isTelegramLink, link -> {
+                if (getParentActivity() != null) {
+                    Browser.openUrl(getParentActivity(), link);
+                }
+            });""", """            QrScanOverlay.pickFromGallery(this, QrScanOverlay::isTelegramLink, link -> {
+                if (getParentActivity() != null) {
+                    Browser.openUrl(getParentActivity(), link);
+                }
+            }, overlay::close);""")
+qr_share.write_text(source, encoding="utf-8")
+
+dialogs = ui / "DialogsActivity.java"
+source = replace_once(dialogs.read_text(encoding="utf-8"), """        if (Build.VERSION.SDK_INT >= 33) {
+            if (activity.checkSelfPermission(Manifest.permission.READ_MEDIA_IMAGES) != PackageManager.PERMISSION_GRANTED) {
+                permissons.add(Manifest.permission.READ_MEDIA_IMAGES);
+            }
+            if (activity.checkSelfPermission(Manifest.permission.READ_MEDIA_VIDEO) != PackageManager.PERMISSION_GRANTED) {
+                permissons.add(Manifest.permission.READ_MEDIA_VIDEO);
+            }
+            if (activity.checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
+                permissons.add(Manifest.permission.WRITE_EXTERNAL_STORAGE);
+            }
+        } else if ((Build.VERSION.SDK_INT <= 28 || BuildVars.NO_SCOPED_STORAGE) && activity.checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {""",
+"""        // On Android 13+ native gallery features request access when the user opens them.
+        if (Build.VERSION.SDK_INT < 33 && (Build.VERSION.SDK_INT <= 28 || BuildVars.NO_SCOPED_STORAGE)
+                && activity.checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {""")
+dialogs.write_text(source, encoding="utf-8")
+print("PASS: wallpaper and QR image pickers; no eager photo/video permission request on Android 13+")

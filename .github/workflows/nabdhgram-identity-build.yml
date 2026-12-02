@@ -873,7 +873,6 @@ jobs:
           python3 nabdhgram/scripts/configure-release-versions.py Telegram-upstream
 
       - name: Apply direct APK and Google Play permission policies
-        if: ${{ inputs.release_mode }}
         shell: bash
         run: |
           set -euo pipefail
@@ -894,7 +893,7 @@ jobs:
             grep -Fq "ndk.debugSymbolLevel = 'SYMBOL_TABLE'" "Telegram-upstream/$file"
           done
 
-      - name: Validate final APK manifest merge before expensive compilation
+      - name: Validate direct and Play manifest merges before compilation
         if: ${{ !inputs.source_preflight_only }}
         working-directory: Telegram-upstream
         shell: bash
@@ -910,7 +909,8 @@ jobs:
           fi
           # Resolve transitive AAR manifests before running the expensive
           # native/Java/APK assembly; fail fast with an actionable log.
-          ./gradlew "$task" --no-daemon --stacktrace 2>&1 | tee ../nabdhgram-manifest-check.log
+          ./gradlew "$task" :TMessagesProj_App:processBundleAfatReleaseMainManifest \
+            --no-daemon --stacktrace 2>&1 | tee ../nabdhgram-manifest-check.log
           # Inspect the merged application manifest before costly Java/NDK
           # compilation. The former build spent ~40 minutes before revealing
           # that its Automotive metadata had not survived the app merge.
@@ -921,10 +921,16 @@ jobs:
           fi
           echo "PASS: merged AFAT manifest includes Android Auto"
           echo "PASS: merged Android manifest for $task"
+          mapfile -t play_manifests < <(find TMessagesProj_App/build/intermediates \
+            -type f -name AndroidManifest.xml -path '*/processBundleAfatReleaseMainManifest/*')
+          if [[ "${#play_manifests[@]}" != 1 ]]; then
+            echo "::error::Expected one merged Play application manifest, found ${#play_manifests[@]}"
+            exit 1
+          fi
+          python3 ../nabdhgram/scripts/verify-release-aab.py --merged-manifest "${play_manifests[0]}"
       - name: Build branded Android APK
         if: ${{ !inputs.source_preflight_only }}
         id: compile
-        continue-on-error: true
         working-directory: Telegram-upstream
         shell: bash
         env:
