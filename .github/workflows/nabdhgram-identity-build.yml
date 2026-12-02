@@ -893,7 +893,7 @@ jobs:
             grep -Fq "ndk.debugSymbolLevel = 'SYMBOL_TABLE'" "Telegram-upstream/$file"
           done
 
-      - name: Validate direct and Play manifest merges before compilation
+      - name: Validate final APK manifest merge before expensive compilation
         if: ${{ !inputs.source_preflight_only }}
         working-directory: Telegram-upstream
         shell: bash
