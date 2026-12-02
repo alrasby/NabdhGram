@@ -146,7 +146,8 @@ s = once(s,
 '''            audioManager.unregisterRemoteControlClient(remoteControlClient);
         }
         if (mediaSession != null) {
-            mediaSession.release();
+            mediaSession.setCallback(null);
+            mediaSession.setActive(false);
         }''',
 '''            audioManager.unregisterRemoteControlClient(remoteControlClient);
             // Paired with the registerMediaButtonEventReceiver in onStartCommand.

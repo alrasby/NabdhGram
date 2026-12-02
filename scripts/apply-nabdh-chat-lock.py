@@ -81,11 +81,9 @@ s = once(s, resume, """    public void onResume() {
                     () -> finishFragment());
         }
         checkShowBlur(false);""", "resume PIN challenge")
-pause = """    public void onPause() {
-        super.onPause();
+pause = """        super.onPause();
         scrolling = false;"""
-s = once(s, pause, """    public void onPause() {
-        super.onPause();
+s = once(s, pause, """        super.onPause();
         if (getParentActivity() != null &&
             org.telegram.ui.Components.NabdhChatLock.isLocked(
                     getParentActivity(), currentAccount, dialog_id)) {

@@ -79,12 +79,18 @@ public final class DialogCellProbe extends Instrumentation {
 
     private static final class ApkSourceActivity extends Activity {
         Intent opened;
+        boolean missingPhotoPicker;
+        boolean missingDocumentPicker;
 
         ApkSourceActivity(Context context) {
             attachBaseContext(context);
         }
 
         @Override public void startActivityForResult(Intent intent, int requestCode) {
+            if ((missingPhotoPicker && android.provider.MediaStore.ACTION_PICK_IMAGES.equals(intent.getAction()))
+                    || (missingDocumentPicker && Intent.ACTION_OPEN_DOCUMENT.equals(intent.getAction()))) {
+                throw new android.content.ActivityNotFoundException();
+            }
             if (opened != null) {
                 throw new AssertionError("Attachment started more than one activity");
             }
@@ -92,7 +98,34 @@ public final class DialogCellProbe extends Instrumentation {
         }
     }
 
+    private void exerciseSystemImagePicker() throws Exception {
+        Context app = getTargetContext();
+        Class<?> picker = app.getClassLoader().loadClass("org.telegram.ui.Components.NabdhImagePicker");
+        Method open = picker.getMethod("open", Activity.class, int.class);
+        for (boolean missingPhotoPicker : new boolean[]{false, true}) {
+            ApkSourceActivity source = new ApkSourceActivity(app);
+            source.missingPhotoPicker = missingPhotoPicker;
+            if (!(boolean) open.invoke(null, source, 11)) {
+                throw new AssertionError("Available Android image picker was not launched");
+            }
+            boolean useDocuments = android.os.Build.VERSION.SDK_INT < 33 || missingPhotoPicker;
+            String action = useDocuments ? Intent.ACTION_OPEN_DOCUMENT : android.provider.MediaStore.ACTION_PICK_IMAGES;
+            if (source.opened == null || !action.equals(source.opened.getAction())
+                    || !"image/*".equals(source.opened.getType())
+                    || (useDocuments && !source.opened.hasCategory(Intent.CATEGORY_OPENABLE))) {
+                throw new AssertionError("Image picker did not request a single image from Android");
+            }
+        }
+        ApkSourceActivity legacy = new ApkSourceActivity(app);
+        legacy.missingPhotoPicker = true;
+        legacy.missingDocumentPicker = true;
+        if ((boolean) open.invoke(null, legacy, 11) || legacy.opened != null) {
+            throw new AssertionError("Missing Android pickers must leave the native fallback available");
+        }
+    }
+
     private void exerciseApkAttachment() throws Exception {
+        exerciseSystemImagePicker();
         Context app = getTargetContext();
         if (!app.getPackageManager().canRequestPackageInstalls()) {
             throw new AssertionError("Direct APK test requires the Android install-source app-op");

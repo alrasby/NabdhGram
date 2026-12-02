@@ -11,23 +11,34 @@ import android.widget.Toast;
 import java.util.ArrayList;
 import java.util.List;
 
+import org.telegram.SQLite.SQLiteCursor;
+import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.DialogObject;
+import org.telegram.messenger.FileLog;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.MessagesController;
+import org.telegram.messenger.MessagesStorage;
 import org.telegram.messenger.R;
 import org.telegram.messenger.UserObject;
+import org.telegram.tgnet.NativeByteBuffer;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.ChatActivity;
+import org.telegram.ui.Components.Forum.ForumUtilities;
 import org.telegram.ui.NabdhSwipeReminder;
 
 /** Local productivity actions for messages and the existing unread dialog cache. */
 public final class NabdhMessageTools {
     private static final int MAX_DIGEST_DIALOGS = 12;
     private static final int MAX_SCAN = 240;
+    private static final int MAX_CACHED_MESSAGES_PER_CHAT = 8;
+    private static final int MAX_VISIBLE_EXCERPTS_PER_CHAT = 3;
+
+    private record CachedUnread(TLRPC.Message message, int topicId) {}
+    private record DigestExcerpt(String text, int messageId, int topicId, int priority) {}
 
     private NabdhMessageTools() {}
 
@@ -96,7 +107,7 @@ public final class NabdhMessageTools {
                         String text = excerpt(source, 1600);
                         new AlertDialog.Builder(context, fragment.getResourceProvider())
                                 .setTitle(getString(R.string.NabdhShieldTitle))
-                                .setMessage(NabdhV1Engine.shield(text, isArabic()) + "\n\n"
+                                .setMessage(NabdhV1Engine.shield(text, linkDestinations(source), isArabic()) + "\n\n"
                                         + NabdhV1Engine.scam(text, isArabic()))
                                 .setPositiveButton(getString(R.string.NabdhV1Close), null)
                                 .show();
@@ -106,6 +117,18 @@ public final class NabdhMessageTools {
                 })
                 .setNegativeButton(getString(R.string.NabdhV1Close), null)
                 .show();
+    }
+
+    private static List<String> linkDestinations(MessageObject source) {
+        List<String> destinations = new ArrayList<>();
+        if (source.messageOwner.entities == null) return destinations;
+        for (TLRPC.MessageEntity entity : source.messageOwner.entities) {
+            if (entity instanceof TLRPC.TL_messageEntityTextUrl link) {
+                destinations.add(link.url);
+                if (destinations.size() == 32) break;
+            }
+        }
+        return destinations;
     }
 
     private static void composeLinkedNote(ChatActivity fragment, Context context,
@@ -184,13 +207,16 @@ public final class NabdhMessageTools {
         MessagesController controller = fragment.getMessagesController();
         List<String> summaries = new ArrayList<>();
         List<Long> sources = new ArrayList<>();
-        List<Integer> targets = new ArrayList<>();
+        List<Boolean> forums = new ArrayList<>();
         List<TLRPC.Dialog> dialogs = controller.getAllDialogs();
         for (int i = 0; i < Math.min(dialogs.size(), MAX_SCAN)
                 && summaries.size() < MAX_DIGEST_DIALOGS; i++) {
             TLRPC.Dialog dialog = dialogs.get(i);
-            if (!(dialog instanceof TLRPC.TL_dialog) || dialog.unread_count <= 0
-                    || !canAccess(fragment, dialog.id)) continue;
+            if (!(dialog instanceof TLRPC.TL_dialog)) continue;
+            boolean forum = dialog.id < 0 && controller.isForum(dialog.id);
+            int unread = dialog.unread_count;
+            if (unread <= 0 && forum) unread = controller.getTopicsController().getForumUnreadCount(-dialog.id)[3];
+            if (unread <= 0 || !canAccess(fragment, dialog.id)) continue;
             String title;
             if (dialog.id > 0) {
                 TLRPC.User user = controller.getUser(dialog.id);
@@ -202,23 +228,111 @@ public final class NabdhMessageTools {
                 title = chat.title;
             }
             String summary = LocaleController.formatString(
-                    R.string.NabdhV1UnreadDigestRow, title, dialog.unread_count);
-            int target = 0;
-            List<MessageObject> cached = controller.dialogMessage.get(dialog.id);
-            if (cached != null) {
-                for (MessageObject message : cached) {
-                    if (canUse(fragment, message) && !message.isOut() && message.isUnread()
-                            && message.getDialogId() == dialog.id && message.getId() == dialog.top_message) {
-                        summary += "\n" + excerpt(message, 150);
-                        target = dialog.id > 0 || !controller.isForum(dialog.id) ? message.getId() : 0;
-                        break;
-                    }
-                }
-            }
+                    R.string.NabdhV1UnreadDigestRow, title, unread);
             summaries.add(summary);
             sources.add(dialog.id);
-            targets.add(target);
+            forums.add(forum);
         }
+        if (sources.isEmpty()) {
+            showDigest(fragment, account, ownerId, summaries, sources, new ArrayList<>(), new ArrayList<>());
+            return;
+        }
+        MessagesStorage storage = MessagesStorage.getInstance(account);
+        storage.getStorageQueue().postRunnable(() -> {
+            List<List<CachedUnread>> cache = new ArrayList<>(sources.size());
+            for (int i = 0; i < sources.size(); i++) {
+                cache.add(readCachedUnread(storage, sources.get(i), forums.get(i)));
+            }
+            AndroidUtilities.runOnUIThread(() -> {
+                if (!digestContextValid(fragment, account, ownerId)) return;
+                List<String> visibleSummaries = new ArrayList<>();
+                List<Long> visibleSources = new ArrayList<>();
+                List<Integer> visibleTargets = new ArrayList<>();
+                List<Integer> visibleTopics = new ArrayList<>();
+                for (int i = 0; i < sources.size(); i++) {
+                    long dialogId = sources.get(i);
+                    if (!canAccess(fragment, dialogId)) continue;
+                    StringBuilder summary = new StringBuilder(summaries.get(i));
+                    List<DigestExcerpt> excerpts = new ArrayList<>();
+                    for (CachedUnread cached : cache.get(i)) {
+                        TLRPC.TL_forumTopic topic = null;
+                        if (cached.topicId() != 0) {
+                            topic = controller.getTopicsController().findTopic(-dialogId, cached.topicId());
+                            if (topic == null || topic.hidden || topic.unread_count <= 0
+                                    || cached.message().id <= topic.read_inbox_max_id) continue;
+                        }
+                        MessageObject message = new MessageObject(account, cached.message(), false, false);
+                        if (!canUse(fragment, message) || message.getDialogId() != dialogId) continue;
+                        String line = excerpt(message, 150);
+                        if (line.isEmpty()) continue;
+                        String display = topic == null ? line : NabdhV1Engine.bounded(topic.title) + " — " + line;
+                        excerpts.add(new DigestExcerpt(display, message.getId(), cached.topicId(),
+                                NabdhV1Engine.digestPriority(line, cached.message().mentioned)));
+                    }
+                    java.util.Collections.sort(excerpts, (a, b) -> Integer.compare(b.priority(), a.priority()));
+                    for (int j = 0; j < Math.min(excerpts.size(), MAX_VISIBLE_EXCERPTS_PER_CHAT); j++) {
+                        summary.append("\n• ").append(excerpts.get(j).text());
+                    }
+                    DigestExcerpt target = excerpts.isEmpty() ? null : excerpts.get(0);
+                    visibleSummaries.add(summary.toString());
+                    visibleSources.add(dialogId);
+                    visibleTargets.add(target == null ? 0 : target.messageId());
+                    visibleTopics.add(target == null ? 0 : target.topicId());
+                }
+                showDigest(fragment, account, ownerId, visibleSummaries, visibleSources, visibleTargets, visibleTopics);
+            });
+        });
+    }
+
+    private static List<CachedUnread> readCachedUnread(MessagesStorage storage, long dialogId, boolean forum) {
+        List<CachedUnread> result = new ArrayList<>();
+        SQLiteCursor cursor = null;
+        try {
+            // Use the same unread-state flags as Telegram. This is a bounded, read-only
+            // snapshot from the existing account database; no server request or read receipt.
+            String query = forum
+                    ? "SELECT m.mid, m.date, m.read_state, m.data, m.topic_id FROM messages_topics m"
+                            + " JOIN topics t ON t.did = m.uid AND t.topic_id = m.topic_id"
+                            + " WHERE m.uid = " + dialogId + " AND t.hidden = 0 AND t.unread_count > 0"
+                            + " AND m.mid > t.max_read_id"
+                    : "SELECT m.mid, m.date, m.read_state, m.data, 0 FROM messages_v2 m WHERE m.uid = " + dialogId;
+            cursor = storage.getDatabase().queryFinalized(query
+                    + " AND m.out = 0 AND m.mid > 0 AND m.ttl = 0 AND m.read_state IN (0,2)"
+                    + " ORDER BY m.mid DESC LIMIT " + MAX_CACHED_MESSAGES_PER_CHAT);
+            while (cursor.next()) {
+                NativeByteBuffer data = cursor.byteBufferValue(3);
+                if (data == null) continue;
+                try {
+                    TLRPC.Message message = TLRPC.Message.TLdeserialize(data, data.readInt32(false), false);
+                    if (message == null) continue;
+                    message.id = cursor.intValue(0);
+                    message.date = cursor.intValue(1);
+                    message.dialog_id = dialogId;
+                    MessageObject.setUnreadFlags(message, cursor.intValue(2));
+                    result.add(new CachedUnread(message, cursor.intValue(4)));
+                } finally {
+                    data.reuse();
+                }
+            }
+        } catch (Exception error) {
+            FileLog.e(error);
+        } finally {
+            if (cursor != null) cursor.dispose();
+        }
+        return result;
+    }
+
+    private static boolean digestContextValid(BaseFragment fragment, int account, long ownerId) {
+        return !fragment.isFinished && fragment.getParentActivity() != null
+                && fragment.getCurrentAccount() == account
+                && fragment.getUserConfig().getClientUserId() == ownerId;
+    }
+
+    private static void showDigest(BaseFragment fragment, int account, long ownerId,
+                                   List<String> summaries, List<Long> sources, List<Integer> targets,
+                                   List<Integer> topics) {
+        if (!digestContextValid(fragment, account, ownerId)) return;
+        Context context = fragment.getParentActivity();
         AlertDialog.Builder builder = new AlertDialog.Builder(context, fragment.getResourceProvider())
                 .setTitle(getString(R.string.NabdhV1UnreadDigestTitle))
                 .setNegativeButton(getString(R.string.NabdhV1Close), null);
@@ -227,9 +341,18 @@ public final class NabdhMessageTools {
         } else {
             builder.setMessage(getString(R.string.NabdhV1UnreadDigestScope));
             builder.setItems(summaries.toArray(new String[0]), (dialog, which) -> {
-                if (fragment.getCurrentAccount() == account
-                        && fragment.getUserConfig().getClientUserId() == ownerId) {
-                    openMessage(fragment, sources.get(which), targets.get(which));
+                if (digestContextValid(fragment, account, ownerId) && canAccess(fragment, sources.get(which))) {
+                    long dialogId = sources.get(which);
+                    int topicId = topics.get(which);
+                    if (topicId == 0) {
+                        openMessage(fragment, dialogId, targets.get(which));
+                    } else {
+                        TLRPC.TL_forumTopic topic = fragment.getMessagesController()
+                                .getTopicsController().findTopic(-dialogId, topicId);
+                        if (topic != null && !topic.hidden) {
+                            ForumUtilities.openTopic(fragment, -dialogId, topic, targets.get(which));
+                        }
+                    }
                 }
             });
         }

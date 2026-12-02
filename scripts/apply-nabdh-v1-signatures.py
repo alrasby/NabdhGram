@@ -53,13 +53,18 @@ open_call = "        return openForView(f, message.getFileName(), mimeType, acti
 if utilities_source.count(open_call) != 1:
     raise SystemExit("Pinned attachment open anchor changed")
 utilities_source = utilities_source.replace(open_call, """        String fileName = message.getFileName();
-        if (message.type == MessageObject.TYPE_FILE && activity != null
-                && !activity.isFinishing() && !activity.isDestroyed()) {
+        return openNabdhDocument(f, fileName, mimeType, activity, resourcesProvider, restrict,
+                message.type == MessageObject.TYPE_FILE || message.getDocument() != null);
+    }
+
+    private static boolean openNabdhDocument(File localFile, String fileName, String mimeType,
+                                             Activity activity, Theme.ResourcesProvider resourcesProvider,
+                                             boolean restrict, boolean inspect) {
+        if (inspect && activity != null && !activity.isFinishing() && !activity.isDestroyed()) {
             final boolean arabic = org.telegram.ui.Components.NabdhMessageTools.isArabic();
             String warning = org.telegram.ui.Components.NabdhFileGuard.warningBeforeOpen(
-                    f, fileName, mimeType, arabic);
+                    localFile, fileName, mimeType, arabic);
             if (warning != null) {
-                final File localFile = f;
                 new AlertDialog.Builder(activity, resourcesProvider)
                         .setTitle(LocaleController.getString(R.string.NabdhShieldTitle))
                         .setMessage(warning)
@@ -72,7 +77,12 @@ utilities_source = utilities_source.replace(open_call, """        String fileNam
                 return true;
             }
         }
-        return openForView(f, fileName, mimeType, activity, resourcesProvider, restrict);""", 1)
+        return openForView(localFile, fileName, mimeType, activity, resourcesProvider, restrict);""", 1)
+document_open = "        return openForView(f, fileName, document.mime_type, activity, null, false);"
+if utilities_source.count(document_open) != 1:
+    raise SystemExit("Pinned downloaded document open anchor changed")
+utilities_source = utilities_source.replace(document_open,
+    "        return openNabdhDocument(f, fileName, document.mime_type, activity, null, false, true);", 1)
 utilities.write_text(utilities_source, encoding="utf-8")
 
 category = ui / "NabdhGramFeatureCategoryActivity.java"
@@ -246,7 +256,7 @@ strings = {
         "NabdhV1ReminderFailed": "Could not schedule the reminder.",
         "NabdhV1UnreadDigestTitle": "Local unread digest",
         "NabdhV1UnreadDigestEmpty": "No eligible unread chats are cached for this account.",
-        "NabdhV1UnreadDigestScope": "Shows up to 12 chats and the latest unread message available locally.",
+        "NabdhV1UnreadDigestScope": "Up to 12 chats and three excerpts per chat from this device, including forum topics. Mentions and follow-ups come first. Tap a chat to open its first result.",
         "NabdhV1ReopenTask": "Reopen task",
         "NabdhV1CompleteTask": "Complete task",
         "NabdhV1CopyItem": "Copy",
@@ -260,7 +270,7 @@ strings = {
         "NabdhV1MessageReminderTitle": "Message reminder",
         "NabdhV1MessageReminderText": "Tap to open the message",
         "NabdhV1InputHint": "Paste text, a link or a conversation excerpt (nothing is read automatically)",
-        "NabdhV1Shield": "Check local URL warning signals",
+        "NabdhV1Shield": "Preview link destination",
         "NabdhV1Scam": "Check local message scam signals",
         "NabdhV1Focus": "Extract focus signals from pasted text",
         "NabdhV1CatchUp": "Review pasted conversation excerpt",
@@ -303,7 +313,7 @@ strings = {
         "NabdhV1ReminderFailed": "تعذّر ضبط التذكير.",
         "NabdhV1UnreadDigestTitle": "ملخص غير المقروء محلياً",
         "NabdhV1UnreadDigestEmpty": "لا توجد محادثات غير مقروءة متاحة في ذاكرة الحساب.",
-        "NabdhV1UnreadDigestScope": "يعرض حتى 12 محادثة وآخر رسالة غير مقروءة متاحة محلياً.",
+        "NabdhV1UnreadDigestScope": "حتى 12 محادثة وثلاثة مقتطفات لكل محادثة من هذا الجهاز، بما فيها مواضيع المجموعات. تظهر الإشارات والمتابعات أولًا. اضغط على المحادثة لفتح أول نتيجة.",
         "NabdhV1ReopenTask": "إعادة فتح المهمة",
         "NabdhV1CompleteTask": "إكمال المهمة",
         "NabdhV1CopyItem": "نسخ",
@@ -317,7 +327,7 @@ strings = {
         "NabdhV1MessageReminderTitle": "تذكير برسالة",
         "NabdhV1MessageReminderText": "اضغط لفتح الرسالة",
         "NabdhV1InputHint": "الصق نصًا أو رابطًا أو مقتطف محادثة (لا تتم قراءة الرسائل تلقائيًا)",
-        "NabdhV1Shield": "فحص مؤشرات الروابط محليًا",
+        "NabdhV1Shield": "معاينة وجهة الرابط",
         "NabdhV1Scam": "فحص مؤشرات احتيال النص محليًا",
         "NabdhV1Focus": "استخراج مؤشرات التركيز من النص",
         "NabdhV1CatchUp": "مراجعة مقتطف محادثة ملصق",

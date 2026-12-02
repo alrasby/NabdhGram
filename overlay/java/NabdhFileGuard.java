@@ -5,13 +5,17 @@ import java.io.FileInputStream;
 import java.io.IOException;
 import java.util.Arrays;
 import java.util.Locale;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipFile;
 
 /**
  * On-demand, offline, bounded file-signature checks. This is NOT an antivirus
  * engine or reputation system.
- * The Android caller reads only the first 16 bytes of a user-chosen document.
+ * Inspect the header and, for small ZIP containers, Android manifest metadata.
  */
 public final class NabdhFileGuard {
+    private static final long MAX_ARCHIVE_BYTES = 16 * 1024 * 1024L;
+    private static final String APK_MIME = "application/vnd.android.package-archive";
     private NabdhFileGuard() { }
 
     private static boolean bytes(byte[] b, int... values) {
@@ -69,9 +73,31 @@ public final class NabdhFileGuard {
                 size += read;
             }
             byte[] prefix = Arrays.copyOf(header, size);
+            String lower = name == null ? "" : name.trim().toLowerCase(Locale.ROOT);
+            boolean claimsApk = lower.endsWith(".apk") || (lower.isEmpty() && APK_MIME.equalsIgnoreCase(mime));
+            if ("ZIP".equals(signature(prefix)) && !claimsApk && isAndroidArchive(file)) {
+                return arabic
+                        ? "⚠ يحتوي الملف على بيان تثبيت أندرويد، بينما يظهر كنوع مختلف. هذا مؤشر محلي ولا يتحقق من سلامة الملف."
+                        : "⚠ This file contains an Android package manifest, but is presented as another file type. This local check does not verify its safety.";
+            }
             return shouldWarn(name, mime, prefix) ? inspect(name, mime, prefix, arabic) : null;
         } catch (IOException | SecurityException unavailable) {
             return null;
+        }
+    }
+
+    private static boolean isAndroidArchive(File file) {
+        if (file.length() > MAX_ARCHIVE_BYTES) return false;
+        try (ZipFile archive = new ZipFile(file)) {
+            ZipEntry entry = archive.getEntry("AndroidManifest.xml");
+            if (entry == null || entry.isDirectory() || entry.getSize() < 8) return false;
+            try (java.io.InputStream manifest = archive.getInputStream(entry)) {
+                // Android's binary XML chunk header (RES_XML_TYPE and header size).
+                return manifest.read() == 3 && manifest.read() == 0
+                        && manifest.read() == 8 && manifest.read() == 0;
+            }
+        } catch (IOException | SecurityException unavailable) {
+            return false;
         }
     }
 

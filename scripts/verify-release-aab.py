@@ -10,8 +10,41 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+import xml.etree.ElementTree as ET
 import zipfile
 
+ANDROID = "{http://schemas.android.com/apk/res/android}"
+RESTRICTED_PERMISSIONS = {
+    "android.permission." + name for name in (
+        "REQUEST_INSTALL_PACKAGES", "READ_CALL_LOG", "MANAGE_EXTERNAL_STORAGE",
+        "READ_SMS", "RECEIVE_SMS", "SEND_SMS", "QUERY_ALL_PACKAGES",
+        "BIND_ACCESSIBILITY_SERVICE",
+    )
+}
+
+
+def check_merged_manifest(path):
+    manifest = ET.parse(path).getroot()
+    sdk = manifest.find("uses-sdk")
+    app = manifest.find("application")
+    if manifest.get("package") != "net.nabdhserv.nabdhgram":
+        raise ValueError("Wrong Play application ID")
+    if sdk is None or sdk.get(ANDROID + "targetSdkVersion") != "36":
+        raise ValueError("Play manifest must target the approved Android API 36")
+    if app is None or app.get(ANDROID + "debuggable") == "true":
+        raise ValueError("Expected a non-debuggable Play application")
+    declared = {node.get(ANDROID + "name") for node in manifest
+                if node.tag == "uses-permission" or node.tag.startswith("uses-permission-sdk-")}
+    restricted = RESTRICTED_PERMISSIONS & declared
+    if restricted:
+        raise ValueError("Restricted Play permissions: " + ", ".join(sorted(restricted)))
+    photo_permissions = declared & {
+        "android.permission.READ_MEDIA_IMAGES", "android.permission.READ_MEDIA_VIDEO",
+    }
+    if photo_permissions:
+        print("Play approval still requires a media access declaration: "
+              + ", ".join(sorted(photo_permissions)))
+    print("PASS: merged Play package, target API, build type and restricted permissions")
 
 def fingerprint(text):
     marker = re.search(r"SHA256:\s*([A-Fa-f0-9:]{64,95})", text)
@@ -34,9 +67,9 @@ def check_archive(path):
                 raise ValueError("Missing mandatory Android bundle entry: " + required)
         manifest = archive.read("base/manifest/AndroidManifest.xml")
         # Bundle manifests encode permission names as UTF-8 strings in protobuf.
-        for permission in (b"REQUEST_INSTALL_PACKAGES", b"READ_CALL_LOG"):
-            if b"android.permission." + permission in manifest:
-                raise ValueError("Restricted Play permission: " + permission.decode("ascii"))
+        for permission in sorted(RESTRICTED_PERMISSIONS):
+            if permission.encode("ascii") in manifest:
+                raise ValueError("Restricted Play permission: " + permission)
         if not any(n.startswith("base/lib/arm64-v8a/") for n in names):
             raise ValueError("Play bundle missing ARM64 shared libraries")
         if not any(n.startswith("base/lib/armeabi-v7a/") for n in names):
@@ -57,6 +90,12 @@ def run(*args):
 
 
 def main():
+    if len(sys.argv) == 3 and sys.argv[1] == "--merged-manifest":
+        try:
+            check_merged_manifest(Path(sys.argv[2]))
+        except (OSError, ValueError, ET.ParseError) as error:
+            raise SystemExit("FAIL-CLOSED Play manifest: " + str(error))
+        return
     if sys.argv[1:] == ["--self-test"]:
         assert fingerprint("SHA256: " + "AA:" * 31 + "AA") == "AA" * 32
         for text in ("no certificate", "SHA256: 1234"):
@@ -68,7 +107,7 @@ def main():
         print("PASS: Play AAB fingerprint parsing guards")
         return
     if len(sys.argv) != 2:
-        raise SystemExit("Usage: verify-release-aab.py signed.aab | --self-test")
+        raise SystemExit("Usage: verify-release-aab.py signed.aab | --merged-manifest AndroidManifest.xml | --self-test")
     path = Path(sys.argv[1])
     expected = re.sub(r"[^A-Fa-f0-9]", "",
                       os.environ.get("NABDH_RELEASE_CERT_SHA256", "")).upper()

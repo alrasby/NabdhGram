@@ -3,8 +3,10 @@ package org.telegram.ui.Components;
 import java.net.IDN;
 import java.net.URI;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -165,24 +167,38 @@ public final class NabdhV1Engine {
      * MIME inference, permission bypass, APK execution or malware scan.
      */
     public static String shield(CharSequence input, boolean ar) {
-        String source = bounded(input);
-        Matcher links = URL.matcher(source);
+        return shield(input, java.util.Collections.emptyList(), ar);
+    }
+
+    /** Inspect actual hyperlink destinations first, then visible URLs. Never open a connection. */
+    public static String shield(CharSequence input, List<String> destinations, boolean ar) {
+        Set<String> links = new LinkedHashSet<>();
+        for (String destination : destinations) {
+            if (destination != null && destination.length() <= MAX_INPUT && URL.matcher(destination).matches()) {
+                links.add(destination);
+                if (links.size() == 8) break;
+            }
+        }
+        Matcher visible = URL.matcher(bounded(input));
+        while (links.size() < 8 && visible.find()) {
+            links.add(visible.group().replaceFirst("[.,;،؛!?؟]+$", ""));
+        }
         StringBuilder out = new StringBuilder(lang(ar,
-                "نبض شيلد — مؤشرات محلية أولية فقط؛ لا تعني أمان الرابط أو كشف البرمجيات الخبيثة.\n",
-                "NabdhShield — local warning signals only; not proof of safety or malware detection.\n"));
-        int found = 0;
-        while (links.find() && found < 8) {
-            found++;
-            String raw = links.group();
-            // Exclude ordinary prose punctuation but not username or query chars.
-            raw = raw.replaceFirst("[.,;،؛!?؟]+$", "");
-            if (raw.isEmpty()) continue;
-            String value = raw.startsWith("www.") ? "https://" + raw : raw;
-            out.append('\n').append(raw).append('\n');
+                "معاينة محلية للوجهة دون فتح الرابط أو تتبع إعادة التوجيه. المؤشرات لا تثبت الأمان.\n",
+                "Local destination preview. No connection or redirect lookup. Signals are not proof of safety.\n"));
+        for (String raw : links) {
+            String value = raw.regionMatches(true, 0, "www.", 0, 4) ? "https://" + raw : raw;
+            out.append('\n');
             List<String> flags = new ArrayList<>();
             try {
                 URI uri = URI.create(value);
                 String host = uri.getHost();
+                boolean ipv6 = host != null && host.startsWith("[");
+                if (host == null && uri.getRawAuthority() != null) {
+                    // URI.getHost rejects Unicode labels. Normalize a bare domain only;
+                    // keep ambiguous authorities (credentials, ports, escapes) unresolved.
+                    host = IDN.toASCII(uri.getRawAuthority(), IDN.USE_STD3_ASCII_RULES);
+                }
                 if ("http".equalsIgnoreCase(uri.getScheme()))
                     flags.add(lang(ar, "اتصال غير مشفر HTTP", "Unencrypted HTTP"));
                 if (uri.getRawUserInfo() != null)
@@ -190,10 +206,16 @@ public final class NabdhV1Engine {
                 if (host == null || host.isEmpty()) {
                     flags.add(lang(ar, "تعذر تحديد اسم المضيف", "Could not parse host"));
                 } else {
-                    String ascii = IDN.toASCII(host, IDN.USE_STD3_ASCII_RULES);
-                    if (ascii.toLowerCase(Locale.ROOT).contains("xn--"))
+                    String ascii = (ipv6 ? host : IDN.toASCII(host, IDN.USE_STD3_ASCII_RULES))
+                            .toLowerCase(Locale.ROOT);
+                    // Isolate ASCII in RTL and exclude paths/tokens/credentials from copyable output.
+                    out.append(lang(ar, "الوجهة: ", "Destination: ")).append('\u2066')
+                            .append(uri.getScheme()).append("://").append(ascii);
+                    if (uri.getPort() != -1) out.append(':').append(uri.getPort());
+                    out.append('\u2069').append('\n');
+                    if (ascii.startsWith("xn--") || ascii.contains(".xn--"))
                         flags.add(lang(ar, "اسم مضيف بصيغة Punycode؛ راجع الهوية", "Punycode host: verify identity"));
-                    if (IP_ADDRESS.matcher(host).matches())
+                    if (ipv6 || IP_ADDRESS.matcher(ascii).matches() || ascii.matches("[0-9]+\\.?"))
                         flags.add(lang(ar, "رابط يستخدم عنوان IP مباشرًا", "Direct IP-address host"));
                 }
                 String path = uri.getPath() == null ? "" : uri.getPath().toLowerCase(Locale.ROOT);
@@ -210,7 +232,16 @@ public final class NabdhV1Engine {
             else for (String flag : flags) out.append("⚠ ").append(flag).append('\n');
             out.append('\n');
         }
-        if (found == 0) return lang(ar, "لم تُكتشف روابط HTTP/HTTPS في النص.", "No HTTP/HTTPS links in text.");
+        if (links.isEmpty()) return lang(ar, "لم تُكتشف روابط HTTP/HTTPS في النص.", "No HTTP/HTTPS links in text.");
         return out.toString().trim();
+    }
+
+    /** Rank cached excerpts with visible follow-up signals ahead of routine chatter. */
+    static int digestPriority(CharSequence text, boolean mentioned) {
+        String value = bounded(text);
+        if (mentioned) return 3;
+        if (DECISION.matcher(value).find() || TASK.matcher(value).find()) return 2;
+        if (DATE.matcher(value).find() || QUESTION.matcher(value).find()) return 1;
+        return 0;
     }
 }

@@ -89,6 +89,16 @@ public final class NabdhShieldVerificationTest {
             java.nio.file.Files.write(local, new byte[]{'P'});
             check(NabdhFileGuard.warningBeforeOpen(local.toFile(), "partial.pdf", null, false) == null,
                     "real-file-open-unknown-header");
+            try (java.util.zip.ZipOutputStream archive = new java.util.zip.ZipOutputStream(
+                    java.nio.file.Files.newOutputStream(local))) {
+                archive.putNextEntry(new java.util.zip.ZipEntry("AndroidManifest.xml"));
+                archive.write(new byte[]{3, 0, 8, 0, 8, 0, 0, 0});
+                archive.closeEntry();
+            }
+            contains(NabdhFileGuard.warningBeforeOpen(local.toFile(), "invoice.docx", null, false),
+                    "Android package manifest", "android-package-masked-as-office-document");
+            check(NabdhFileGuard.warningBeforeOpen(local.toFile(), "update.apk", null, false) == null,
+                    "declared-android-package-does-not-trigger-disguise-warning");
         } finally {
             java.nio.file.Files.deleteIfExists(local);
         }
