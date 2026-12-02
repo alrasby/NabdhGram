@@ -80,13 +80,15 @@ public final class DialogCellProbe extends Instrumentation {
     private static final class ApkSourceActivity extends Activity {
         Intent opened;
         boolean missingPhotoPicker;
+        boolean missingDocumentPicker;
 
         ApkSourceActivity(Context context) {
             attachBaseContext(context);
         }
 
         @Override public void startActivityForResult(Intent intent, int requestCode) {
-            if (missingPhotoPicker && android.provider.MediaStore.ACTION_PICK_IMAGES.equals(intent.getAction())) {
+            if ((missingPhotoPicker && android.provider.MediaStore.ACTION_PICK_IMAGES.equals(intent.getAction()))
+                    || (missingDocumentPicker && Intent.ACTION_OPEN_DOCUMENT.equals(intent.getAction()))) {
                 throw new android.content.ActivityNotFoundException();
             }
             if (opened != null) {
@@ -103,7 +105,9 @@ public final class DialogCellProbe extends Instrumentation {
         for (boolean missingPhotoPicker : new boolean[]{false, true}) {
             ApkSourceActivity source = new ApkSourceActivity(app);
             source.missingPhotoPicker = missingPhotoPicker;
-            open.invoke(null, source, 11);
+            if (!(boolean) open.invoke(null, source, 11)) {
+                throw new AssertionError("Available Android image picker was not launched");
+            }
             boolean useDocuments = android.os.Build.VERSION.SDK_INT < 33 || missingPhotoPicker;
             String action = useDocuments ? Intent.ACTION_OPEN_DOCUMENT : android.provider.MediaStore.ACTION_PICK_IMAGES;
             if (source.opened == null || !action.equals(source.opened.getAction())
@@ -111,6 +115,12 @@ public final class DialogCellProbe extends Instrumentation {
                     || (useDocuments && !source.opened.hasCategory(Intent.CATEGORY_OPENABLE))) {
                 throw new AssertionError("Image picker did not request a single image from Android");
             }
+        }
+        ApkSourceActivity legacy = new ApkSourceActivity(app);
+        legacy.missingPhotoPicker = true;
+        legacy.missingDocumentPicker = true;
+        if ((boolean) open.invoke(null, legacy, 11) || legacy.opened != null) {
+            throw new AssertionError("Missing Android pickers must leave the native fallback available");
         }
     }
 

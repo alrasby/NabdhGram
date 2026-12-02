@@ -14,26 +14,19 @@ if target.exists():
 target.write_bytes((repo / "overlay/java/NabdhImagePicker.java").read_bytes())
 
 
-def replace_region(source, start, end, replacement):
-    if source.count(start) != 1 or source.count(end) != 1:
-        raise SystemExit("Pinned image picker anchors changed: " + start)
-    first = source.index(start)
-    last = source.index(end, first)
-    return source[:first] + replacement + source[last:]
+def insert_after(source, anchor, extra):
+    if source.count(anchor) != 1:
+        raise SystemExit("Pinned image picker anchor changed: " + anchor.strip())
+    return source.replace(anchor, anchor + extra, 1)
 
 
 wallpaper = ui / "Components/WallpaperUpdater.java"
 source = wallpaper.read_text(encoding="utf-8")
-source = replace_region(source, "    public void openGallery() {", "    public void cleanup() {", """    public void openGallery() {
-        Activity activity = parentFragment == null ? parentActivity : parentFragment.getParentActivity();
-        NabdhImagePicker.open(activity, 11);
-    }
-
+source = insert_after(source, "    public void openGallery() {\n", """        Activity pickerActivity = parentFragment == null ? parentActivity : parentFragment.getParentActivity();
+        if (NabdhImagePicker.open(pickerActivity, 11)) {
+            return;
+        }
 """)
-for import_line in ("android.Manifest", "android.content.pm.PackageManager",
-                    "org.telegram.messenger.SendMessagesHelper", "org.telegram.ui.BasePermissionsActivity",
-                    "org.telegram.ui.PhotoAlbumPickerActivity", "java.util.ArrayList"):
-    source = source.replace(f"import {import_line};\n", "", 1)
 old = """                    Bitmap bitmap = ImageLoader.loadBitmap(null, data.getData(), screenSize.x, screenSize.y, true);
                     FileOutputStream stream = new FileOutputStream(currentWallpaperPath);
                     bitmap.compress(Bitmap.CompressFormat.JPEG, 87, stream);
@@ -54,15 +47,11 @@ wallpaper.write_text(source.replace(old, new, 1), encoding="utf-8")
 
 camera = ui / "CameraScanActivity.java"
 source = camera.read_text(encoding="utf-8")
-source = replace_region(source, "                galleryButton.setOnClickListener(currentImage -> {",
-                        "            flashButton = new ImageView(context);", """                galleryButton.setOnClickListener(view ->
-                        org.telegram.ui.Components.NabdhImagePicker.open(getParentActivity(), 11));
-            }
-
+source = insert_after(source, "                    final Activity activity = getParentActivity();\n",
+                      """                    if (org.telegram.ui.Components.NabdhImagePicker.open(activity, 11)) {
+                        return;
+                    }
 """)
-for import_line in ("android.Manifest", "android.content.pm.PackageManager",
-                    "org.telegram.messenger.SendMessagesHelper"):
-    source = source.replace(f"import {import_line};\n", "", 1)
 if "requestCode == 11 && data != null && data.getData() != null" not in source:
     raise SystemExit("Pinned camera QR URI callback changed")
 camera.write_text(source, encoding="utf-8")
