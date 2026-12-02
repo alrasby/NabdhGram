@@ -616,6 +616,7 @@ jobs:
           python3 -m py_compile nabdhgram/scripts/apply-nabdh-update-notice.py
           python3 nabdhgram/scripts/apply-nabdh-update-notice.py Telegram-upstream
           python3 nabdhgram/scripts/apply-nabdh-play-disclosures.py Telegram-upstream
+          python3 nabdhgram/scripts/apply-nabdh-system-image-picker.py Telegram-upstream
 
       - name: Hide unready V1 feature tiles without deleting future implementation
         shell: bash
