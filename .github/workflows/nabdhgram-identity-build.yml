@@ -615,6 +615,7 @@ jobs:
           set -euo pipefail
           python3 -m py_compile nabdhgram/scripts/apply-nabdh-update-notice.py
           python3 nabdhgram/scripts/apply-nabdh-update-notice.py Telegram-upstream
+          python3 nabdhgram/scripts/apply-nabdh-play-disclosures.py Telegram-upstream
 
       - name: Hide unready V1 feature tiles without deleting future implementation
         shell: bash
@@ -864,12 +865,8 @@ jobs:
         run: |
           set -euo pipefail
           python3 nabdhgram/scripts/configure-release-signing.py Telegram-upstream
-          # The previous owner-signed 13.2.2 APK used 73049. Bump the same
-          # Gradle input for both the APK and Play AAB so either can upgrade.
-          properties=Telegram-upstream/gradle.properties
-          grep -qx 'APP_VERSION_CODE=7303' "$properties"
-          sed -i 's/^APP_VERSION_CODE=7303$/APP_VERSION_CODE=7306/' "$properties"
-          grep -qx 'APP_VERSION_CODE=7306' "$properties"
+          python3 nabdhgram/scripts/configure-release-versions.py Telegram-upstream
+
       - name: Apply direct APK and Google Play permission policies
         if: ${{ inputs.release_mode }}
         shell: bash
