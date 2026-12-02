@@ -5,6 +5,7 @@ Does not modify the original repository or include API credentials.
 Usage: python3 scripts/apply-identity.py /path/to/Telegram-upstream
 """
 from pathlib import Path
+import re
 import sys
 
 APP_ID = "net.nabdhserv.nabdhgram"
@@ -17,6 +18,25 @@ def replace_once(path, before, after):
         raise RuntimeError(f"Expected one match in {path}: {before!r}; found {count}")
     path.write_text(text.replace(before, after), encoding="utf-8")
 
+
+def remove_legacy_build_config_default(root, props):
+    root_build = (root / "build.gradle").read_text(encoding="utf-8")
+    if not re.search(r"com\.android\.tools\.build:gradle:9\.", root_build):
+        return
+    legacy = "android.defaults.buildfeatures.buildconfig=true\n"
+    if legacy not in props.read_text(encoding="utf-8"):
+        return
+    # AGP 9 removed the global defaults flag. Preserve BuildConfig for the
+    # Android modules that explicitly opt in on the pinned source.
+    for module in ("TMessagesProj", "TMessagesProj_App", "TMessagesProj_AppHuawei",
+                   "TMessagesProj_AppHockeyApp", "TMessagesProj_AppStandalone", "TMessagesProj_AppTests"):
+        gradle = (root / module / "build.gradle").read_text(encoding="utf-8")
+        if not re.search(r"buildFeatures\s*\{[^{}]*\bbuildConfig\s*(?:=\s*)?true\b", gradle):
+            raise RuntimeError(f"{module} must enable BuildConfig before removing the global default")
+    replace_once(props, legacy, "")
+    print("PASS: AGP 9 BuildConfig uses explicit module settings")
+
+
 def main():
     if len(sys.argv) != 2:
         raise SystemExit("Usage: apply-identity.py TELEGRAM_SOURCE_DIRECTORY")
@@ -25,6 +45,7 @@ def main():
     app = root / "TMessagesProj_App" / "build.gradle"
     if not props.is_file() or not app.is_file():
         raise SystemExit("Not a Telegram Android source tree")
+    remove_legacy_build_config_default(root, props)
     replace_once(props, "APP_PACKAGE=org.telegram.messenger", f"APP_PACKAGE={APP_ID}")
     # AppName labels native UI independently from the launcher manifest.
     # Do not rename Telegram FAQ/Premium/Features or protocol identities.
@@ -50,7 +71,6 @@ def main():
     if not manifest.is_file():
         raise SystemExit(f"Expected upstream app manifest missing: {manifest}")
     xml = manifest.read_text(encoding="utf-8")
-    import re
     match = re.search(r"<application\b[^>]*>", xml, flags=re.DOTALL)
     if not match:
         raise SystemExit("No <application> element in upstream app manifest")
