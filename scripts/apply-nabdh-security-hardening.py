@@ -24,6 +24,12 @@ gradle = once(gradle, "com.google.guava:guava:31.1-android", "com.google.guava:g
     "apply fixed Android Guava release")
 build.write_text(gradle, encoding="utf-8")
 
+dictation = root / "TMessagesProj/jni/tinyasr_jni.c"
+source = once(dictation.read_text(encoding="utf-8"),
+    '"op_open_file %s: %d", path, error', '"Could not open Opus audio (%d)", error',
+    "omit local audio paths from production logs")
+dictation.write_text(source, encoding="utf-8")
+
 # Recent Android Guava no longer brings jsr305 onto the Java classpath.
 # These native annotations express the same nullable contract via AndroidX.
 java = root / "TMessagesProj/src/main/java/org/telegram"

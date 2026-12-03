@@ -824,6 +824,7 @@ jobs:
           set -euo pipefail
           git -C Telegram-upstream submodule update --init --recursive --depth=1 --jobs=4
           bash nabdhgram/scripts/verify-upstream.sh Telegram-upstream
+          python3 nabdhgram/scripts/apply-nabdh-opusfile-fix.py Telegram-upstream
 
       - name: Use Google's hosted Maven Central mirror for Android builds
         if: ${{ !inputs.source_preflight_only }}
