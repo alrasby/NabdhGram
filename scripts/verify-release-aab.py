@@ -101,8 +101,8 @@ def main():
         try:
             path = Path(sys.argv[2])
             if sys.argv[1] == "--direct-manifest":
-                check_minimum_sdk(ET.parse(path).getroot(), 23)
-                print("PASS: merged direct APK still supports minimum API 23")
+                check_minimum_sdk(ET.parse(path).getroot(), 24)
+                print("PASS: merged direct APK requires minimum API 24")
             else:
                 check_merged_manifest(path)
         except (OSError, ValueError, ET.ParseError) as error:

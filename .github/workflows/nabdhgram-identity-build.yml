@@ -42,6 +42,12 @@ on:
         description: 'Upload APK after the calling workflow has completed real Android validation'
         type: boolean
         default: false
+      upgrade_baseline_run:
+        type: string
+        default: ''
+      upgrade_baseline_sha256:
+        type: string
+        default: ''
   workflow_dispatch:
     inputs:
       source_preflight_only:
@@ -818,13 +824,14 @@ jobs:
           set -euo pipefail
           git -C Telegram-upstream submodule update --init --recursive --depth=1 --jobs=4
           bash nabdhgram/scripts/verify-upstream.sh Telegram-upstream
+          python3 nabdhgram/scripts/apply-nabdh-opusfile-fix.py Telegram-upstream
 
-      - name: Use Google's hosted Maven Central mirror for owner-signed Release
-        if: ${{ inputs.release_mode && !inputs.source_preflight_only }}
+      - name: Use Google's hosted Maven Central mirror for Android builds
+        if: ${{ !inputs.source_preflight_only }}
         shell: bash
         run: |
           set -euo pipefail
-          # Maven Central returned HTTP 429 on Release #2 from shared CI egress.
+          # Shared CI egress can hit HTTP 429 in either build mode.
           # Use Google's documented mirror for the SAME immutable artifacts;
           # keep Google Android, Huawei and other repositories untouched.
           python3 nabdhgram/scripts/apply-nabdh-maven-mirror.py Telegram-upstream
@@ -929,6 +936,18 @@ jobs:
             exit 1
           fi
           python3 ../nabdhgram/scripts/verify-release-aab.py --merged-manifest "${play_manifests[0]}"
+      - name: Record resolved production dependency graphs
+        if: ${{ inputs.release_mode && !inputs.source_preflight_only }}
+        working-directory: Telegram-upstream
+        shell: bash
+        run: |
+          set -euo pipefail
+          for variant in afatRelease bundleAfatRelease; do
+            ./gradlew :TMessagesProj_App:dependencies --configuration "${variant}RuntimeClasspath" \
+              --no-daemon > "../${variant}-dependencies.txt"
+            grep -Eq 'com\.google\.guava:guava:33\.7\.2-android([[:space:]]+\(\*\))?$' "../${variant}-dependencies.txt"
+            ! grep -Eq 'com\.google\.guava:guava:33\.7\.2-android ->' "../${variant}-dependencies.txt"
+          done
       - name: Build branded Android APK
         if: ${{ !inputs.source_preflight_only }}
         id: compile
@@ -974,6 +993,7 @@ jobs:
           grep -q "targetSdkVersion:'36'" apk-badging.txt || {
             echo "::error::Google Play submission requires Android API 36"; exit 1;
           }
+          grep -Fxq "sdkVersion:'24'" apk-badging.txt
           "$AAPT" dump resources "$APK" > apk-resources.txt
           "$AAPT" dump xmltree "$APK" AndroidManifest.xml > apk-manifest-tree.txt
           "$AAPT" dump permissions "$APK" > apk-permissions.txt
@@ -1079,6 +1099,22 @@ jobs:
           if [[ "${{ inputs.release_mode }}" == "true" ]]; then
             python3 nabdhgram/scripts/verify-release-apk.py "$APK" apk-badging.txt apk-manifest-tree.txt
           fi
+      - name: Download and verify the previous signed upgrade baseline
+        if: ${{ inputs.release_mode && inputs.upgrade_baseline_run != '' }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASELINE_RUN: ${{ inputs.upgrade_baseline_run }}
+          BASELINE_SHA: ${{ inputs.upgrade_baseline_sha256 }}
+        run: |
+          set -euo pipefail
+          [[ "$BASELINE_RUN" =~ ^[0-9]+$ && "$BASELINE_SHA" =~ ^[a-f0-9]{64}$ ]]
+          gh run download "$BASELINE_RUN" --repo "$GITHUB_REPOSITORY" \
+            --name nabdhgram-owner-signed-release-apk --dir upgrade-baseline
+          mapfile -t matches < <(find upgrade-baseline -type f -name '*.apk')
+          [[ ${#matches[@]} -eq 1 ]]
+          echo "$BASELINE_SHA  ${matches[0]}" | sha256sum -c
+          mv "${matches[0]}" upgrade-baseline/verified.apk
       - name: Enable KVM for mandatory Android renderer regression
         if: ${{ !inputs.source_preflight_only && steps.compile.outcome == 'success' }}
         run: |
@@ -1095,7 +1131,9 @@ jobs:
           target: google_apis
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back emulated
-          script: bash nabdhgram/scripts/run-card-android-gate.sh Telegram-upstream ${{ env.DIALOG_CELL_VALIDATION == 'true' && 'Telegram-upstream/TMessagesProj_App/build/outputs/apk/afat/debug/app.apk' || '' }}
+          script: |
+            bash nabdhgram/scripts/run-card-android-gate.sh Telegram-upstream ${{ env.DIALOG_CELL_VALIDATION == 'true' && 'Telegram-upstream/TMessagesProj_App/build/outputs/apk/afat/debug/app.apk' || '' }}
+            ${{ inputs.release_mode && 'bash nabdhgram/scripts/run-signed-android-smoke.sh Telegram-upstream/TMessagesProj_App/build/outputs/apk/afat/release/app.apk' || 'true' }}
       - name: Upload Android card regression evidence
         if: ${{ always() && !inputs.source_preflight_only }}
         uses: actions/upload-artifact@v4
@@ -1154,6 +1192,7 @@ jobs:
           test -s "$evidence/dialog-pixel-comparison.log"
           echo "Production Android evidence: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$VALIDATION_RUN" >> "$GITHUB_STEP_SUMMARY"
       - name: Publish verified APK with a clean filename
+        id: publish_apk
         if: ${{ success() && !inputs.source_preflight_only && env.PUBLISH_APK == 'true' && steps.compile.outcome == 'success' && steps.card_android_gate.outcome == 'success' }}
         shell: bash
         run: |
@@ -1196,6 +1235,7 @@ jobs:
           echo "APK mode: ${{ inputs.release_mode && 'privately signed Release' || 'experimental Debug' }}" >> "$GITHUB_STEP_SUMMARY"
           echo "Filename: $filename" >> "$GITHUB_STEP_SUMMARY"
           du -h "$published_apk" >> "$GITHUB_STEP_SUMMARY"
+          echo "path=$published_apk" >> "$GITHUB_OUTPUT"
 
       - name: Build owner-signed Android App Bundle for Google Play testing
         if: ${{ inputs.release_mode && steps.compile.outcome == 'success' }}
@@ -1247,7 +1287,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: ${{ inputs.release_mode && 'nabdhgram-owner-signed-release-apk' || 'nabdhgram-identity-debug-apk' }}
-          path: dist/nabdhgram*.apk
+          path: ${{ steps.publish_apk.outputs.path }}
           if-no-files-found: error
           retention-days: 7
       - name: Upload diagnostics
@@ -1270,6 +1310,8 @@ jobs:
             apk-resources.txt
             apk-manifest-tree.txt
             apk-permissions.txt
+            afatRelease-dependencies.txt
+            bundleAfatRelease-dependencies.txt
           if-no-files-found: ignore
           retention-days: 14
       - name: Report status
@@ -1297,6 +1339,7 @@ jobs:
         shell: bash
         env:
           BUILD_RESULT: ${{ steps.compile.outcome }}
+          PUBLISHED_APK: ${{ steps.publish_apk.outputs.path }}
         run: |
           test "$BUILD_RESULT" = success
           test "${{ steps.card_android_gate.outcome }}" = success
@@ -1310,5 +1353,6 @@ jobs:
             test -s apk-signature.txt
             test -s Telegram-upstream/TMessagesProj_App/build/outputs/apk/afat/debug/app.apk
           else
-            test -s dist/nabdhgram${{ inputs.release_mode && '-release' || '' }}.apk
+            test -n "$PUBLISHED_APK"
+            test -s "$PUBLISHED_APK"
           fi

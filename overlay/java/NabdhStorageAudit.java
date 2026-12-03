@@ -4,6 +4,9 @@ import android.content.Context;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
+import android.system.ErrnoException;
+import android.system.Os;
+import android.system.OsConstants;
 import java.io.File;
 import java.util.ArrayDeque;
 import java.util.Locale;
@@ -17,6 +20,14 @@ import org.telegram.ui.ActionBar.AlertDialog;
 public final class NabdhStorageAudit {
     private static final AtomicBoolean running = new AtomicBoolean();
     private NabdhStorageAudit() {}
+
+    private static boolean isSymbolicLink(File path) {
+        try {
+            return OsConstants.S_ISLNK(Os.lstat(path.getAbsolutePath()).st_mode);
+        } catch (ErrnoException unavailable) {
+            return true;
+        }
+    }
     private static String size(long bytes) {
         return String.format(Locale.US, "%.2f MiB", bytes / 1048576.0);
     }
@@ -93,6 +104,7 @@ public final class NabdhStorageAudit {
                 if (roots == null) partial[0] = true;
                 else for (File dir : roots) {
                     if (cancelled.get()) break;
+                    if (isSymbolicLink(dir)) continue;
                     if (!dir.isDirectory()) {
                         if (dir.isFile()) {
                             long n = dir.length();
@@ -101,7 +113,6 @@ public final class NabdhStorageAudit {
                         }
                         continue;
                     }
-                    if (java.nio.file.Files.isSymbolicLink(dir.toPath())) continue;
                     long n = walk(dir, totals, visited, cancelled, partial);
                     privateData += n;
                     if (n > 0) rootSizes.put(dir.getName(), n);

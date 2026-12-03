@@ -53,6 +53,7 @@ public final class DialogCellProbe extends Instrumentation {
                     exerciseProxySurface();
                     exerciseApkAttachment();
                     exerciseProductivityLocale();
+                    exerciseCastAccess();
                 }
             } catch (Throwable error) {
                 failure[0] = error;
@@ -75,6 +76,34 @@ public final class DialogCellProbe extends Instrumentation {
         } else {
             result.putString("stream", "\nDIALOG_CELL_FAIL: " + Log.getStackTraceString(failure[0]));
             finish(Activity.RESULT_CANCELED, result);
+        }
+    }
+
+    private void exerciseCastAccess() throws Exception {
+        ClassLoader loader = getTargetContext().getClassLoader();
+        Class<?> service = loader.loadClass("org.telegram.messenger.chromecast.ChromecastFileServer");
+        Class<?> session = loader.loadClass("fi.iki.elonen.NanoHTTPD$IHTTPSession");
+        Class<?> method = loader.loadClass("fi.iki.elonen.NanoHTTPD$Method");
+        Object server = service.getConstructor().newInstance();
+        Method serve = service.getMethod("serve", session);
+        String url = (String) service.getMethod("getUrlToSource", String.class, String.class)
+                .invoke(null, "localhost", "/assets/default");
+        String[] paths = {"/", "/assets/default", Uri.parse(url).getPath()};
+        for (int i = 0; i < paths.length; i++) {
+            String path = paths[i];
+            Object verb = method.getField(i == 2 ? "OPTIONS" : "GET").get(null);
+            Object request = Proxy.newProxyInstance(loader, new Class<?>[]{session}, (proxy, call, args) -> {
+                if (call.getName().equals("getUri")) return path;
+                if (call.getName().equals("getMethod")) return verb;
+                throw new AssertionError("Unexpected Cast request accessor " + call.getName());
+            });
+            try (java.io.Closeable response = (java.io.Closeable) serve.invoke(server, request)) {
+                Object status = response.getClass().getMethod("getStatus").invoke(response);
+                int expected = i == 2 ? 200 : 404;
+                if (!status.equals(status.getClass().getField(expected == 200 ? "OK" : "NOT_FOUND").get(null))) {
+                    throw new AssertionError("Cast route authorization returned " + status + " instead of " + expected);
+                }
+            }
         }
     }
 

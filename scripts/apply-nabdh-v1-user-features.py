@@ -228,37 +228,35 @@ methods = r'''    private void addNabdhPrivacyControls(Context context, LinearLa
     private void nabdhHandleBackupResult(int requestCode, android.net.Uri uri) {
         Context context = getParentActivity();
         if (context == null) return;
-        try {
-            if (requestCode == 6603) {
-                org.telegram.ui.Components.NabdhSettingsBackup.write(context, uri);
-                android.widget.Toast.makeText(context,
-                    nabdhText(context, R.string.NabdhBackupDone),
+        boolean exporting = requestCode == 6603;
+        boolean started = org.telegram.ui.Components.NabdhSettingsBackup.start(context, uri,
+                exporting, org.telegram.messenger.LocaleController.isRTL, (success, raw, summary) -> {
+            Context current = getParentActivity();
+            if (current == null || isFinished || isPaused()) return;
+            if (!success || exporting) {
+                android.widget.Toast.makeText(current, nabdhText(current,
+                    success ? R.string.NabdhBackupDone : R.string.NabdhBackupError),
                     android.widget.Toast.LENGTH_LONG).show();
                 return;
             }
-            String raw = org.telegram.ui.Components.NabdhSettingsBackup.read(context, uri);
-            String summary = org.telegram.ui.Components.NabdhSettingsBackup.preview(
-                    raw, org.telegram.messenger.LocaleController.isRTL);
-            new org.telegram.ui.ActionBar.AlertDialog.Builder(context)
-                .setTitle(nabdhText(context, R.string.NabdhBackupImport))
+            showDialog(new org.telegram.ui.ActionBar.AlertDialog.Builder(current)
+                .setTitle(nabdhText(current, R.string.NabdhBackupImport))
                 .setMessage(summary)
-                .setNegativeButton(nabdhText(context, R.string.NabdhV1Close), null)
-                .setPositiveButton(nabdhText(context, R.string.NabdhBackupConfirm), (dialog, which) -> {
+                .setNegativeButton(nabdhText(current, R.string.NabdhV1Close), null)
+                .setPositiveButton(nabdhText(current, R.string.NabdhBackupConfirm), (dialog, which) -> {
+                    int message = R.string.NabdhBackupDone;
                     try {
-                        org.telegram.ui.Components.NabdhSettingsBackup.restore(context, raw);
-                        android.widget.Toast.makeText(context,
-                            nabdhText(context, R.string.NabdhBackupDone),
-                            android.widget.Toast.LENGTH_LONG).show();
-                    } catch (Exception problem) {
-                        android.widget.Toast.makeText(context,
-                            nabdhText(context, R.string.NabdhBackupError),
-                            android.widget.Toast.LENGTH_LONG).show();
+                        org.telegram.ui.Components.NabdhSettingsBackup.restore(current, raw);
+                    } catch (org.json.JSONException invalid) {
+                        message = R.string.NabdhBackupError;
                     }
-                }).show();
-        } catch (Exception invalid) {
-            android.widget.Toast.makeText(context,
-                nabdhText(context, R.string.NabdhBackupError),
-                android.widget.Toast.LENGTH_LONG).show();
+                    android.widget.Toast.makeText(current, nabdhText(current, message),
+                        android.widget.Toast.LENGTH_LONG).show();
+                }).create());
+        });
+        if (!started) {
+            android.widget.Toast.makeText(context, nabdhText(context, R.string.NabdhBackupError),
+                    android.widget.Toast.LENGTH_LONG).show();
         }
     }
 
