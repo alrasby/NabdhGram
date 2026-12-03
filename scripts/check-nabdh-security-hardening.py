@@ -116,7 +116,7 @@ verify("result.sendResult(java.util.Collections.emptyList());\n            stopS
        and "PackageValidator.isKnownCaller" in browser,
        "media browsing must authorize clients and complete locked requests without data")
 cast = (root / "TMessagesProj/src/main/java/org/telegram/messenger/chromecast/ChromecastFileServer.java").read_text(encoding="utf-8")
-verify("requested.startsWith(prefix + \"/\")" in cast and "serveAvailableRoutes" not in cast
+verify("requested.startsWith(prefix + \"/\")" in cast and "castedFiles.entrySet()" not in cast
        and "host + nabdhCastPrefix + path" in cast and "NABDH_MAX_CAST_CLIENTS = 16" in cast
        and "NABDH_MAX_PLAYLIST_BYTES" in cast and "Log.d(" not in cast,
        "Cast media must require a capability, avoid route enumeration and bound request work")

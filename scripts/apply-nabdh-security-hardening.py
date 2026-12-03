@@ -305,22 +305,8 @@ start = source.index("    private final AtomicInteger reqId")
 end = source.index("        final ChromecastMedia mediaFile = getFile(path);", start)
 source = source[:start] + '''    @Override
     public Response serve(IHTTPSession session) {
-        final String requested = session.getUri();
-        final String prefix = nabdhCastPrefix;
-        if (requested == null || !requested.startsWith(prefix + "/")) {
-            return newFixedLengthResponse(Response.Status.NOT_FOUND, "text/plain", "file not found");
-        }
-        switch (session.getMethod()) {
-            case OPTIONS:
-                return addCorsHeaders(newFixedLengthResponse(Response.Status.OK, "text/plain", ""));
-            case GET:
-            case HEAD:
-                break;
-            default:
-                return newFixedLengthResponse(Response.Status.METHOD_NOT_ALLOWED, "text/plain", "method not allowed");
-        }
         try {
-            return addCorsHeaders(serveImpl(session, requested.substring(prefix.length())));
+            return addCorsHeaders(serveImpl(session));
         } catch (IllegalArgumentException invalid) {
             return addCorsHeaders(newFixedLengthResponse(Response.Status.BAD_REQUEST, "text/plain", "invalid request"));
         } catch (Exception error) {
@@ -328,7 +314,25 @@ source = source[:start] + '''    @Override
         }
     }
 
-    private Response serveImpl(IHTTPSession session, String path) throws Exception {
+    private Response serveImpl(IHTTPSession session) throws Exception {
+        final String requested = session.getUri();
+        final String prefix = nabdhCastPrefix;
+        if (requested == null || !requested.startsWith(prefix + "/")) {
+            return newFixedLengthResponse(Response.Status.NOT_FOUND, "text/plain", "file not found");
+        }
+        switch (session.getMethod()) {
+            case OPTIONS:
+                return newFixedLengthResponse(Response.Status.OK, "text/plain", "");
+            case GET:
+            case HEAD:
+                break;
+            default:
+                return newFixedLengthResponse(Response.Status.METHOD_NOT_ALLOWED, "text/plain", "method not allowed");
+        }
+        final String path = requested.substring(prefix.length());
+        if ("/".equals(path)) {
+            return serveAvailableRoutes(getHost());
+        }
 ''' + source[end:]
 source = once(source,
     "        final File file = coverFile != null && coverFile.first.equalsIgnoreCase(path) ? coverFile.second : null;",
@@ -336,7 +340,12 @@ source = once(source,
     "read cover state once")
 start = source.index("    private Response serveAvailableRoutes(")
 end = source.index("    private Response serveFileImpl (IHTTPSession session, ChromecastMedia", start)
-source = source[:start] + source[end:]
+source = source[:start] + '''    private Response serveAvailableRoutes(String host) {
+        // A receiver gets its selected media URL from the Cast controller.
+        return newFixedLengthResponse(Response.Status.NOT_FOUND, "text/plain", "file not found");
+    }
+
+''' + source[end:]
 source = once(source, '''        final Map<String, String> headers = session.getHeaders();
         final String host = headers.get("host");''', '''        final String host = getHost();''', "trusted address for Cast playlists")
 source = once(source, "            final byte[] bytes = Base64.decode(base64, Base64.DEFAULT);",
