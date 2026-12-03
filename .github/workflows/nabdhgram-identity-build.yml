@@ -935,6 +935,18 @@ jobs:
             exit 1
           fi
           python3 ../nabdhgram/scripts/verify-release-aab.py --merged-manifest "${play_manifests[0]}"
+      - name: Record resolved production dependency graphs
+        if: ${{ inputs.release_mode && !inputs.source_preflight_only }}
+        working-directory: Telegram-upstream
+        shell: bash
+        run: |
+          set -euo pipefail
+          for variant in afatRelease bundleAfatRelease; do
+            ./gradlew :TMessagesProj_App:dependencies --configuration "${variant}RuntimeClasspath" \
+              --no-daemon > "../${variant}-dependencies.txt"
+            grep -Eq 'com\.google\.guava:guava:33\.7\.2-android([[:space:]]+\(\*\))?$' "../${variant}-dependencies.txt"
+            ! grep -Eq 'com\.google\.guava:guava:33\.7\.2-android ->' "../${variant}-dependencies.txt"
+          done
       - name: Build branded Android APK
         if: ${{ !inputs.source_preflight_only }}
         id: compile
@@ -1297,6 +1309,8 @@ jobs:
             apk-resources.txt
             apk-manifest-tree.txt
             apk-permissions.txt
+            afatRelease-dependencies.txt
+            bundleAfatRelease-dependencies.txt
           if-no-files-found: ignore
           retention-days: 14
       - name: Report status

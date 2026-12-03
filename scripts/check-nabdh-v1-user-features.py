@@ -17,7 +17,7 @@ for snippet in (
     "nabdhFeatureRow(context, content, 603);",
     "if (featureId == 603)",
     "requestCode == 6603 || requestCode == 6604",
-    "NabdhSettingsBackup.preview(",
+    "NabdhSettingsBackup.start(",
     "NabdhSettingsBackup.restore(",
     "NabdhDynamicAccent.enabled(context)",
     "if (featureId == 602)",

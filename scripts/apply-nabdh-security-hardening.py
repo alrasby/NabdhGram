@@ -18,6 +18,12 @@ def once(source, old, new, reason):
         raise SystemExit(f"FAIL security {reason}: expected one pinned anchor, got {count}")
     return source.replace(old, new, 1)
 
+build = root / "TMessagesProj/build.gradle"
+gradle = build.read_text(encoding="utf-8")
+gradle = once(gradle, "com.google.guava:guava:31.1-android", "com.google.guava:guava:33.7.2-android",
+    "apply fixed Android Guava release")
+build.write_text(gradle, encoding="utf-8")
+
 manifest = root / "TMessagesProj/src/main/AndroidManifest.xml"
 m = manifest.read_text(encoding="utf-8")
 # READ_CLIPBOARD has no Android runtime grant path for ordinary clipboard reads.
@@ -271,4 +277,101 @@ source = once(source,
     "            result.sendResult(java.util.Collections.emptyList());\n            stopSelf();\n            return;",
     "complete media browse requests if the app locks after client authorization")
 browser.write_text(source, encoding="utf-8")
+
+cast = browser.parent / "chromecast/ChromecastFileServer.java"
+source = cast.read_text(encoding="utf-8")
+source = once(source, '    private static final String TAG = "CAST_SERVER";\n',
+    '''    private static final int NABDH_MAX_CAST_CLIENTS = 16;
+    private static final int NABDH_MAX_PLAYLIST_BYTES = 1024 * 1024;
+    private static volatile String nabdhCastPrefix = "/cast/" + java.util.UUID.randomUUID();
+''', "local Cast access scope")
+source = once(source, "        super(PORT);", '''        super(PORT);
+        setAsyncRunner(new DefaultAsyncRunner() {
+            @Override public synchronized void exec(ClientHandler client) {
+                if (getRunning().size() >= NABDH_MAX_CAST_CLIENTS) {
+                    client.close();
+                    return;
+                }
+                super.exec(client);
+            }
+        });''', "local Cast connection limit")
+source = once(source, "    private final HashMap<String, ChromecastMedia> castedFiles = new HashMap<>();\n    private Pair<String, File> coverFile = null;",
+    "    private final Map<String, ChromecastMedia> castedFiles = new java.util.concurrent.ConcurrentHashMap<>();\n    private volatile Pair<String, File> coverFile = null;",
+    "publish media registration safely to request threads")
+source = once(source, "                stop();\n                started = false;",
+    '                stop();\n                nabdhCastPrefix = "/cast/" + java.util.UUID.randomUUID();\n                started = false;',
+    "expire the Cast capability when playback stops")
+start = source.index("    private final AtomicInteger reqId")
+end = source.index("        final ChromecastMedia mediaFile = getFile(path);", start)
+source = source[:start] + '''    @Override
+    public Response serve(IHTTPSession session) {
+        final String requested = session.getUri();
+        final String prefix = nabdhCastPrefix;
+        if (requested == null || !requested.startsWith(prefix + "/")) {
+            return newFixedLengthResponse(Response.Status.NOT_FOUND, "text/plain", "file not found");
+        }
+        switch (session.getMethod()) {
+            case OPTIONS:
+                return addCorsHeaders(newFixedLengthResponse(Response.Status.OK, "text/plain", ""));
+            case GET:
+            case HEAD:
+                break;
+            default:
+                return newFixedLengthResponse(Response.Status.METHOD_NOT_ALLOWED, "text/plain", "method not allowed");
+        }
+        try {
+            return addCorsHeaders(serveImpl(session, requested.substring(prefix.length())));
+        } catch (IllegalArgumentException invalid) {
+            return addCorsHeaders(newFixedLengthResponse(Response.Status.BAD_REQUEST, "text/plain", "invalid request"));
+        } catch (Exception error) {
+            return addCorsHeaders(newFixedLengthResponse(Response.Status.INTERNAL_ERROR, "text/plain", "error reading file"));
+        }
+    }
+
+    private Response serveImpl(IHTTPSession session, String path) throws Exception {
+''' + source[end:]
+source = once(source,
+    "        final File file = coverFile != null && coverFile.first.equalsIgnoreCase(path) ? coverFile.second : null;",
+    "        final Pair<String, File> cover = coverFile;\n        final File file = cover != null && cover.first.equals(path) ? cover.second : null;",
+    "read cover state once")
+start = source.index("    private Response serveAvailableRoutes(")
+end = source.index("    private Response serveFileImpl (IHTTPSession session, ChromecastMedia", start)
+source = source[:start] + source[end:]
+source = once(source, '''        final Map<String, String> headers = session.getHeaders();
+        final String host = headers.get("host");''', '''        final String host = getHost();''', "trusted address for Cast playlists")
+source = once(source, "            final byte[] bytes = Base64.decode(base64, Base64.DEFAULT);",
+    '''            if (base64.length() > ((NABDH_MAX_PLAYLIST_BYTES + 2) / 3) * 4)
+                throw new IllegalArgumentException("playlist too large");
+            final byte[] bytes = Base64.decode(base64, Base64.DEFAULT);''', "limit inline Cast playlist allocation")
+source = once(source, "        final long fileSize = source.open(dataSpecBuilder.build());\n        source.close();",
+    '''        final long fileSize;
+        try {
+            fileSize = source.open(dataSpecBuilder.build());
+        } finally {
+            source.close();
+        }''', "close Cast data sources on failed opens")
+source = once(source, '''            final byte[] readBuffer = new byte[(int) readSize];
+            source.open(dataSpecBuilder.build());
+            source.read(readBuffer, 0, (int) readSize);
+            source.close();
+
+            return newFixedLengthResponse(Response.Status.OK, file.mimeType, fixHlsManifest(new String(readBuffer), host));''',
+    '''            final java.io.ByteArrayOutputStream playlist = new java.io.ByteArrayOutputStream();
+            try (InputStream input = new DataSourceInputStream(source, dataSpecBuilder.build())) {
+                byte[] buffer = new byte[8192];
+                int count;
+                while ((count = input.read(buffer)) != -1) {
+                    if (playlist.size() + count > NABDH_MAX_PLAYLIST_BYTES)
+                        throw new IllegalArgumentException("playlist too large");
+                    playlist.write(buffer, 0, count);
+                }
+            }
+            return newFixedLengthResponse(Response.Status.OK, file.mimeType,
+                    fixHlsManifest(new String(playlist.toByteArray(), java.nio.charset.StandardCharsets.UTF_8), host));''',
+    "bounded Cast playlist reads with guaranteed close")
+source = once(source, '        return "http://" + host + path;',
+    '        return "http://" + host + nabdhCastPrefix + path;', "include the local capability in receiver URLs")
+for import_line in ("import android.util.Log;", "import com.google.android.gms.cast.MediaMetadata;", "import java.util.concurrent.atomic.AtomicInteger;"):
+    source = once(source, import_line + "\n", "", "remove unused Cast enumeration/logging import")
+cast.write_text(source, encoding="utf-8")
 print("PASS: internal services, MediaPlayer lifecycle, LaunchActivity refs, PendingIntents and legacy storage scope")
