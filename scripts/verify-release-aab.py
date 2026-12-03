@@ -23,13 +23,20 @@ RESTRICTED_PERMISSIONS = {
 }
 
 
+def check_minimum_sdk(manifest, minimum):
+    sdk = manifest.find("uses-sdk")
+    if sdk is None or sdk.get(ANDROID + "minSdkVersion") != str(minimum):
+        raise ValueError(f"Merged manifest must declare minimum Android API {minimum}")
+    return sdk
+
+
 def check_merged_manifest(path):
     manifest = ET.parse(path).getroot()
-    sdk = manifest.find("uses-sdk")
+    sdk = check_minimum_sdk(manifest, 24)
     app = manifest.find("application")
     if manifest.get("package") != "net.nabdhserv.nabdhgram":
         raise ValueError("Wrong Play application ID")
-    if sdk is None or sdk.get(ANDROID + "targetSdkVersion") != "36":
+    if sdk.get(ANDROID + "targetSdkVersion") != "36":
         raise ValueError("Play manifest must target the approved Android API 36")
     if app is None or app.get(ANDROID + "debuggable") == "true":
         raise ValueError("Expected a non-debuggable Play application")
@@ -44,7 +51,7 @@ def check_merged_manifest(path):
     if photo_permissions:
         print("Play approval still requires a media access declaration: "
               + ", ".join(sorted(photo_permissions)))
-    print("PASS: merged Play package, target API, build type and restricted permissions")
+    print("PASS: merged Play package, minimum API 24, target API 36 and restricted permissions")
 
 def fingerprint(text):
     marker = re.search(r"SHA256:\s*([A-Fa-f0-9:]{64,95})", text)
@@ -90,24 +97,41 @@ def run(*args):
 
 
 def main():
-    if len(sys.argv) == 3 and sys.argv[1] == "--merged-manifest":
+    if len(sys.argv) == 3 and sys.argv[1] in ("--merged-manifest", "--direct-manifest"):
         try:
-            check_merged_manifest(Path(sys.argv[2]))
+            path = Path(sys.argv[2])
+            if sys.argv[1] == "--direct-manifest":
+                check_minimum_sdk(ET.parse(path).getroot(), 23)
+                print("PASS: merged direct APK still supports minimum API 23")
+            else:
+                check_merged_manifest(path)
         except (OSError, ValueError, ET.ParseError) as error:
             raise SystemExit("FAIL-CLOSED Play manifest: " + str(error))
         return
     if sys.argv[1:] == ["--self-test"]:
         assert fingerprint("SHA256: " + "AA:" * 31 + "AA") == "AA" * 32
+        manifest = ET.fromstring(
+            '<manifest xmlns:android="http://schemas.android.com/apk/res/android">'
+            '<uses-sdk android:minSdkVersion="23"/></manifest>')
+        check_minimum_sdk(manifest, 23)
+        try:
+            check_minimum_sdk(manifest, 24)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("Play API 23 manifest was accepted")
+        manifest.find("uses-sdk").set(ANDROID + "minSdkVersion", "24")
+        check_minimum_sdk(manifest, 24)
         for text in ("no certificate", "SHA256: 1234"):
             try:
                 fingerprint(text)
                 raise AssertionError("Malformed certificate digest was accepted")
             except ValueError:
                 pass
-        print("PASS: Play AAB fingerprint parsing guards")
+        print("PASS: Play AAB fingerprint and variant minimum API guards")
         return
     if len(sys.argv) != 2:
-        raise SystemExit("Usage: verify-release-aab.py signed.aab | --merged-manifest AndroidManifest.xml | --self-test")
+        raise SystemExit("Usage: verify-release-aab.py signed.aab | {--merged-manifest,--direct-manifest} AndroidManifest.xml | --self-test")
     path = Path(sys.argv[1])
     expected = re.sub(r"[^A-Fa-f0-9]", "",
                       os.environ.get("NABDH_RELEASE_CERT_SHA256", "")).upper()

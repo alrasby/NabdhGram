@@ -24,7 +24,14 @@ def apply(root):
     main_manifest = library / "src/main/AndroidManifest.xml"
     release_manifest = library / "config/release/AndroidManifest.xml"
     sdk23_manifest = library / "config/release/AndroidManifest_SDK23.xml"
-    play_manifest = root / "TMessagesProj_App/src/bundleAfatRelease/AndroidManifest.xml"
+    app = root / "TMessagesProj_App"
+    play_manifest = app / "src/bundleAfatRelease/AndroidManifest.xml"
+    gradle = app / "build.gradle"
+    gradle_source = gradle.read_text(encoding="utf-8")
+    play_flavor = '    productFlavors {\n        bundleAfat {\n            ndk {'
+    default_min_sdk = '    defaultConfig {\n        minSdk 23\n'
+    if gradle_source.count(play_flavor) != 1 or gradle_source.count(default_min_sdk) != 1:
+        raise SystemExit("Pinned app flavor or minimum Android SDK changed")
     if INSTALL not in permissions(main_manifest) or CALL_LOG in permissions(main_manifest):
         raise SystemExit("Unexpected install or call-log declarations in upstream main manifest")
     if CALL_LOG in permissions(release_manifest):
@@ -44,6 +51,10 @@ def apply(root):
         '</manifest>\n',
         encoding="utf-8",
     )
+    gradle.write_text(gradle_source.replace(play_flavor,
+        '    productFlavors {\n        bundleAfat {\n            minSdk 24\n            ndk {', 1),
+        encoding="utf-8")
+    print("PASS: Play bundle minimum API 24 for Automatic protection; direct APK minimum API 23")
     print("PASS: direct APK retains Android installer permission; only Play flavor removes it")
 
 

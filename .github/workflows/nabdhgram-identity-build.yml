@@ -921,6 +921,7 @@ jobs:
           fi
           echo "PASS: merged AFAT manifest includes Android Auto"
           echo "PASS: merged Android manifest for $task"
+          python3 ../nabdhgram/scripts/verify-release-aab.py --direct-manifest "$manifest_path"
           mapfile -t play_manifests < <(find TMessagesProj_App/build/intermediates \
             -type f -name AndroidManifest.xml -path '*/processBundleAfatReleaseMainManifest/*')
           if [[ "${#play_manifests[@]}" != 1 ]]; then
