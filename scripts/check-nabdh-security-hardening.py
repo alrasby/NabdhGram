@@ -115,6 +115,10 @@ browser = (root / "TMessagesProj/src/main/java/org/telegram/messenger/MusicBrows
 verify("result.sendResult(java.util.Collections.emptyList());\n            stopSelf();" in browser
        and "PackageValidator.isKnownCaller" in browser,
        "media browsing must authorize clients and complete locked requests without data")
+sound = (root / "TMessagesProj/src/main/java/org/telegram/messenger/voip/CallNotificationSoundProvider.java").read_text(encoding="utf-8")
+verify("Binder.getCallingUid()" in sound and "checkSignatures(" in sound
+       and sound.index("throw new SecurityException(\"Call audio is limited") < sound.index("srv.startRingtoneAndVibration()"),
+       "only the notification system may trigger sound and vibration through the provider")
 cast = (root / "TMessagesProj/src/main/java/org/telegram/messenger/chromecast/ChromecastFileServer.java").read_text(encoding="utf-8")
 verify("requested.startsWith(prefix + \"/\")" in cast and "castedFiles.entrySet()" not in cast
        and "host + nabdhCastPrefix + path" in cast and "NABDH_MAX_CAST_CLIENTS = 16" in cast

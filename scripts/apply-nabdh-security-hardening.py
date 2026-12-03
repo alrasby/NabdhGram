@@ -294,6 +294,21 @@ source = once(source,
     "complete media browse requests if the app locks after client authorization")
 browser.write_text(source, encoding="utf-8")
 
+sound = browser.parent / "voip/CallNotificationSoundProvider.java"
+source = once(sound.read_text(encoding="utf-8"),
+    "\t\tif (!\"r\".equals(mode)) {",
+    '''		final int callerUid = android.os.Binder.getCallingUid();
+		if (callerUid != android.os.Process.myUid()
+				&& callerUid != android.os.Process.SYSTEM_UID
+				&& (getContext() == null || getContext().getPackageManager().checkSignatures(
+						callerUid, android.os.Process.SYSTEM_UID)
+						!= android.content.pm.PackageManager.SIGNATURE_MATCH)) {
+			throw new SecurityException("Call audio is limited to the Android notification system");
+		}
+		if (!"r".equals(mode)) {''',
+    "restrict the call-sound provider before it can trigger ringtone or vibration")
+sound.write_text(source, encoding="utf-8")
+
 cast = browser.parent / "chromecast/ChromecastFileServer.java"
 source = cast.read_text(encoding="utf-8")
 source = once(source, '    private static final String TAG = "CAST_SERVER";\n',
