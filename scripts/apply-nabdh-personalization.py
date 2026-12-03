@@ -162,6 +162,21 @@ build.write_text(gradle, encoding="utf-8")
 
 page = ui / "NabdhGramFeatureCategoryActivity.java"
 p = page.read_text(encoding="utf-8")
+p = once(p, "public class NabdhGramFeatureCategoryActivity extends BaseFragment {",
+    "public class NabdhGramFeatureCategoryActivity extends BaseFragment {\n"
+    "    private int nabdhStyleScrollY = -1;", "style scroll state")
+p = once(p, "        fragmentView = scroll;", """        if (nabdhStyleScrollY >= 0) {
+            final int savedScrollY = nabdhStyleScrollY;
+            nabdhStyleScrollY = -1;
+            scroll.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
+                @Override public void onLayoutChange(View view, int left, int top, int right, int bottom,
+                                                     int oldLeft, int oldTop, int oldRight, int oldBottom) {
+                    scroll.removeOnLayoutChangeListener(this);
+                    scroll.scrollTo(0, savedScrollY);
+                }
+            });
+        }
+        fragmentView = scroll;""", "restore appearance scroll position after rebuild")
 marker = '''        nabdhFeatureRow(context, content, 602);
 
         org.telegram.ui.Components.NabdhCompactSettings.header'''
@@ -189,7 +204,9 @@ p = once(p, marker, '''        nabdhFeatureRow(context, content, 602);
                                         content.requestLayout();
                                         if (which != selected) {
                                             content.post(() -> {
-                                                if (getParentLayout() != null) {
+                                                if (!isPaused() && fragmentView instanceof ScrollView
+                                                        && getParentLayout() != null) {
+                                                    nabdhStyleScrollY = fragmentView.getScrollY();
                                                     getParentLayout().rebuildAllFragmentViews(true, true);
                                                 }
                                             });

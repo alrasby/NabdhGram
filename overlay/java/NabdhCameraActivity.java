@@ -237,10 +237,11 @@ public final class NabdhCameraActivity extends Activity {
         });
         timerButton.setContentDescription(local("Camera shutter timer: off, 3 or 10 seconds",
                 "مؤقت كاميرا نبض: إيقاف أو 3 أو 10 ثوانٍ"));
-        captureBar.addView(timerButton, new LinearLayout.LayoutParams(dp(96), dp(52)));
+        timerButton.setPadding(dp(6), dp(4), dp(6), dp(4));
+        captureBar.addView(timerButton, new LinearLayout.LayoutParams(dp(96), -2));
         captureBar.addView(shutter, new LinearLayout.LayoutParams(dp(72), dp(72)));
         captureBar.addView(new View(this), new LinearLayout.LayoutParams(dp(96), dp(52)));
-        page.addView(captureBar, new LinearLayout.LayoutParams(-1, dp(80)));
+        page.addView(captureBar, new LinearLayout.LayoutParams(-1, -2));
         LinearLayout photoTools = new LinearLayout(this);
         photoTools.setGravity(Gravity.CENTER_VERTICAL);
         sharePhoto = control(local("Share last photo", "مشاركة آخر صورة"), this::shareLastPhoto);

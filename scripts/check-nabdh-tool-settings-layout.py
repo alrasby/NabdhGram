@@ -78,6 +78,12 @@ for name, code in (("browser", browser), ("camera", camera),
             f"{name} must use the same in-app toolbar and typography")
 require("shell.setFitsSystemWindows(true);" in chrome,
         "tool pages must be edge-safe on Android")
+require("systemBars.setAppearanceLightStatusBars(lightSurface)" in chrome and
+        "systemBars.setAppearanceLightNavigationBars(lightSurface)" in chrome,
+        "standalone tool pages must match system icon contrast to their painted background")
+require("captureBar.addView(timerButton, new LinearLayout.LayoutParams(dp(96), -2))" in camera
+        and "page.addView(captureBar, new LinearLayout.LayoutParams(-1, -2))" in camera,
+        "camera timer and shutter bar must expand to avoid cropping the timer text")
 require("Theme.key_windowBackgroundWhite" in chrome and
         "LocaleController.isRTL" in chrome and
         "fonts/rmedium.ttf" in chrome and

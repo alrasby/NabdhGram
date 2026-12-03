@@ -182,10 +182,6 @@ source = replace_once(source,
         explanation.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText2));
         explanation.setPadding(nabdhDp(context, 8), nabdhDp(context, 6),
                 nabdhDp(context, 8), nabdhDp(context, 12));
-        if (featureId == 0) {
-            explanation.setMaxLines(2);
-            explanation.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        }
         content.addView(explanation);""", "compact category summary")
 # Previously the Fonts detail displayed eight radios above both sliders,
 # extending far past one viewport. The selected font remains identical, but

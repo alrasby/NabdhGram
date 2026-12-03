@@ -29,7 +29,7 @@ for anchor, replacement in (
      """        if (chatMode == MODE_DEFAULT && !isThreadChat() && !isInPreviewMode()
                 && allowChatActions && !noforwardsOrPaidMedia && message.getDialogId() == getDialogId()
                 && NabdhMessageTools.canUse(this, message)) {
-            items.add(LocaleController.getString(R.string.NabdhV1MessageTools));
+            items.add(NabdhStrings.get(getContext(), R.string.NabdhV1MessageTools));
             options.add(NABDH_V1_MESSAGE_TOOLS);
             icons.add(R.drawable.msg_pin);
         }
@@ -66,10 +66,10 @@ utilities_source = utilities_source.replace(open_call, """        String fileNam
                     localFile, fileName, mimeType, arabic);
             if (warning != null) {
                 new AlertDialog.Builder(activity, resourcesProvider)
-                        .setTitle(LocaleController.getString(R.string.NabdhShieldTitle))
+                        .setTitle(org.telegram.ui.NabdhStrings.get(activity, R.string.NabdhShieldTitle))
                         .setMessage(warning)
-                        .setNegativeButton(LocaleController.getString(R.string.NabdhV1Cancel), null)
-                        .setPositiveButton(LocaleController.getString(R.string.NabdhV1OpenAnyway), (dialog, which) -> {
+                        .setNegativeButton(org.telegram.ui.NabdhStrings.get(activity, R.string.NabdhV1Cancel), null)
+                        .setPositiveButton(org.telegram.ui.NabdhStrings.get(activity, R.string.NabdhV1OpenAnyway), (dialog, which) -> {
                             if (!activity.isFinishing() && !activity.isDestroyed()) {
                                 openForView(localFile, fileName, mimeType, activity, resourcesProvider, restrict);
                             }
@@ -153,11 +153,6 @@ methods = """    private void nabdhV1Button(Context context, LinearLayout conten
     private void addNabdhNetworkTools(Context context, LinearLayout content) {
         // Real native Telegram data/auto-download and storage screens. No
         // fake "AI optimizer" toggle or modification to transfer limits.
-        TextView disclosure = new TextView(context);
-        disclosure.setText(nabdhText(context, R.string.NabdhV1NetworkDisclosure));
-        disclosure.setTextSize(13);
-        disclosure.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText2));
-        content.addView(disclosure);
         nabdhV1Button(context, content, R.string.NabdhV1DataSettings,
             () -> presentFragment(new DataSettingsActivity()));
         nabdhV1Button(context, content, R.string.NabdhV1CacheSettings,
@@ -255,7 +250,7 @@ strings = {
         "NabdhV1ReminderScheduled": "Local reminder set for about one hour.",
         "NabdhV1ReminderFailed": "Could not schedule the reminder.",
         "NabdhV1UnreadDigestTitle": "Local unread digest",
-        "NabdhV1UnreadDigestEmpty": "No eligible unread chats are cached for this account.",
+        "NabdhV1UnreadDigestEmpty": "No eligible unread messages are cached for this account.",
         "NabdhV1UnreadDigestScope": "Up to 12 chats and three excerpts per chat from this device, including forum topics. Mentions and follow-ups come first. Tap a chat to open its first result.",
         "NabdhV1ReopenTask": "Reopen task",
         "NabdhV1CompleteTask": "Complete task",
@@ -280,9 +275,6 @@ strings = {
         "NabdhV1DataSettings": "Wi-Fi and mobile data / auto-download",
         "NabdhV1CacheSettings": "Storage and cache manager",
         "NabdhV1ProxySettings": "Telegram proxy settings",
-        "NabdhV1NetworkDisclosure": "Open the official Telegram data, storage and proxy controls. No hidden connection optimizer or Premium bypass is added.",
-        "NabdhV1ShieldDisclosure": "Local link signals and header checks for downloaded chat documents. Warnings are limited risk signals.",
-        "NabdhV1ManualDisclosure": "Local analysis of only the text you explicitly enter. No unread chats are accessed. Saved notes are encrypted on this device only.",
         "NabdhV1Empty": "Enter or paste text first",
         "NabdhV1Close": "Close",
         "NabdhV1Copy": "Copy result",
@@ -312,7 +304,7 @@ strings = {
         "NabdhV1ReminderScheduled": "ضُبط تذكير محلي خلال نحو ساعة.",
         "NabdhV1ReminderFailed": "تعذّر ضبط التذكير.",
         "NabdhV1UnreadDigestTitle": "ملخص غير المقروء محلياً",
-        "NabdhV1UnreadDigestEmpty": "لا توجد محادثات غير مقروءة متاحة في ذاكرة الحساب.",
+        "NabdhV1UnreadDigestEmpty": "لا توجد رسائل غير مقروءة مؤهلة في ذاكرة هذا الحساب على الجهاز.",
         "NabdhV1UnreadDigestScope": "حتى 12 محادثة وثلاثة مقتطفات لكل محادثة من هذا الجهاز، بما فيها مواضيع المجموعات. تظهر الإشارات والمتابعات أولًا. اضغط على المحادثة لفتح أول نتيجة.",
         "NabdhV1ReopenTask": "إعادة فتح المهمة",
         "NabdhV1CompleteTask": "إكمال المهمة",
@@ -337,9 +329,6 @@ strings = {
         "NabdhV1DataSettings": "البيانات والتنزيل التلقائي للواي فاي والجوال",
         "NabdhV1CacheSettings": "إدارة التخزين والذاكرة المؤقتة",
         "NabdhV1ProxySettings": "إعدادات البروكسي الرسمية",
-        "NabdhV1NetworkDisclosure": "تُفتح إعدادات Telegram الأصلية للبيانات والتخزين والبروكسي دون إضافة محرك تحسين اتصال وهمي أو تجاوز أي حدود.",
-        "NabdhV1ShieldDisclosure": "مؤشرات محلية للروابط وفحص توقيع المستندات المنزّلة من المحادثات. التحذيرات مؤشرات محدودة للمخاطر.",
-        "NabdhV1ManualDisclosure": "يحلل التطبيق النص الذي تدخله فقط؛ لا يصل تلقائيًا للمحادثات غير المقروءة. الملاحظات المحفوظة مشفرة محليًا على هذا الجهاز.",
         "NabdhV1Empty": "أدخل نصًا أو الصقه أولًا",
         "NabdhV1Close": "إغلاق",
         "NabdhV1Copy": "نسخ النتيجة",

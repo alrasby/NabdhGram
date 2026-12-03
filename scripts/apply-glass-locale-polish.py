@@ -26,6 +26,14 @@ public final class NabdhStrings {
     private NabdhStrings() {}
 
     public static String get(Context context, int resId) {
+        return localized(context).getString(resId);
+    }
+
+    public static String format(Context context, int resId, Object... args) {
+        return localized(context).getString(resId, args);
+    }
+
+    private static Context localized(Context context) {
         Locale selected = LocaleController.getInstance().getCurrentLocale();
         // Android's resource locale may differ from Telegram's selected UI
         // language. For Arabic UI, force our own values-ar resources even
@@ -34,11 +42,11 @@ public final class NabdhStrings {
                 || "en".equals(selected.getLanguage()))) {
             selected = new Locale("ar");
         }
-        if (selected == null) return context.getString(resId);
+        if (selected == null) return context;
         Configuration config = new Configuration(context.getResources().getConfiguration());
         config.setLocale(selected);
         config.setLayoutDirection(selected);
-        return context.createConfigurationContext(config).getString(resId);
+        return context.createConfigurationContext(config);
     }
 }
 """, encoding="utf-8")
