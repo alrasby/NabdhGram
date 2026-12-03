@@ -825,12 +825,12 @@ jobs:
           git -C Telegram-upstream submodule update --init --recursive --depth=1 --jobs=4
           bash nabdhgram/scripts/verify-upstream.sh Telegram-upstream
 
-      - name: Use Google's hosted Maven Central mirror for owner-signed Release
-        if: ${{ inputs.release_mode && !inputs.source_preflight_only }}
+      - name: Use Google's hosted Maven Central mirror for Android builds
+        if: ${{ !inputs.source_preflight_only }}
         shell: bash
         run: |
           set -euo pipefail
-          # Maven Central returned HTTP 429 on Release #2 from shared CI egress.
+          # Shared CI egress can hit HTTP 429 in either build mode.
           # Use Google's documented mirror for the SAME immutable artifacts;
           # keep Google Android, Huawei and other repositories untouched.
           python3 nabdhgram/scripts/apply-nabdh-maven-mirror.py Telegram-upstream
