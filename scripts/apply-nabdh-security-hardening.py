@@ -24,6 +24,16 @@ gradle = once(gradle, "com.google.guava:guava:31.1-android", "com.google.guava:g
     "apply fixed Android Guava release")
 build.write_text(gradle, encoding="utf-8")
 
+# Recent Android Guava no longer brings jsr305 onto the Java classpath.
+# These native annotations express the same nullable contract via AndroidX.
+java = root / "TMessagesProj/src/main/java/org/telegram"
+for relative in ("ui/web/WebInstantView.java", "messenger/voip/GroupCallMessage.java",
+                 "messenger/MusicBrowserService.java"):
+    path = java / relative
+    source = once(path.read_text(encoding="utf-8"), "import javax.annotation.Nullable;",
+                  "import androidx.annotation.Nullable;", "replace transitive nullable annotation")
+    path.write_text(source, encoding="utf-8")
+
 manifest = root / "TMessagesProj/src/main/AndroidManifest.xml"
 m = manifest.read_text(encoding="utf-8")
 # READ_CLIPBOARD has no Android runtime grant path for ordinary clipboard reads.
