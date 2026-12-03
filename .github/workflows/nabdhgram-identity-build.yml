@@ -1154,6 +1154,7 @@ jobs:
           test -s "$evidence/dialog-pixel-comparison.log"
           echo "Production Android evidence: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$VALIDATION_RUN" >> "$GITHUB_STEP_SUMMARY"
       - name: Publish verified APK with a clean filename
+        id: publish_apk
         if: ${{ success() && !inputs.source_preflight_only && env.PUBLISH_APK == 'true' && steps.compile.outcome == 'success' && steps.card_android_gate.outcome == 'success' }}
         shell: bash
         run: |
@@ -1196,6 +1197,7 @@ jobs:
           echo "APK mode: ${{ inputs.release_mode && 'privately signed Release' || 'experimental Debug' }}" >> "$GITHUB_STEP_SUMMARY"
           echo "Filename: $filename" >> "$GITHUB_STEP_SUMMARY"
           du -h "$published_apk" >> "$GITHUB_STEP_SUMMARY"
+          echo "path=$published_apk" >> "$GITHUB_OUTPUT"
 
       - name: Build owner-signed Android App Bundle for Google Play testing
         if: ${{ inputs.release_mode && steps.compile.outcome == 'success' }}
@@ -1247,7 +1249,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: ${{ inputs.release_mode && 'nabdhgram-owner-signed-release-apk' || 'nabdhgram-identity-debug-apk' }}
-          path: dist/nabdhgram*.apk
+          path: ${{ steps.publish_apk.outputs.path }}
           if-no-files-found: error
           retention-days: 7
       - name: Upload diagnostics
@@ -1297,6 +1299,7 @@ jobs:
         shell: bash
         env:
           BUILD_RESULT: ${{ steps.compile.outcome }}
+          PUBLISHED_APK: ${{ steps.publish_apk.outputs.path }}
         run: |
           test "$BUILD_RESULT" = success
           test "${{ steps.card_android_gate.outcome }}" = success
@@ -1310,5 +1313,6 @@ jobs:
             test -s apk-signature.txt
             test -s Telegram-upstream/TMessagesProj_App/build/outputs/apk/afat/debug/app.apk
           else
-            test -s dist/nabdhgram${{ inputs.release_mode && '-release' || '' }}.apk
+            test -n "$PUBLISHED_APK"
+            test -s "$PUBLISHED_APK"
           fi
