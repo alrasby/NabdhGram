@@ -1159,11 +1159,25 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p dist
-          cp Telegram-upstream/TMessagesProj_App/build/outputs/apk/afat/${{ inputs.release_mode && 'release' || 'debug' }}/app.apk dist/nabdhgram${{ inputs.release_mode && '-release' || '' }}.apk
-          cmp Telegram-upstream/TMessagesProj_App/build/outputs/apk/afat/${{ inputs.release_mode && 'release' || 'debug' }}/app.apk dist/nabdhgram${{ inputs.release_mode && '-release' || '' }}.apk
-          python3 - <<'PY'
+          source_apk=Telegram-upstream/TMessagesProj_App/build/outputs/apk/afat/${{ inputs.release_mode && 'release' || 'debug' }}/app.apk
+          filename=nabdhgram.apk
+          if [[ "${{ inputs.release_mode }}" == "true" ]]; then
+            filename=$(python3 - <<'PY'
+          import pathlib, re
+          badging = pathlib.Path("apk-badging.txt").read_text(encoding="utf-8")
+          version = re.search(r"^package: .*\bversionCode='([1-9][0-9]{0,9})' versionName='([0-9][A-Za-z0-9._+-]{0,39})'", badging, re.MULTILINE)
+          if not version or int(version[1]) > 2100000000:
+              raise SystemExit("APK metadata cannot be used in a public update filename")
+          print(f"nabdhgram-release-v{version[1]}-{version[2]}.apk")
+          PY
+            )
+          fi
+          published_apk="dist/$filename"
+          cp "$source_apk" "$published_apk"
+          cmp "$source_apk" "$published_apk"
+          python3 - "$published_apk" <<'PY'
           import pathlib, zipfile, sys
-          apk = pathlib.Path("dist/nabdhgram${{ inputs.release_mode && '-release' || '' }}.apk")
+          apk = pathlib.Path(sys.argv[1])
           with zipfile.ZipFile(apk) as z:
               abis = sorted({p.split("/")[1] for p in z.namelist() if p.startswith("lib/") and p.count("/") >= 2})
           print(f"Packaged native ABIs: {abis}")
@@ -1175,13 +1189,13 @@ jobs:
           if "${{ inputs.release_mode }}" == "true" and "armeabi-v7a" not in abis:
               sys.exit("Release is missing 32-bit ARM libraries")
           PY
-          sha256sum dist/nabdhgram${{ inputs.release_mode && '-release' || '' }}.apk
-          python3 nabdhgram/scripts/report-apk-size.py dist/nabdhgram${{ inputs.release_mode && '-release' || '' }}.apk | tee apk-size-audit.md
+          sha256sum "$published_apk"
+          python3 nabdhgram/scripts/report-apk-size.py "$published_apk" | tee apk-size-audit.md
           cat apk-size-audit.md >> "$GITHUB_STEP_SUMMARY"
           echo "### NabdhGram APK" >> "$GITHUB_STEP_SUMMARY"
           echo "APK mode: ${{ inputs.release_mode && 'privately signed Release' || 'experimental Debug' }}" >> "$GITHUB_STEP_SUMMARY"
-          echo "Filename: nabdhgram${{ inputs.release_mode && '-release' || '' }}.apk" >> "$GITHUB_STEP_SUMMARY"
-          du -h dist/nabdhgram${{ inputs.release_mode && '-release' || '' }}.apk >> "$GITHUB_STEP_SUMMARY"
+          echo "Filename: $filename" >> "$GITHUB_STEP_SUMMARY"
+          du -h "$published_apk" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Build owner-signed Android App Bundle for Google Play testing
         if: ${{ inputs.release_mode && steps.compile.outcome == 'success' }}

@@ -1,5 +1,10 @@
 # Project state — 2026-11-30
 
+## Release stability review — 2026-12-03
+
+- Baseline main `b71ae2a4a75cdde0a5112c6c5539c32f09603778`, signed build #18. New direct update notices read the public `@nabdhgram` channel and open the exact post. The release job names the direct APK from the verified package metadata, so publishing the attachment in the channel triggers the new client without a separate manifest edit. Play continues through the store. Next package codes are direct `73729` and Play `73731`, with the existing API 23 and API 24 minimums respectively.
+- Host parser tests passed on a captured public channel page and release fixtures. The supplied video exceeds the Cloud file-transfer limit. Video defect reproduction, real-channel posting and device acceptance are pending.
+
 Baseline: signed Release #14, Debug #1165 and Foundation #1594 passed at bfb90be1. Physical-phone and Play acceptance not established. Active 1.5 integration: feat/v1-5-integration-20261130, draft PR #120; do not merge before all roadmap gates pass.
 
 Roadmap: docs/ROADMAP.md. Maintenance integration only: no v1.5 version bump or claim that roadmap gates are complete. For future sessions record baseline/branch, changed files, test evidence, blockers and next action here; verify newer GitHub runs before relying on historical status.

@@ -26,14 +26,11 @@ import org.telegram.messenger.browser.Browser;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BaseFragment;
 
-/** Foreground-only update notices for direct APK distributions.
- * No download/install, Telegram content, account ID, or server-chosen URL. */
+/** Foreground-only notices from the official public channel for direct APK distributions. */
 public final class NabdhUpdateNotice {
-    private static final String MANIFEST =
-        "https://raw.githubusercontent.com/alrasby/NabdhGram/main/release/update-version.txt";
-    private static final String CHANNEL = "https://t.me/nabdhgram";
-    private static final long FRESH = 6L * 60 * 60 * 1000;
-    private static final long RETRY = 15L * 60 * 1000;
+    private static final long FRESH = 5L * 60 * 1000;
+    private static final long RETRY = 60L * 1000;
+    private static final long FOREGROUND_CHECK = 15L * 1000;
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
     private static final ExecutorService IO = Executors.newSingleThreadExecutor(r -> {
         Thread t = new Thread(r, "NabdhUpdateCheck");
@@ -43,6 +40,16 @@ public final class NabdhUpdateNotice {
     // Accessed only from the UI thread.
     private static boolean busy;
     private static long retryAfter;
+    private static WeakReference<BaseFragment> foreground = new WeakReference<>(null);
+    private static WeakReference<BaseFragment> manualTarget = new WeakReference<>(null);
+    private static final Runnable POLL = new Runnable() {
+        @Override public void run() {
+            BaseFragment fragment = foreground.get();
+            if (fragment == null || fragment.isPaused()) return;
+            check(fragment, false);
+            MAIN.postDelayed(this, FOREGROUND_CHECK);
+        }
+    };
     private static NabdhUpdatePolicy.Release cached;
     private static long cachedAt = -1;
     private NabdhUpdateNotice() {}
@@ -71,6 +78,19 @@ public final class NabdhUpdateNotice {
         Activity a = fragment == null ? null : fragment.getParentActivity();
         return a != null && !a.isFinishing() && !a.isDestroyed() ? a : null;
     }
+    public static void resume(BaseFragment fragment) {
+        if (!directDistribution(activity(fragment))) return;
+        foreground = new WeakReference<>(fragment);
+        MAIN.removeCallbacks(POLL);
+        MAIN.post(POLL);
+    }
+    public static void pause(BaseFragment fragment) {
+        if (foreground.get() == fragment) {
+            foreground.clear();
+            MAIN.removeCallbacks(POLL);
+        }
+        if (manualTarget.get() == fragment) manualTarget.clear();
+    }
     public static void settings(BaseFragment fragment) {
         Activity a = activity(fragment);
         if (!directDistribution(a)) return;
@@ -84,56 +104,59 @@ public final class NabdhUpdateNotice {
     }
     public static void check(BaseFragment fragment, boolean manual) {
         Activity a = activity(fragment);
-        if (!directDistribution(a)) return;
+        if (a == null || fragment.isPaused() || !a.hasWindowFocus() || !directDistribution(a)) return;
         if (!manual && !prefs(a).getBoolean("enabled", true)) return;
         long now = SystemClock.elapsedRealtime();
         if (!manual && cached != null && now - cachedAt < FRESH) {
             display(fragment, cached, false);
             return;
         }
-        if (busy || (!manual && now < retryAfter)) return;
+        if (!manual && now < retryAfter) return;
+        if (manual) manualTarget = new WeakReference<>(fragment);
+        if (busy) return;
         busy = true;
         retryAfter = now + RETRY;
-        WeakReference<BaseFragment> target = new WeakReference<>(fragment);
         IO.execute(() -> {
             NabdhUpdatePolicy.Release release = null;
             try { release = fetch(); } catch (Exception ignored) {}
             final NabdhUpdatePolicy.Release result = release;
             MAIN.post(() -> {
                 busy = false;
-                BaseFragment current = target.get();
+                BaseFragment requested = manualTarget.get();
+                manualTarget.clear();
+                BaseFragment current = requested == null ? foreground.get() : requested;
                 if (result != null) {
                     cached = result;
                     cachedAt = SystemClock.elapsedRealtime();
-                    display(current, result, manual);
-                } else if (manual) {
+                    display(current, result, requested != null);
+                } else if (requested != null) {
                     message(current, R.string.NabdhUpdateError);
                 }
             });
         });
     }
     private static NabdhUpdatePolicy.Release fetch() throws Exception {
-        HttpsURLConnection conn = (HttpsURLConnection) new URL(MANIFEST).openConnection();
+        HttpsURLConnection conn = (HttpsURLConnection) new URL(NabdhUpdatePolicy.CHANNEL_FEED).openConnection();
         try {
             conn.setInstanceFollowRedirects(false);
             conn.setConnectTimeout(5000);
             conn.setReadTimeout(5000);
             conn.setUseCaches(false);
-            conn.setRequestProperty("Accept", "text/plain");
+            conn.setRequestProperty("Accept", "text/html");
             conn.setRequestProperty("Accept-Encoding", "identity");
             if (conn.getResponseCode() != 200) throw new IllegalStateException("HTTP");
-            if (conn.getContentLength() > NabdhUpdatePolicy.MAX_BYTES)
+            if (conn.getContentLength() > NabdhUpdatePolicy.MAX_CHANNEL_BYTES)
                 throw new IllegalStateException("size");
             try (InputStream in = conn.getInputStream(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
-                byte[] buf = new byte[128];
+                byte[] buf = new byte[4096];
                 int count;
                 long deadline = SystemClock.elapsedRealtime() + 10000;
                 while ((count = in.read(buf)) != -1) {
-                    if (out.size() + count > NabdhUpdatePolicy.MAX_BYTES ||
+                    if (out.size() + count > NabdhUpdatePolicy.MAX_CHANNEL_BYTES ||
                             SystemClock.elapsedRealtime() > deadline) throw new IllegalStateException("limit");
                     out.write(buf, 0, count);
                 }
-                return NabdhUpdatePolicy.parse(StandardCharsets.UTF_8.newDecoder()
+                return NabdhUpdatePolicy.parseChannel(StandardCharsets.UTF_8.newDecoder()
                     .onMalformedInput(CodingErrorAction.REPORT)
                     .onUnmappableCharacter(CodingErrorAction.REPORT)
                     .decode(ByteBuffer.wrap(out.toByteArray())).toString());
@@ -142,7 +165,7 @@ public final class NabdhUpdateNotice {
     }
     private static void message(BaseFragment fragment, int id) {
         Activity a = activity(fragment);
-        if (a == null || !a.hasWindowFocus()) return;
+        if (a == null || fragment.isPaused() || !a.hasWindowFocus()) return;
         fragment.showDialog(new AlertDialog.Builder(a)
             .setTitle(str(a, R.string.NabdhUpdateTitle))
             .setMessage(str(a, id))
@@ -150,7 +173,7 @@ public final class NabdhUpdateNotice {
     }
     private static void display(BaseFragment fragment, NabdhUpdatePolicy.Release release, boolean manual) {
         Activity a = activity(fragment);
-        if (!directDistribution(a) || !a.hasWindowFocus()) return;
+        if (a == null || fragment.isPaused() || !a.hasWindowFocus()) return;
         SharedPreferences p = prefs(a);
         if (!manual && !p.getBoolean("enabled", true)) return;
         try {
@@ -178,9 +201,10 @@ public final class NabdhUpdateNotice {
             .setTitle(str(a, R.string.NabdhUpdateTitle))
             .setMessage(body.toString())
             .setPositiveButton(str(a, R.string.NabdhUpdateChannel),
-                (d, w) -> Browser.openUrl(a, CHANNEL))
+                (d, w) -> Browser.openUrl(a, NabdhUpdatePolicy.CHANNEL + "/" + release.postId))
             .setNegativeButton(str(a, R.string.NabdhUpdateClose), null).create();
-        dialog.setOnShowListener(d -> p.edit().putInt("shown", release.code).apply());
+        dialog.setOnShowListener(d -> p.edit().putInt("shown",
+                Math.max(p.getInt("shown", 0), release.code)).apply());
         fragment.showDialog(dialog);
     }
 }
