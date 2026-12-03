@@ -1,7 +1,5 @@
 package org.telegram.ui.Components;
 
-import static org.telegram.messenger.LocaleController.getString;
-
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
@@ -19,6 +17,7 @@ import java.util.UUID;
 import org.telegram.messenger.R;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BaseFragment;
+import org.telegram.ui.NabdhStrings;
 
 import javax.crypto.Cipher;
 import javax.crypto.KeyGenerator;
@@ -248,7 +247,7 @@ public final class NabdhWorkspace {
                 .setTitle(label(ar, "مساحة الرسائل", "Message Workspace"))
                 .setMessage(label(ar, "لا توجد ملاحظات محفوظة محليًا.",
                         "No locally saved notes yet."))
-                .setPositiveButton(getString(R.string.NabdhV1Close), null).show();
+                .setPositiveButton(NabdhStrings.get(context, R.string.NabdhV1Close), null).show();
             return;
         }
         String[] titles = new String[notes.size()];
@@ -264,7 +263,7 @@ public final class NabdhWorkspace {
                 Note note = notes.get(selected);
                 showNote(context, ar, fragment, note);
             })
-            .setNegativeButton(getString(R.string.NabdhV1Close), null)
+            .setNegativeButton(NabdhStrings.get(context, R.string.NabdhV1Close), null)
             .show();
     }
 
@@ -280,12 +279,12 @@ public final class NabdhWorkspace {
         List<String> titles = new ArrayList<>();
         List<Runnable> actions = new ArrayList<>();
         if (fragment != null && note.messageId > 0) {
-            titles.add(getString(R.string.NabdhV1ReturnToMessage));
+            titles.add(NabdhStrings.get(context, R.string.NabdhV1ReturnToMessage));
             actions.add(() -> NabdhMessageTools.openMessage(fragment, note.dialogId, note.messageId));
         }
         if (note.task) {
-            titles.add(note.done ? getString(R.string.NabdhV1ReopenTask)
-                    : getString(R.string.NabdhV1CompleteTask));
+            titles.add(note.done ? NabdhStrings.get(context, R.string.NabdhV1ReopenTask)
+                    : NabdhStrings.get(context, R.string.NabdhV1CompleteTask));
             actions.add(() -> {
                 try {
                     update(context, note, false);
@@ -295,16 +294,16 @@ public final class NabdhWorkspace {
                 }
             });
         }
-        titles.add(getString(R.string.NabdhV1CopyItem));
+        titles.add(NabdhStrings.get(context, R.string.NabdhV1CopyItem));
         actions.add(() -> {
             ClipboardManager clipboard = (ClipboardManager) context.getSystemService(Context.CLIPBOARD_SERVICE);
             if (clipboard != null) clipboard.setPrimaryClip(ClipData.newPlainText("Nabdh local note", note.text));
         });
-        titles.add(getString(R.string.NabdhV1DeleteItem));
+        titles.add(NabdhStrings.get(context, R.string.NabdhV1DeleteItem));
         actions.add(() -> new AlertDialog.Builder(context)
-                .setTitle(getString(R.string.NabdhV1ConfirmDeleteItem))
-                .setNegativeButton(getString(R.string.NabdhV1Cancel), null)
-                .setPositiveButton(getString(R.string.NabdhV1DeleteItem), (dialog, which) -> {
+                .setTitle(NabdhStrings.get(context, R.string.NabdhV1ConfirmDeleteItem))
+                .setNegativeButton(NabdhStrings.get(context, R.string.NabdhV1Cancel), null)
+                .setPositiveButton(NabdhStrings.get(context, R.string.NabdhV1DeleteItem), (dialog, which) -> {
                     try {
                         update(context, note, true);
                     } catch (Exception error) {
@@ -312,12 +311,12 @@ public final class NabdhWorkspace {
                     }
                 }).show());
         new AlertDialog.Builder(context)
-                .setTitle(note.task ? getString(R.string.NabdhV1SavedTaskTitle) : getString(R.string.NabdhV1SavedNoteTitle))
+                .setTitle(note.task ? NabdhStrings.get(context, R.string.NabdhV1SavedTaskTitle) : NabdhStrings.get(context, R.string.NabdhV1SavedNoteTitle))
                 .setMessage(note.text)
                 .setItems(titles.toArray(new String[0]), (dialog, which) -> {
                     if (visible(fragment, note)) actions.get(which).run();
                 })
-                .setNegativeButton(getString(R.string.NabdhV1Close), null)
+                .setNegativeButton(NabdhStrings.get(context, R.string.NabdhV1Close), null)
                 .show();
     }
 

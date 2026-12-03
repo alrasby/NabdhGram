@@ -21,7 +21,9 @@ def apply(root):
     dialogs = ui / "DialogsActivity.java"
     src = dialogs.read_text(encoding="utf-8")
     anchor = "        // Only the native main chat list owns these presentation controls.\n        if (initialDialogsType == DIALOGS_TYPE_DEFAULT && !onlySelect && folderId == 0 && communityId == 0) {"
-    src = once(src, anchor, anchor + "\n            NabdhUpdateNotice.check(this, false);")
+    src = once(src, anchor, anchor + "\n            NabdhUpdateNotice.resume(this);")
+    anchor = "    public void onPause() {"
+    src = once(src, anchor, anchor + "\n        NabdhUpdateNotice.pause(this);")
     dialogs.write_text(src, encoding="utf-8")
     hub = ui / "NabdhGramSettingsActivity.java"
     src = hub.read_text(encoding="utf-8")
@@ -40,7 +42,7 @@ def apply(root):
     strings = {
       "values": {
         "Check": "Check for updates", "CheckInfo": "Check the official release announcement; downloads remain in the Telegram channel.",
-        "Auto": "Automatic update alerts", "AutoEnabled": "Enabled. The app checks a public release file on GitHub when the home screen is opened. No chat or account data is sent.",
+        "Auto": "Automatic update alerts", "AutoEnabled": "Enabled. The app checks the official public Telegram channel while the chat list is open. This check sends no chat or account data.",
         "AutoDisabled": "Disabled. You can still check manually.",
         "Enable": "Enable", "Disable": "Disable", "Close": "Close",
         "Title": "NabdhGram update", "Available": "NabdhGram %1$s is available. Open the official channel to download it.",
@@ -49,7 +51,7 @@ def apply(root):
       },
       "values-ar": {
         "Check": "التحقق من التحديثات", "CheckInfo": "تحقق من إعلان الإصدار الرسمي؛ التحميل من قناة تيليجرام.",
-        "Auto": "تنبيهات التحديث التلقائية", "AutoEnabled": "مفعلة. يتحقق التطبيق من ملف إصدار عام على GitHub عند فتح الرئيسية، دون إرسال بيانات المحادثات أو الحساب.",
+        "Auto": "تنبيهات التحديث التلقائية", "AutoEnabled": "مفعّلة. يتحقق التطبيق من قناة تيليجرام الرسمية العامة أثناء فتح قائمة المحادثات، دون إرسال بيانات المحادثات أو الحساب.",
         "AutoDisabled": "متوقفة. يمكنك التحقق يدويًا.",
         "Enable": "تفعيل", "Disable": "إيقاف", "Close": "إغلاق",
         "Title": "تحديث نبض جرام", "Available": "يتوفر نبض جرام %1$s. افتح القناة الرسمية للتحميل.",

@@ -16,9 +16,8 @@ source = plugin.read_text(encoding="utf-8")
 old = 'val ABI_VERSION_CODES = mapOf("bundleAfat" to 1, "afat" to 9)'
 if source.count(old) != 1 or source.count("baseVersionCode * 10 + abiVersionCode") != 1:
     raise SystemExit("Pinned APK/Play variant version calculation changed")
-# Source 13.4.0 uses Gradle's variant API. Keep APK 73719 and give Play
-# 73721 so Play can accept the replacement for the previous upload.
-source = source.replace(old, 'val ABI_VERSION_CODES = mapOf("bundleAfat" to 11, "afat" to 9)', 1)
+# Advance both distribution codes past the signed 73719 / 73721 pair.
+source = source.replace(old, 'val ABI_VERSION_CODES = mapOf("bundleAfat" to 21, "afat" to 19)', 1)
 source = source.replace('Last digit of the APK/AAB version code', 'Offset of the APK/AAB version code', 1)
 plugin.write_text(source, encoding="utf-8")
-print("PASS: next signed APK version code 73719; Play AAB version code 73721")
+print("PASS: next signed APK version code 73729; Play AAB version code 73731")

@@ -517,8 +517,8 @@ s = s.replace(anchor, anchor + """
 """, 1)
 
 for lang, labels in {
-    "values": ("Application font", "Readex Pro", "Sans-serif", "Serif", "Uses the device font by default. Optional fonts start in Regular. Some specialized Telegram views keep independent typography.", "Vazirmatn", "Noto Sans Arabic", "Tajawal", "Rubik", "Noto Sans"),
-    "values-ar": ("خط التطبيق", "Readex Pro", "Sans-serif", "Serif", "خط الجهاز هو الافتراضي، وتبدأ الخطوط الاختيارية بالوزن العادي. قد تحتفظ بعض عناصر تيليجرام الخاصة بخطوطها.", "Vazirmatn", "Noto Sans Arabic", "Tajawal", "Rubik", "Noto Sans"),
+    "values": ("Application font", "Readex Pro", "Sans-serif", "Serif", "Noto Sans is the default. Some Telegram screens use their own typography.", "Vazirmatn", "Noto Sans Arabic", "Tajawal", "Rubik", "Noto Sans"),
+    "values-ar": ("خط التطبيق", "Readex Pro", "Sans-serif", "Serif", "الخط الافتراضي هو Noto Sans. تستخدم بعض شاشات Telegram خطوطها الخاصة.", "Vazirmatn", "Noto Sans Arabic", "Tajawal", "Rubik", "Noto Sans"),
 }.items():
     res = root / "TMessagesProj/src/main/res" / lang / "nabdhgram_settings.xml"
     xml = res.read_text(encoding="utf-8")

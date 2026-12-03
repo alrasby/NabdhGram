@@ -103,10 +103,15 @@ replace("""        if (titleRes == R.string.NabdhShieldTitle ||
 
 # Local analysis is never automatic. Each feature screen exposes only its own
 # controls; Workspace keeps both its save and open actions together.
-replace("""titleRes == R.string.NabdhShieldTitle
-                ? R.string.NabdhV1ShieldDisclosure""",
-        """featureId == 101
-                ? R.string.NabdhV1ShieldDisclosure""", "feature disclosure")
+replace("""        TextView note = new TextView(context);
+        note.setText(nabdhText(context,
+            titleRes == R.string.NabdhShieldTitle
+                ? R.string.NabdhV1ShieldDisclosure : R.string.NabdhV1ManualDisclosure));
+        note.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText2));
+        note.setTextSize(13);
+        content.addView(note);
+
+""", "", "use each tool's existing dedicated description")
 replace("""if (titleRes == R.string.NabdhShieldTitle) {
             nabdhV1Button""",
         """if (featureId == 101) {
@@ -320,7 +325,7 @@ locales = {
         "NabdhHPrivacyOverview": "Privacy controls, native chat preview and Telegram scheduled messages.",
         "NabdhHProductivityOverview": "Use Message tools in a chat to review a message or save linked items. Catch Me Up uses unread messages already cached on this device.",
         "NabdhHLanguageOverview": "Telegram translation and an optional voice-message boost are available; advanced speech processing is still in development.",
-        "NabdhHNetworkOverview": "Native Telegram data, storage and proxy controls; no artificial network optimizer.",
+        "NabdhHNetworkOverview": "Manage downloads, storage and proxy connections.",
         "NabdhHAppearanceOverview": "Personalize fonts and use Telegram's existing theme management.",
         "NabdhHStatusPending": "In development — not enabled",
         "NabdhHStatusDetails": "Open feature options",
@@ -344,13 +349,13 @@ locales = {
         "NabdhHWorkspace": "Message Workspace",
         "NabdhHWorkspaceDescription": "Create encrypted local notes and tasks. Message tools can link a new item or reminder to the original message.",
         "NabdhHCatchUp": "Catch Me Up",
-        "NabdhHCatchUpDescription": "Review a pasted excerpt or request a local digest of up to 12 unread chats. The digest uses only messages already in the cache.",
+        "NabdhHCatchUpDescription": "Review pasted text or tap to summarize unread messages already stored on this device, from up to 12 chats.",
         "NabdhHTranslation": "Translation",
         "NabdhHTranslationDescription": "Enable the Translate menu in language settings, then press and hold a message and choose Translate. Whole-chat translation depends on your Telegram account.",
         "NabdhHVoice": "Voice Clarity",
         "NabdhHVoiceDescription": "Optional gentle boost for voice messages is available below. Noise removal and advanced clarity DSP remain in development.",
         "NabdhHData": "Wi-Fi and mobile downloads",
-        "NabdhHDataDescription": "Open Telegram's existing auto-download and mobile-data options. No additional background optimization is claimed.",
+        "NabdhHDataDescription": "Choose which media Telegram downloads on Wi-Fi, mobile data or roaming.",
         "NabdhHStorage": "Storage and cache",
         "NabdhHStorageDescription": "Review Telegram's native cache, retained media and storage limits.",
         "NabdhHProxy": "Proxy and connection",
@@ -366,7 +371,7 @@ locales = {
         "NabdhHPrivacyOverview": "إعدادات الخصوصية ومعاينة المحادثات الأصلية والرسائل المجدولة في Telegram.",
         "NabdhHProductivityOverview": "افتح أدوات الرسالة داخل المحادثة لتحليل رسالة أو حفظ عنصر مرتبط بها. يستخدم ملخص غير المقروء الرسائل المتاحة محليًا.",
         "NabdhHLanguageOverview": "ترجمة Telegram وتعزيز خفيف اختياري لصوت الرسائل متاحان؛ معالجة الصوت المتقدمة قيد التطوير.",
-        "NabdhHNetworkOverview": "خيارات Telegram الأصلية للتنزيل والتخزين والبروكسي، دون محرك تحسين اتصال وهمي.",
+        "NabdhHNetworkOverview": "إدارة التنزيل والتخزين واتصالات الخادم الوسيط.",
         "NabdhHAppearanceOverview": "تخصيص الخطوط مع إدارة الثيمات الأصلية في Telegram.",
         "NabdhHStatusPending": "قيد التطوير — غير مفعّل",
         "NabdhHStatusDetails": "فتح خيارات الميزة",
@@ -390,13 +395,13 @@ locales = {
         "NabdhHWorkspace": "مساحة عمل الرسائل",
         "NabdhHWorkspaceDescription": "أنشئ ملاحظات ومهام محلية مشفّرة. من أدوات الرسالة يمكنك ربط عنصر أو تذكير بالرسالة الأصلية.",
         "NabdhHCatchUp": "ملخص ما فاتك",
-        "NabdhHCatchUpDescription": "راجع مقتطفًا تلصقه أو اطلب ملخصًا محليًا لما يصل إلى 12 محادثة غير مقروءة. يقتصر الملخص على الرسائل المتاحة محليًا.",
+        "NabdhHCatchUpDescription": "راجع النص الذي تلصقه أو اضغط لتلخيص الرسائل غير المقروءة المخزّنة على الجهاز في ما يصل إلى 12 محادثة.",
         "NabdhHTranslation": "الترجمة",
         "NabdhHTranslationDescription": "فعّل خيار إظهار الترجمة من إعدادات اللغة، ثم اضغط مطولًا على رسالة واختر ترجمة. إتاحة ترجمة المحادثة كاملة تعتمد على حساب Telegram.",
         "NabdhHVoice": "وضوح الصوت",
         "NabdhHVoiceDescription": "يتوفر أدناه تعزيز اختياري خفيف لصوت الرسائل. إزالة الضوضاء ومعالجة الوضوح المتقدمة قيد التطوير.",
         "NabdhHData": "تنزيلات الواي فاي والبيانات",
-        "NabdhHDataDescription": "تفتح خيارات التنزيل التلقائي وبيانات الهاتف الأصلية في Telegram دون ادعاء تحسين خلفي إضافي.",
+        "NabdhHDataDescription": "اختر الوسائط التي ينزّلها Telegram عبر واي فاي أو بيانات الهاتف أو التجوال.",
         "NabdhHStorage": "التخزين والذاكرة المؤقتة",
         "NabdhHStorageDescription": "مراجعة خيارات Telegram الأصلية للتخزين وإدارة الوسائط والذاكرة المؤقتة.",
         "NabdhHProxy": "البروكسي والاتصال",

@@ -177,7 +177,7 @@ fields = """
         }) != dialog || !dialog.isShowing()) {
             nabdhStopQrLogin();
             needShowAlert(getString(R.string.AppName),
-                    getString(R.string.NabdhQrLoginError));
+                    NabdhStrings.get(context, R.string.NabdhQrLoginError));
             return;
         }
         nabdhRequestQrToken();
@@ -351,7 +351,7 @@ fields = """
                         setPage(VIEW_PASSWORD, true, bundle, false);
                     } else {
                         needShowAlert(getString(R.string.AppName),
-                                getString(R.string.NabdhQrLoginError));
+                                NabdhStrings.get(getParentActivity(), R.string.NabdhQrLoginError));
                     }
                 }), ConnectionsManager.RequestFlagWithoutLogin);
     }
@@ -402,7 +402,7 @@ once(
                         }
                         nabdhStopQrLogin();
                         needShowAlert(getString(R.string.AppName),
-                                getString(R.string.NabdhQrLoginError));
+                                NabdhStrings.get(context, R.string.NabdhQrLoginError));
                     }
                 });
                 // Reserve the trailing edge for the floating Continue button.

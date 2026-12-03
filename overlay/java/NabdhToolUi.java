@@ -15,6 +15,9 @@ import android.view.Gravity;
 import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import androidx.core.graphics.ColorUtils;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.ui.ActionBar.Theme;
@@ -182,5 +185,12 @@ public final class NabdhToolUi {
         shell.addView(line, new LinearLayout.LayoutParams(-1, dp(activity, 1)));
         shell.addView(content, new LinearLayout.LayoutParams(-1, 0, 1f));
         activity.setContentView(shell);
+        WindowInsetsControllerCompat systemBars = WindowCompat.getInsetsController(
+                activity.getWindow(), shell);
+        // The shell fills the system insets with the active Telegram page color.
+        boolean lightSurface = ColorUtils.calculateLuminance(
+                Theme.getColor(Theme.key_windowBackgroundGray)) > 0.18;
+        systemBars.setAppearanceLightStatusBars(lightSurface);
+        systemBars.setAppearanceLightNavigationBars(lightSurface);
     }
 }

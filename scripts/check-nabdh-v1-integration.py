@@ -8,6 +8,7 @@ import xml.etree.ElementTree as ET
 ROOT = Path(__file__).resolve().parent.parent
 engine = (ROOT / "overlay/java/NabdhV1Engine.java").read_text(encoding="utf-8")
 workspace = (ROOT / "overlay/java/NabdhWorkspace.java").read_text(encoding="utf-8")
+message_tools = (ROOT / "overlay/java/NabdhMessageTools.java").read_text(encoding="utf-8")
 fileguard = (ROOT / "overlay/java/NabdhFileGuard.java").read_text(encoding="utf-8")
 lens = (ROOT / "overlay/java/NabdhContextLens.java").read_text(encoding="utf-8")
 overlay = (ROOT / "scripts/apply-nabdh-v1-signatures.py").read_text(encoding="utf-8")
@@ -37,6 +38,14 @@ check("AndroidKeyStore" in workspace and "AES/GCM/NoPadding" in workspace and
 check("context.getSharedPreferences(FILE, Context.MODE_PRIVATE)" in workspace and
       "putString(DATA, envelope)" in workspace and "putString(DATA, value)" not in workspace,
       "Workspace must not persist plaintext")
+for source in (workspace, message_tools):
+    check(not re.search(r"(?:getString|formatString)\(\s*R\.string\.Nabdh", source)
+          and "NabdhStrings.get(context, R.string.NabdhV1Close)" in source,
+          "Workspace and digest dialogs must resolve custom resources in the active app locale")
+check("NabdhStrings.format(context," in message_tools
+      and "if (excerpts.isEmpty()) continue;" in message_tools
+      and "!fragment.isPaused()" in message_tools,
+      "Cached digest must format localized rows, skip chats with no eligible excerpts and respect navigation")
 check("public static String scam(CharSequence input, boolean ar)" in engine
       and "NabdhV1Engine.scam(value, arabic)" in overlay,
       "local opt-in scam indicators not connected to native V1 actions")

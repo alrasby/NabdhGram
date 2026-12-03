@@ -52,6 +52,7 @@ public final class DialogCellProbe extends Instrumentation {
                     exerciseCenteredTitle();
                     exerciseProxySurface();
                     exerciseApkAttachment();
+                    exerciseProductivityLocale();
                 }
             } catch (Throwable error) {
                 failure[0] = error;
@@ -67,13 +68,50 @@ public final class DialogCellProbe extends Instrumentation {
         }
         if (failure[0] == null) {
             String success = phase == null
-                    ? "DIALOG_CELL_PASS: 500 gesture cycles, 500 render cycles, tray dispatch, native local action transitions encrypted Workspace, full centered title with status badge, proxy surface, APK installer intent, offline WebView and Camera2 capture"
+                    ? "DIALOG_CELL_PASS: 500 gesture cycles, 500 render cycles, tray dispatch, native local action transitions, localized productivity tools, encrypted Workspace, full centered title with status badge, proxy surface, APK installer intent, offline WebView and Camera2 capture"
                     : "THEME_RESTART_PASS: " + phase;
             result.putString("stream", "\n" + success + "\n");
             finish(Activity.RESULT_OK, result);
         } else {
             result.putString("stream", "\nDIALOG_CELL_FAIL: " + Log.getStackTraceString(failure[0]));
             finish(Activity.RESULT_CANCELED, result);
+        }
+    }
+
+    private void exerciseProductivityLocale() throws Exception {
+        Context app = getTargetContext();
+        ClassLoader loader = app.getClassLoader();
+        Class<?> controllerType = loader.loadClass("org.telegram.messenger.LocaleController");
+        Object controller = controllerType.getMethod("getInstance").invoke(null);
+        Field locale = controllerType.getDeclaredField("currentLocale");
+        locale.setAccessible(true);
+        Field rtl = controllerType.getField("isRTL");
+        Object previousLocale = locale.get(controller);
+        boolean previousRtl = rtl.getBoolean(null);
+        Class<?> resources = loader.loadClass("org.telegram.messenger.R$string");
+        int title = resources.getField("NabdhV1UnreadDigestTitle").getInt(null);
+        int close = resources.getField("NabdhV1Close").getInt(null);
+        int row = resources.getField("NabdhV1UnreadDigestRow").getInt(null);
+        Class<?> strings = loader.loadClass("org.telegram.ui.NabdhStrings");
+        Method get = strings.getMethod("get", Context.class, int.class);
+        Method format = strings.getMethod("format", Context.class, int.class, Object[].class);
+        try {
+            for (String language : new String[]{"en", "ar"}) {
+                boolean arabic = language.equals("ar");
+                locale.set(controller, java.util.Locale.forLanguageTag(language));
+                rtl.setBoolean(null, arabic);
+                String heading = (String) get.invoke(null, app, title);
+                String button = (String) get.invoke(null, app, close);
+                String entry = (String) format.invoke(null, app, row, new Object[]{"Fixture chat", 2});
+                if (!heading.contains(arabic ? "ملخص" : "digest") ||
+                        !button.equals(arabic ? "إغلاق" : "Close") ||
+                        !entry.contains("Fixture chat") || !entry.contains(arabic ? "غير مقروءة" : "Unread")) {
+                    throw new AssertionError("Productivity labels did not use the selected app language: " + language);
+                }
+            }
+        } finally {
+            locale.set(controller, previousLocale);
+            rtl.setBoolean(null, previousRtl);
         }
     }
 
@@ -344,8 +382,10 @@ public final class DialogCellProbe extends Instrumentation {
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         Activity camera = startActivitySync(launch);
         Field shutterField = camera.getClass().getDeclaredField("shutterButton");
+        Field timerField = camera.getClass().getDeclaredField("timerButton");
         Field photoField = camera.getClass().getDeclaredField("lastPhotoFile");
         shutterField.setAccessible(true);
+        timerField.setAccessible(true);
         photoField.setAccessible(true);
         View shutter = (View) shutterField.get(camera);
         try {
@@ -357,6 +397,14 @@ public final class DialogCellProbe extends Instrumentation {
                 SystemClock.sleep(100);
             } while (SystemClock.uptimeMillis() < deadline);
             if (!ready[0]) throw new AssertionError("Camera2 emulator preview did not become ready");
+            TextView timer = (TextView) timerField.get(camera);
+            boolean[] timerFits = new boolean[1];
+            runOnMainSync(() -> {
+                android.text.Layout layout = timer.getLayout();
+                timerFits[0] = layout != null && layout.getHeight() <=
+                        timer.getHeight() - timer.getCompoundPaddingTop() - timer.getCompoundPaddingBottom();
+            });
+            if (!timerFits[0]) throw new AssertionError("Camera2 shutter timer label was cropped");
             runOnMainSync(shutter::performClick);
             deadline = SystemClock.uptimeMillis() + 15000;
             do {

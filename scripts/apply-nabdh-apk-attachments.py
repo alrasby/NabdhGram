@@ -45,7 +45,7 @@ replace(open_for_view, """    private static final String NABDH_APK_MIME = "appl
     private static void showNabdhApkUseFiles(Activity activity, Theme.ResourcesProvider resourcesProvider) {
         new AlertDialog.Builder(activity, resourcesProvider)
                 .setTitle(getString(R.string.AppName))
-                .setMessage(getString(R.string.NabdhApkUseFiles))
+                .setMessage(org.telegram.ui.NabdhStrings.get(activity, R.string.NabdhApkUseFiles))
                 .setPositiveButton(getString(R.string.OK), null)
                 .show();
     }
