@@ -51,10 +51,16 @@ def apply(root):
         '</manifest>\n',
         encoding="utf-8",
     )
-    gradle.write_text(gradle_source.replace(play_flavor,
-        '    productFlavors {\n        bundleAfat {\n            minSdk 24\n            ndk {', 1),
+    gradle.write_text(gradle_source.replace(default_min_sdk,
+        '    defaultConfig {\n        minSdk 24\n', 1), encoding="utf-8")
+    manifest = main_manifest.read_text(encoding="utf-8")
+    legacy_bluetooth = '<uses-permission android:name="android.permission.BLUETOOTH" />'
+    if manifest.count(legacy_bluetooth) != 1:
+        raise SystemExit("Pinned Bluetooth permission changed")
+    main_manifest.write_text(manifest.replace(legacy_bluetooth,
+        '<uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />', 1),
         encoding="utf-8")
-    print("PASS: Play bundle minimum API 24 for Automatic protection; direct APK minimum API 23")
+    print("PASS: direct APK and Play bundle both require minimum API 24")
     print("PASS: direct APK retains Android installer permission; only Play flavor removes it")
 
 

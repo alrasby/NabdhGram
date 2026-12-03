@@ -14,6 +14,8 @@ workflow = (HERE / ".github/workflows/nabdhgram-identity-build.yml").read_text(e
 ai = (HERE / "overlay/java/NabdhAiCoreService.java").read_text(encoding="utf-8")
 nano = (HERE / "overlay/java/NabdhAiNanoProvider.java").read_text(encoding="utf-8")
 aiui = (HERE / "overlay/java/NabdhAiActivity.java").read_text(encoding="utf-8")
+backup = (HERE / "overlay/java/NabdhSettingsBackup.java").read_text(encoding="utf-8")
+storage = (HERE / "overlay/java/NabdhStorageAudit.java").read_text(encoding="utf-8")
 ANDROID = "{http://schemas.android.com/apk/res/android}"
 
 def verify(condition, detail):
@@ -37,6 +39,11 @@ verify("lastDiagnostic" in nano and "diagnosticCode()" in nano
 verify("newSingleThreadExecutor()" in ai and "busy.compareAndSet(false, true)" in ai
        and "serial.shutdownNow()" in ai,
        "local inference must have bounded concurrency and shutdown")
+verify("new SynchronousQueue<>()" in backup and "MAIN.postDelayed(timeout, 20000)" in backup
+       and "openAssetFileDescriptor(uri, \"r\", signal)" in backup
+       and "MAX_BYTES = 16384" in backup, "document backup I/O lost its bounds")
+verify("Os.lstat(" in storage and "java.nio.file" not in storage,
+       "storage inventory must be compatible with API 24")
 
 if sys.argv[1:] == ["--self-test"]:
     print("PASS: security source integration contract")
@@ -104,6 +111,10 @@ for banned in ("QUERY_ALL_PACKAGES", "BIND_ACCESSIBILITY_SERVICE",
            "unexpected privileged capability: " + banned)
 
 player = (root / "TMessagesProj/src/main/java/org/telegram/messenger/MusicPlayerService.java").read_text(encoding="utf-8")
+browser = (root / "TMessagesProj/src/main/java/org/telegram/messenger/MusicBrowserService.java").read_text(encoding="utf-8")
+verify("result.sendResult(java.util.Collections.emptyList());\n            stopSelf();" in browser
+       and "PackageValidator.isKnownCaller" in browser,
+       "media browsing must authorize clients and complete locked requests without data")
 for value in ("nabdhDestroyed = true;", "nabdhMetadataUpdate = null;",
               "cancelRunOnUIThread(nabdhMetadataUpdate)", "nabdhMetadataRetries <= 12",
               "mediaSession.setActive(false);", "mediaSession.release();",

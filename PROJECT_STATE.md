@@ -1,5 +1,9 @@
 # Project state — 2026-11-30
 
+## Android release audit — 2026-12-03
+
+- Start from owner-signed #19 at `79931a2`. Require API 24 for both channels and version codes `73739` / `73741`. Audit evidence and outstanding phone checks are in `docs/ANDROID_RELEASE_AUDIT_AR.md`. Exact signed APK emulator install/upgrade and comparison are release gates for this audit candidate.
+
 ## Release stability review — 2026-12-03
 
 - Baseline main `b71ae2a4a75cdde0a5112c6c5539c32f09603778`, signed build #18. New direct update notices read the public `@nabdhgram` channel and open the exact post. The release job names the direct APK from the verified package metadata, so publishing the attachment in the channel triggers the new client without a separate manifest edit. Play continues through the store. Next package codes are direct `73729` and Play `73731`, with the existing API 23 and API 24 minimums respectively.

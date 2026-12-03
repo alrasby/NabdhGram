@@ -42,6 +42,12 @@ on:
         description: 'Upload APK after the calling workflow has completed real Android validation'
         type: boolean
         default: false
+      upgrade_baseline_run:
+        type: string
+        default: ''
+      upgrade_baseline_sha256:
+        type: string
+        default: ''
   workflow_dispatch:
     inputs:
       source_preflight_only:
@@ -974,6 +980,7 @@ jobs:
           grep -q "targetSdkVersion:'36'" apk-badging.txt || {
             echo "::error::Google Play submission requires Android API 36"; exit 1;
           }
+          grep -Fxq "sdkVersion:'24'" apk-badging.txt
           "$AAPT" dump resources "$APK" > apk-resources.txt
           "$AAPT" dump xmltree "$APK" AndroidManifest.xml > apk-manifest-tree.txt
           "$AAPT" dump permissions "$APK" > apk-permissions.txt
@@ -1079,6 +1086,22 @@ jobs:
           if [[ "${{ inputs.release_mode }}" == "true" ]]; then
             python3 nabdhgram/scripts/verify-release-apk.py "$APK" apk-badging.txt apk-manifest-tree.txt
           fi
+      - name: Download and verify the previous signed upgrade baseline
+        if: ${{ inputs.release_mode && inputs.upgrade_baseline_run != '' }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASELINE_RUN: ${{ inputs.upgrade_baseline_run }}
+          BASELINE_SHA: ${{ inputs.upgrade_baseline_sha256 }}
+        run: |
+          set -euo pipefail
+          [[ "$BASELINE_RUN" =~ ^[0-9]+$ && "$BASELINE_SHA" =~ ^[a-f0-9]{64}$ ]]
+          gh run download "$BASELINE_RUN" --repo "$GITHUB_REPOSITORY" \
+            --name nabdhgram-owner-signed-release-apk --dir upgrade-baseline
+          mapfile -t matches < <(find upgrade-baseline -type f -name '*.apk')
+          [[ ${#matches[@]} -eq 1 ]]
+          echo "$BASELINE_SHA  ${matches[0]}" | sha256sum -c
+          mv "${matches[0]}" upgrade-baseline/verified.apk
       - name: Enable KVM for mandatory Android renderer regression
         if: ${{ !inputs.source_preflight_only && steps.compile.outcome == 'success' }}
         run: |
@@ -1095,7 +1118,9 @@ jobs:
           target: google_apis
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back emulated
-          script: bash nabdhgram/scripts/run-card-android-gate.sh Telegram-upstream ${{ env.DIALOG_CELL_VALIDATION == 'true' && 'Telegram-upstream/TMessagesProj_App/build/outputs/apk/afat/debug/app.apk' || '' }}
+          script: |
+            bash nabdhgram/scripts/run-card-android-gate.sh Telegram-upstream ${{ env.DIALOG_CELL_VALIDATION == 'true' && 'Telegram-upstream/TMessagesProj_App/build/outputs/apk/afat/debug/app.apk' || '' }}
+            ${{ inputs.release_mode && 'bash nabdhgram/scripts/run-signed-android-smoke.sh Telegram-upstream/TMessagesProj_App/build/outputs/apk/afat/release/app.apk' || 'true' }}
       - name: Upload Android card regression evidence
         if: ${{ always() && !inputs.source_preflight_only }}
         uses: actions/upload-artifact@v4

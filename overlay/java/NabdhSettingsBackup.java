@@ -3,13 +3,22 @@ package org.telegram.ui.Components;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.res.AssetFileDescriptor;
 import android.net.Uri;
+import android.os.CancellationSignal;
+import android.os.Handler;
+import android.os.Looper;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.SynchronousQueue;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 import org.json.JSONException;
 import org.json.JSONObject;
 
@@ -20,7 +29,57 @@ import org.json.JSONObject;
 public final class NabdhSettingsBackup {
     private static final int SCHEMA_VERSION = 1;
     private static final int MAX_BYTES = 16384;
+    private static final Handler MAIN = new Handler(Looper.getMainLooper());
+    private static final ThreadPoolExecutor IO = new ThreadPoolExecutor(
+            0, 1, 30, TimeUnit.SECONDS, new SynchronousQueue<>());
     private NabdhSettingsBackup() {}
+
+    public interface Completion {
+        void done(boolean success, String raw, String summary);
+    }
+
+    public static boolean start(Context context, Uri uri, boolean export, boolean arabic, Completion completion) {
+        if (uri == null || !"content".equals(uri.getScheme())) return false;
+        Context app = context.getApplicationContext();
+        CancellationSignal signal = new CancellationSignal();
+        AtomicReference<Completion> pending = new AtomicReference<>(completion);
+        Runnable timeout = () -> {
+            Completion current = pending.getAndSet(null);
+            if (current != null) current.done(false, null, null);
+            // Some document providers block while processing cancellation.
+            new Thread(signal::cancel, "NabdhBackupCancel").start();
+        };
+        try {
+            IO.execute(() -> {
+                String raw = null;
+                String summary = null;
+                boolean success = false;
+                try {
+                    if (export) {
+                        write(app, uri, signal);
+                    } else {
+                        raw = read(app, uri, signal);
+                        summary = preview(raw, arabic);
+                    }
+                    success = true;
+                } catch (IOException | JSONException | RuntimeException ignored) {
+                    // Do not log paths, document contents or settings.
+                }
+                final String result = raw;
+                final String description = summary;
+                final boolean valid = success;
+                MAIN.post(() -> {
+                    MAIN.removeCallbacks(timeout);
+                    Completion current = pending.getAndSet(null);
+                    if (current != null) current.done(valid, result, description);
+                });
+            });
+        } catch (RejectedExecutionException busy) {
+            return false;
+        }
+        MAIN.postDelayed(timeout, 20000);
+        return true;
+    }
 
     private static SharedPreferences appearance(Context c) {
         return c.getSharedPreferences("nabdhgram_appearance", Context.MODE_PRIVATE);
@@ -54,26 +113,32 @@ public final class NabdhSettingsBackup {
         return new JSONObject().put("format", "NabdhGram-settings")
                 .put("version", SCHEMA_VERSION).put("settings", body);
     }
-    public static void write(Context c, Uri uri) throws IOException, JSONException {
+    private static void write(Context c, Uri uri, CancellationSignal signal) throws IOException, JSONException {
         byte[] bytes = build(c).toString(2).getBytes(StandardCharsets.UTF_8);
         if (bytes.length > MAX_BYTES) throw new IOException("Settings backup unexpectedly large");
-        try (OutputStream output = c.getContentResolver().openOutputStream(uri, "w")) {
-            if (output == null) throw new IOException("Cannot write selected destination");
-            output.write(bytes);
-            output.flush();
+        try (AssetFileDescriptor descriptor = c.getContentResolver().openAssetFileDescriptor(uri, "w", signal)) {
+            if (descriptor == null) throw new IOException("Cannot write selected destination");
+            try (OutputStream output = descriptor.createOutputStream()) {
+                signal.throwIfCanceled();
+                output.write(bytes);
+                output.flush();
+            }
         }
     }
-    public static String read(Context c, Uri uri) throws IOException {
-        try (InputStream stream = c.getContentResolver().openInputStream(uri)) {
-            if (stream == null) throw new IOException("Cannot open selected settings backup");
-            ByteArrayOutputStream output = new ByteArrayOutputStream();
-            byte[] buffer = new byte[1024];
-            int n;
-            while ((n = stream.read(buffer)) != -1) {
-                if (output.size() + n > MAX_BYTES) throw new IOException("Settings file exceeds 16 KiB");
-                output.write(buffer, 0, n);
+    private static String read(Context c, Uri uri, CancellationSignal signal) throws IOException {
+        try (AssetFileDescriptor descriptor = c.getContentResolver().openAssetFileDescriptor(uri, "r", signal)) {
+            if (descriptor == null) throw new IOException("Cannot open selected settings backup");
+            try (InputStream stream = descriptor.createInputStream()) {
+                ByteArrayOutputStream output = new ByteArrayOutputStream();
+                byte[] buffer = new byte[1024];
+                int n;
+                while ((n = stream.read(buffer)) != -1) {
+                    signal.throwIfCanceled();
+                    if (output.size() + n > MAX_BYTES) throw new IOException("Settings file exceeds 16 KiB");
+                    output.write(buffer, 0, n);
+                }
+                return output.toString("UTF-8");
             }
-            return output.toString("UTF-8");
         }
     }
     private static final class Values {

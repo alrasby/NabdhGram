@@ -17,6 +17,14 @@ on:
         type: boolean
         required: false
         default: false
+      upgrade_baseline_run:
+        description: 'Actions run containing the previously verified signed APK'
+        type: string
+        default: ''
+      upgrade_baseline_sha256:
+        description: 'SHA-256 of the previous APK, not the artifact ZIP'
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -62,4 +70,6 @@ jobs:
     with:
       release_mode: true
       publish_artifacts: true
+      upgrade_baseline_run: ${{ inputs.upgrade_baseline_run }}
+      upgrade_baseline_sha256: ${{ inputs.upgrade_baseline_sha256 }}
     secrets: inherit

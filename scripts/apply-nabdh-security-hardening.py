@@ -263,4 +263,12 @@ launch_source = once(launch_source,
         }''',
     "cancel pending disk-space work on Activity teardown")
 launch.write_text(launch_source, encoding="utf-8")
+
+browser = root / "TMessagesProj/src/main/java/org/telegram/messenger/MusicBrowserService.java"
+source = browser.read_text(encoding="utf-8")
+source = once(source,
+    "            stopSelf();\n            result.detach();\n            return;",
+    "            result.sendResult(java.util.Collections.emptyList());\n            stopSelf();\n            return;",
+    "complete media browse requests if the app locks after client authorization")
+browser.write_text(source, encoding="utf-8")
 print("PASS: internal services, MediaPlayer lifecycle, LaunchActivity refs, PendingIntents and legacy storage scope")
