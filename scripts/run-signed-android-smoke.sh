@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-set -euo pipefail
+set -Eeuo pipefail
+trap 'printf "Signed APK smoke test failed at line %s\n" "$LINENO" >&2' ERR
 
 apk=$1
 package=net.nabdhserv.nabdhgram
@@ -10,6 +11,22 @@ mkdir -p "$out"
 
 snapshot() {
   adb shell dumpsys package "$package" | tr -d '\r' > "$out/$1-package.txt"
+}
+
+require_camera() {
+  local snapshot_file=$1 expected=$2 actual=false
+  if ! grep -Eq '^[[:space:]]+android[.]permission[.]CAMERA[[:space:]]*$' "$snapshot_file"; then
+    printf 'Camera permission is missing from declared permissions in %s\n' "$snapshot_file" >&2
+    return 1
+  fi
+  # A clean installation can omit ungranted permissions from the runtime list.
+  if grep -Eq '^[[:space:]]+android[.]permission[.]CAMERA: granted=true([,[:space:]]|$)' "$snapshot_file"; then
+    actual=true
+  fi
+  if [[ "$actual" != "$expected" ]]; then
+    printf 'Camera permission in %s was %s, expected %s\n' "$snapshot_file" "$actual" "$expected" >&2
+    return 1
+  fi
 }
 
 version() {
@@ -74,7 +91,7 @@ if [[ -f "$baseline" ]]; then
   adb install "$baseline" | tee "$out/baseline-install.txt"
   adb shell pm grant "$package" "$camera"
   snapshot baseline
-  grep -Fq "$camera: granted=true" "$out/baseline-package.txt"
+  require_camera "$out/baseline-package.txt" true
   exercise baseline
   adb install -r "$apk" | tee "$out/upgrade-install.txt"
   snapshot upgraded
@@ -84,24 +101,26 @@ if [[ -f "$baseline" ]]; then
     after=$(grep -m1 -E "^ +$field" "$out/upgraded-package.txt")
     [[ "$before" == "$after" ]]
   done
-  grep -Fq "$camera: granted=true" "$out/upgraded-package.txt"
+  require_camera "$out/upgraded-package.txt" true
   adb uninstall "$package" | tee "$out/emulator-reset.txt"
 fi
 
 adb install "$apk" | tee "$out/final-clean-install.txt"
 snapshot final
 grep -Eq '^ *versionCode=[0-9]+ minSdk=24([[:space:]]|$)' "$out/final-package.txt"
-grep -Fq "$camera: granted=false" "$out/final-package.txt"
+require_camera "$out/final-package.txt" false
 exercise final
 adb shell pm grant "$package" "$camera"
 snapshot granted
-grep -Fq "$camera: granted=true" "$out/granted-package.txt"
+require_camera "$out/granted-package.txt" true
 adb shell pm revoke "$package" "$camera"
 snapshot revoked
-grep -Fq "$camera: granted=false" "$out/revoked-package.txt"
+require_camera "$out/revoked-package.txt" false
 launch after-revoke
 adb logcat -d -b crash > "$out/crash.txt"
 adb logcat -d -b system -s ActivityManager > "$out/activity-manager.txt"
-! grep -Fq "Process: $package" "$out/crash.txt"
-! grep -Fq "ANR in $package" "$out/activity-manager.txt"
+if grep -Fq "Process: $package" "$out/crash.txt" || grep -Fq "ANR in $package" "$out/activity-manager.txt"; then
+  echo 'Signed APK smoke detected a crash or ANR' >&2
+  exit 1
+fi
 echo "SIGNED_SMOKE_PASS: APK installation, launcher, lifecycle, offline/reconnect and permission state" | tee "$out/result.txt"
