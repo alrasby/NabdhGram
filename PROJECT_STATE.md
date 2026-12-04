@@ -2,6 +2,7 @@
 
 ## Signed build #21 follow-up — 2026-12-04
 
+- PR #131 passed Foundation, pinned-source preflight and the Android emulator at `ec75cc4` (47281008156). Advance the signed candidate to direct 73749 and Play 73751 so it can update from #21. Keep API 24 as the minimum for both.
 - Baseline `3078b86` (signed #21). Inset the Fonts, Voice Clarity and wallpaper accent card contents and let Message Scheduler controls wrap to fit. Added an Android probe for the detail cards in English and Arabic.
 - File Guardian now reads the full bounded header on a background worker, reports unsupported signatures as inconclusive and identifies the ZIP header of an APK without verifying the APK. The local smoke test and all 46 Shield assertions pass. Automatic chat-document checks remain bounded.
 - Catch Me Up now renders multiline excerpts and dismisses the dialog before validating and opening the conversation or forum topic on the same account. The intermittent phone exit has not been reproduced here. Signed-device verification with cached unread chats and Android CI are pending.
