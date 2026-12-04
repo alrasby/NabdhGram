@@ -251,10 +251,9 @@ s = s.replace(anchor, anchor + """
             // Dedicated static Glass surface: no blur, no animated gradients.
             LinearLayout fontCard = new LinearLayout(context);
             fontCard.setOrientation(LinearLayout.VERTICAL);
-            int fontPad = (int) (18 * context.getResources().getDisplayMetrics().density);
-            fontCard.setPadding(fontPad, fontPad, fontPad, fontPad);
             fontCard.setBackground(
                     org.telegram.ui.Components.NabdhGlassRowDecoration.newCardBackground());
+            org.telegram.ui.Components.NabdhGlassRowDecoration.padCardContent(fontCard, 16, 12);
             TextView fontTitle = new TextView(context);
             fontTitle.setText(context.getString(R.string.NabdhFontTitle));
             fontTitle.setTextSize(18);
@@ -417,7 +416,9 @@ s = s.replace(anchor, anchor + """
             uiSizeTitle.setText(nabdhText(context, R.string.NabdhFontUiSize));
             uiSizeTitle.setTextSize(16);
             uiSizeTitle.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
-            fontCard.addView(uiSizeTitle);
+            LinearLayout.LayoutParams uiSizeTitleParams = new LinearLayout.LayoutParams(-1, -2);
+            uiSizeTitleParams.topMargin = nabdhDp(context, 12);
+            fontCard.addView(uiSizeTitle, uiSizeTitleParams);
             android.widget.SeekBar uiScale = new android.widget.SeekBar(context);
             uiScale.setMax(30);
             uiScale.setProgress(Math.max(0, Math.min(30, prefs.getInt("ui_scale_percent", 100) - 85)));
@@ -444,7 +445,9 @@ s = s.replace(anchor, anchor + """
             chatSizeTitle.setText(nabdhText(context, R.string.NabdhFontChatSize));
             chatSizeTitle.setTextSize(16);
             chatSizeTitle.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
-            fontCard.addView(chatSizeTitle);
+            LinearLayout.LayoutParams chatSizeTitleParams = new LinearLayout.LayoutParams(-1, -2);
+            chatSizeTitleParams.topMargin = nabdhDp(context, 12);
+            fontCard.addView(chatSizeTitle, chatSizeTitleParams);
             android.widget.SeekBar chatScale = new android.widget.SeekBar(context);
             chatScale.setMax(8);
             // Legacy builds incorrectly saved this size under "userconfing".

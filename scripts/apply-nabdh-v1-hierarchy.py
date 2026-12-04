@@ -261,7 +261,10 @@ methods = r'''    private int nabdhCategoryDescription() {
 
     // Explicit ACTION_OPEN_DOCUMENT: read first 16 bytes only, with the user's
     // chosen URI grant. Never copy chosen files or upload them for scanning.
+    private boolean nabdhFileInspectionPending;
+
     private void nabdhPickFile() {
+        if (nabdhFileInspectionPending) return;
         android.content.Intent intent =
                 new android.content.Intent(android.content.Intent.ACTION_OPEN_DOCUMENT);
         intent.addCategory(android.content.Intent.CATEGORY_OPENABLE);
@@ -279,35 +282,56 @@ methods = r'''    private int nabdhCategoryDescription() {
                 || data == null || data.getData() == null || getParentActivity() == null) {
             return;
         }
-        Context context = getParentActivity();
+        if (nabdhFileInspectionPending) return;
+        nabdhFileInspectionPending = true;
+        android.content.ContentResolver resolver = getParentActivity().getContentResolver();
         android.net.Uri uri = data.getData();
+        boolean arabic = org.telegram.ui.Components.NabdhMessageTools.isArabic();
+        org.telegram.messenger.DispatchQueuePoolBackground.execute(() -> {
+            String result = nabdhInspectSelectedFile(resolver, uri, arabic);
+            org.telegram.messenger.AndroidUtilities.runOnUIThread(() -> {
+                nabdhFileInspectionPending = false;
+                Context context = getParentActivity();
+                if (context == null || isFinished || !isLastFragment()) return;
+                if (result == null) {
+                    android.widget.Toast.makeText(context,
+                            nabdhText(context, R.string.NabdhHFileError),
+                            android.widget.Toast.LENGTH_LONG).show();
+                    return;
+                }
+                showDialog(new org.telegram.ui.ActionBar.AlertDialog.Builder(context)
+                        .setTitle(nabdhText(context, R.string.NabdhHFiles))
+                        .setMessage(result)
+                        .setPositiveButton(nabdhText(context, R.string.NabdhV1Close), null)
+                        .create());
+            });
+        });
+    }
+
+    private static String nabdhInspectSelectedFile(android.content.ContentResolver resolver,
+                                                   android.net.Uri uri, boolean arabic) {
         String name = "";
-        try (android.database.Cursor cursor = context.getContentResolver().query(
+        String mime = null;
+        try (android.database.Cursor cursor = resolver.query(
                 uri, new String[]{android.provider.OpenableColumns.DISPLAY_NAME},
                 null, null, null)) {
             if (cursor != null && cursor.moveToFirst() && !cursor.isNull(0)) {
                 name = cursor.getString(0);
             }
         } catch (RuntimeException ignored) {
-            // Filename is optional, SAF provider can deny metadata queries.
+            // Metadata is optional for a SAF provider.
         }
-        try (java.io.InputStream input = context.getContentResolver().openInputStream(uri)) {
-            if (input == null) throw new java.io.IOException("Cannot open content URI");
-            byte[] buffer = new byte[16];
-            int count = input.read(buffer);
-            byte[] header = java.util.Arrays.copyOf(buffer, Math.max(0, count));
-            String mime = context.getContentResolver().getType(uri);
-            String verdict = org.telegram.ui.Components.NabdhFileGuard.inspect(
-                    name, mime, header, org.telegram.messenger.LocaleController.isRTL);
-            new org.telegram.ui.ActionBar.AlertDialog.Builder(context)
-                .setTitle(nabdhText(context, R.string.NabdhHFiles))
-                .setMessage(verdict)
-                .setPositiveButton(nabdhText(context, R.string.NabdhV1Close), null)
-                .show();
-        } catch (java.io.IOException | SecurityException error) {
-            android.widget.Toast.makeText(context,
-                    nabdhText(context, R.string.NabdhHFileError),
-                    android.widget.Toast.LENGTH_LONG).show();
+        try {
+            mime = resolver.getType(uri);
+        } catch (RuntimeException ignored) {
+            // The header check also works without a declared MIME type.
+        }
+        try (java.io.InputStream input = resolver.openInputStream(uri)) {
+            if (input == null) return null;
+            return org.telegram.ui.Components.NabdhFileGuard.inspect(name, mime,
+                    org.telegram.ui.Components.NabdhFileGuard.readHeader(input), arabic);
+        } catch (java.io.IOException | RuntimeException error) {
+            return null;
         }
     }
 

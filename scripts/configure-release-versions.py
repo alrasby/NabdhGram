@@ -16,8 +16,8 @@ source = plugin.read_text(encoding="utf-8")
 old = 'val ABI_VERSION_CODES = mapOf("bundleAfat" to 1, "afat" to 9)'
 if source.count(old) != 1 or source.count("baseVersionCode * 10 + abiVersionCode") != 1:
     raise SystemExit("Pinned APK/Play variant version calculation changed")
-# Advance both distribution codes past the signed 73729 / 73731 pair.
-source = source.replace(old, 'val ABI_VERSION_CODES = mapOf("bundleAfat" to 31, "afat" to 29)', 1)
+# Advance both distribution codes past signed build #21 (73739 / 73741).
+source = source.replace(old, 'val ABI_VERSION_CODES = mapOf("bundleAfat" to 41, "afat" to 39)', 1)
 source = source.replace('Last digit of the APK/AAB version code', 'Offset of the APK/AAB version code', 1)
 plugin.write_text(source, encoding="utf-8")
-print("PASS: next signed APK version code 73739; Play AAB version code 73741")
+print("PASS: next signed APK version code 73749; Play AAB version code 73751")

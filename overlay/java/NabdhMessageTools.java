@@ -3,7 +3,10 @@ package org.telegram.ui.Components;
 import android.content.Context;
 import android.os.Bundle;
 import android.text.InputFilter;
+import android.view.Gravity;
 import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.TextView;
 import android.widget.Toast;
 
 import java.util.ArrayList;
@@ -38,6 +41,7 @@ public final class NabdhMessageTools {
 
     private record CachedUnread(TLRPC.Message message, int topicId) {}
     private record DigestExcerpt(String text, int messageId, int topicId, int priority) {}
+    private record DigestRow(CharSequence text, long dialogId, int messageId, int topicId) {}
 
     private NabdhMessageTools() {}
 
@@ -212,7 +216,8 @@ public final class NabdhMessageTools {
                 && summaries.size() < MAX_DIGEST_DIALOGS; i++) {
             TLRPC.Dialog dialog = dialogs.get(i);
             if (!(dialog instanceof TLRPC.TL_dialog)) continue;
-            boolean forum = dialog.id < 0 && controller.isForum(dialog.id);
+            boolean forum = controller.isForum(dialog.id);
+            if (dialog.id > 0 && forum) continue;
             int unread = dialog.unread_count;
             if (unread <= 0 && forum) unread = controller.getTopicsController().getForumUnreadCount(-dialog.id)[3];
             if (unread <= 0 || !canAccess(fragment, dialog.id)) continue;
@@ -233,7 +238,7 @@ public final class NabdhMessageTools {
             forums.add(forum);
         }
         if (sources.isEmpty()) {
-            showDigest(fragment, account, ownerId, summaries, sources, new ArrayList<>(), new ArrayList<>());
+            showDigest(fragment, account, ownerId, java.util.Collections.emptyList());
             return;
         }
         MessagesStorage storage = MessagesStorage.getInstance(account);
@@ -244,10 +249,7 @@ public final class NabdhMessageTools {
             }
             AndroidUtilities.runOnUIThread(() -> {
                 if (!digestContextValid(fragment, account, ownerId)) return;
-                List<String> visibleSummaries = new ArrayList<>();
-                List<Long> visibleSources = new ArrayList<>();
-                List<Integer> visibleTargets = new ArrayList<>();
-                List<Integer> visibleTopics = new ArrayList<>();
+                List<DigestRow> rows = new ArrayList<>();
                 for (int i = 0; i < sources.size(); i++) {
                     long dialogId = sources.get(i);
                     if (!canAccess(fragment, dialogId)) continue;
@@ -274,12 +276,9 @@ public final class NabdhMessageTools {
                         summary.append("\n• ").append(excerpts.get(j).text());
                     }
                     DigestExcerpt target = excerpts.get(0);
-                    visibleSummaries.add(summary.toString());
-                    visibleSources.add(dialogId);
-                    visibleTargets.add(target.messageId());
-                    visibleTopics.add(target.topicId());
+                    rows.add(new DigestRow(summary.toString(), dialogId, target.messageId(), target.topicId()));
                 }
-                showDigest(fragment, account, ownerId, visibleSummaries, visibleSources, visibleTargets, visibleTopics);
+                showDigest(fragment, account, ownerId, rows);
             });
         });
     }
@@ -323,39 +322,91 @@ public final class NabdhMessageTools {
     }
 
     private static boolean digestContextValid(BaseFragment fragment, int account, long ownerId) {
-        return !fragment.isFinished && !fragment.isPaused() && fragment.getParentActivity() != null
+        return !fragment.isFinished && !fragment.isPaused() && fragment.isLastFragment()
+                && fragment.getParentActivity() != null
                 && fragment.getCurrentAccount() == account
                 && fragment.getUserConfig().getClientUserId() == ownerId;
     }
 
     private static void showDigest(BaseFragment fragment, int account, long ownerId,
-                                   List<String> summaries, List<Long> sources, List<Integer> targets,
-                                   List<Integer> topics) {
+                                   List<DigestRow> rows) {
         if (!digestContextValid(fragment, account, ownerId)) return;
         Context context = fragment.getParentActivity();
-        AlertDialog.Builder builder = new AlertDialog.Builder(context, fragment.getResourceProvider())
+        Theme.ResourcesProvider colors = fragment.getResourceProvider();
+        AlertDialog.Builder builder = new AlertDialog.Builder(context, colors)
                 .setTitle(NabdhStrings.get(context, R.string.NabdhV1UnreadDigestTitle))
-                .setNegativeButton(NabdhStrings.get(context, R.string.NabdhV1Close), null);
-        if (summaries.isEmpty()) {
-            builder.setMessage(NabdhStrings.get(context, R.string.NabdhV1UnreadDigestEmpty));
-        } else {
-            builder.setMessage(NabdhStrings.get(context, R.string.NabdhV1UnreadDigestScope));
-            builder.setItems(summaries.toArray(new String[0]), (dialog, which) -> {
-                if (digestContextValid(fragment, account, ownerId) && canAccess(fragment, sources.get(which))) {
-                    long dialogId = sources.get(which);
-                    int topicId = topics.get(which);
-                    if (topicId == 0) {
-                        openMessage(fragment, dialogId, targets.get(which));
-                    } else {
-                        TLRPC.TL_forumTopic topic = fragment.getMessagesController()
-                                .getTopicsController().findTopic(-dialogId, topicId);
-                        if (topic != null && !topic.hidden) {
-                            ForumUtilities.openTopic(fragment, -dialogId, topic, targets.get(which));
-                        }
-                    }
-                }
-            });
+                .setNegativeButton(NabdhStrings.get(context, R.string.NabdhV1Close), null)
+                .setMessage(NabdhStrings.get(context, rows.isEmpty()
+                        ? R.string.NabdhV1UnreadDigestEmpty : R.string.NabdhV1UnreadDigestScope));
+        if (rows.isEmpty()) {
+            fragment.showDialog(builder.create());
+            return;
         }
-        fragment.showDialog(builder.create());
+
+        LinearLayout list = new LinearLayout(context);
+        list.setOrientation(LinearLayout.VERTICAL);
+        list.setLayoutDirection(LocaleController.isRTL
+                ? LinearLayout.LAYOUT_DIRECTION_RTL : LinearLayout.LAYOUT_DIRECTION_LTR);
+        builder.setView(list);
+        AlertDialog dialog = builder.create();
+        for (DigestRow row : rows) {
+            TextView item = new TextView(context);
+            item.setText(row.text());
+            item.setTextSize(14);
+            item.setTextColor(Theme.getColor(Theme.key_dialogTextBlack, colors));
+            item.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+            item.setMinHeight(AndroidUtilities.dp(48));
+            item.setPaddingRelative(AndroidUtilities.dp(24), AndroidUtilities.dp(10),
+                    AndroidUtilities.dp(24), AndroidUtilities.dp(10));
+            item.setBackground(Theme.getSelectorDrawable(false, colors));
+            item.setFocusable(true);
+            item.setOnClickListener(view -> {
+                if (!dialog.isShowing()) return;
+                dialog.dismiss();
+                AndroidUtilities.runOnUIThread(() -> openDigestRow(fragment, account, ownerId, row));
+            });
+            list.addView(item, new LinearLayout.LayoutParams(-1, -2));
+        }
+        fragment.showDialog(dialog);
+    }
+
+    private static void openDigestRow(BaseFragment fragment, int account, long ownerId, DigestRow row) {
+        if (!digestContextValid(fragment, account, ownerId) || fragment.getVisibleDialog() != null) return;
+        MessagesController controller = fragment.getMessagesController();
+        long dialogId = row.dialogId();
+        boolean forum = controller.isForum(dialogId);
+        if (!canAccess(fragment, dialogId) || (dialogId > 0 && controller.getUser(dialogId) == null)
+                || (dialogId < 0 && controller.getChat(-dialogId) == null)
+                || forum != (row.topicId() > 0)) {
+            digestUnavailable(fragment);
+            return;
+        }
+        Bundle args = new Bundle();
+        args.putLong(dialogId > 0 ? "user_id" : "chat_id", Math.abs(dialogId));
+        args.putInt("message_id", row.messageId());
+        if (!controller.checkCanOpenChat(args, fragment)) return;
+
+        ChatActivity chat;
+        if (forum) {
+            TLRPC.TL_forumTopic topic = controller.getTopicsController().findTopic(-dialogId, row.topicId());
+            chat = topic != null && !topic.hidden
+                    ? ForumUtilities.getChatActivityForTopic(fragment, -dialogId, topic, row.messageId(), args)
+                    : null;
+        } else {
+            chat = new ChatActivity(args);
+        }
+        if (chat != null) {
+            chat.setCurrentAccount(account);
+            if (fragment.presentFragment(chat)) return;
+        }
+        digestUnavailable(fragment);
+    }
+
+    private static void digestUnavailable(BaseFragment fragment) {
+        Context context = fragment.getParentActivity();
+        if (context != null) {
+            Toast.makeText(context, NabdhStrings.get(context, R.string.NabdhV1UnreadDigestUnavailable),
+                    Toast.LENGTH_SHORT).show();
+        }
     }
 }

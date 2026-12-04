@@ -58,9 +58,9 @@ public final class NabdhToolUi {
         field.setTextSize(15);
         field.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
         field.setHintTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText2));
-        field.setPadding(d, dp(activity, 10), d, dp(activity, 10));
-        field.setMinHeight(dp(activity, 52));
         field.setBackground(surface(activity, Math.min(12, NabdhAppearancePrefs.surfaceRadius())));
+        field.setPaddingRelative(d, dp(activity, 10), d, dp(activity, 10));
+        field.setMinHeight(dp(activity, 52));
         field.setTextDirection(LocaleController.isRTL
                 ? View.TEXT_DIRECTION_RTL : View.TEXT_DIRECTION_FIRST_STRONG);
     }
@@ -125,6 +125,8 @@ public final class NabdhToolUi {
                 new int[][]{new int[]{android.R.attr.state_checked}, new int[]{}},
                 new int[]{on, off});
         if (toggle instanceof Switch) {
+            ((Switch) toggle).setSwitchPadding(dp(activity, 12));
+            toggle.setMinHeight(dp(activity, 48));
             ((Switch) toggle).setThumbTintList(new ColorStateList(
                     new int[][]{new int[]{android.R.attr.state_checked}, new int[]{}},
                     new int[]{Theme.getColor(Theme.key_switchTrackBlueThumbChecked),

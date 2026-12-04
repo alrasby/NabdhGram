@@ -46,12 +46,19 @@ check("NabdhStrings.format(context," in message_tools
       and "if (excerpts.isEmpty()) continue;" in message_tools
       and "!fragment.isPaused()" in message_tools,
       "Cached digest must format localized rows, skip chats with no eligible excerpts and respect navigation")
+check("builder.setView(list);" in message_tools and "builder.setItems(summaries" not in message_tools
+      and re.search(r"dialog\.dismiss\(\);\s+AndroidUtilities\.runOnUIThread\(\(\) -> openDigestRow", message_tools)
+      and "fragment.isLastFragment()" in message_tools
+      and "controller.checkCanOpenChat(args, fragment)" in message_tools
+      and "chat.setCurrentAccount(account);" in message_tools,
+      "Digest must render excerpts and open a validated destination after dismissing the dialog")
 check("public static String scam(CharSequence input, boolean ar)" in engine
       and "NabdhV1Engine.scam(value, arabic)" in overlay,
       "local opt-in scam indicators not connected to native V1 actions")
 check("public static String inspect(" in fileguard
       and "byte[] header" in fileguard
-      and "No known mismatch found" in fileguard,
+      and "Inconclusive:" in fileguard
+      and "This local check does not scan for malware" in fileguard,
       "manual file guard lacks bounded file-header check and safety disclaimer")
 check("NabdhV1Engine.bounded(text)" in workspace and
       "static final int MAX_ENTRY = 1600;" in workspace and

@@ -72,6 +72,14 @@ public final class NabdhGlassRowDecoration extends RecyclerView.ItemDecoration {
         return new GlassCardLayers();
     }
 
+    // The surface and ripple are drawn inset from the view bounds.
+    public static void padCardContent(View card, int horizontal, int vertical) {
+        boolean classic = NabdhAppearancePrefs.isClassic();
+        int h = AndroidUtilities.dp(horizontal + (classic ? 0 : 10));
+        int v = AndroidUtilities.dp(vertical + (classic ? 0 : 2));
+        card.setPaddingRelative(h, v, h, v);
+    }
+
     public static android.graphics.drawable.Drawable newHeroBackground(int sectionInset) {
         // The hero is a non-section row. Match the section offset applied to
         // regular rows before the shared card drawable applies its own inset.

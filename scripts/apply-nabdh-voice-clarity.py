@@ -101,9 +101,8 @@ once(settings, "    private void addPrivacyControls(Context context, LinearLayou
     """    private void addNabdhVoiceBoost(Context context, LinearLayout content) {
         LinearLayout card = new LinearLayout(context);
         card.setOrientation(LinearLayout.VERTICAL);
-        int padding = nabdhDp(context, 16);
-        card.setPadding(padding, padding, padding, padding);
         card.setBackground(org.telegram.ui.Components.NabdhGlassRowDecoration.newCardBackground());
+        org.telegram.ui.Components.NabdhGlassRowDecoration.padCardContent(card, 16, 12);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
         lp.topMargin = nabdhDp(context, 12);
         content.addView(card, lp);
@@ -120,7 +119,9 @@ once(settings, "    private void addPrivacyControls(Context context, LinearLayou
         note.setText(nabdhText(context, R.string.NabdhVoiceBoostNote));
         note.setTextSize(13);
         note.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText2));
-        card.addView(note);
+        LinearLayout.LayoutParams noteParams = new LinearLayout.LayoutParams(-1, -2);
+        noteParams.topMargin = nabdhDp(context, 6);
+        card.addView(note, noteParams);
     }
 
     private void addPrivacyControls(Context context, LinearLayout content) {""",
@@ -129,11 +130,11 @@ once(settings, "    private void addPrivacyControls(Context context, LinearLayou
 values = {
     "values": {
         "NabdhVoiceBoostLabel": "Gentle voice-message boost",
-        "NabdhVoiceBoostNote": "Optional 2.5 dB playback gain for voice messages only, from the next message. This does not remove noise or change calls, music, videos or recordings. Audio-effect availability depends on your device. May increase perceived loudness."
+        "NabdhVoiceBoostNote": "Raises voice-message playback by 2.5 dB starting with the next message on supported devices."
     },
     "values-ar": {
         "NabdhVoiceBoostLabel": "تعزيز خفيف لصوت الرسائل",
-        "NabdhVoiceBoostNote": "رفع اختياري محدود للصوت بمقدار 2.5 ديسيبل للرسائل الصوتية فقط، بدءًا من الرسالة التالية. لا يزيل الضوضاء ولا يغيّر المكالمات أو الموسيقى أو الفيديو أو التسجيلات. قد لا يدعم الجهاز التأثير، وقد يرتفع مستوى الصوت المسموع."
+        "NabdhVoiceBoostNote": "يرفع مستوى تشغيل الرسائل الصوتية بمقدار 2.5 ديسيبل بدءًا من الرسالة التالية على الأجهزة المدعومة."
     }
 }
 for locale, strings in values.items():

@@ -69,7 +69,7 @@ public final class DialogCellProbe extends Instrumentation {
         }
         if (failure[0] == null) {
             String success = phase == null
-                    ? "DIALOG_CELL_PASS: 500 gesture cycles, 500 render cycles, tray dispatch, native local action transitions, localized productivity tools, encrypted Workspace, full centered title with status badge, proxy surface, APK installer intent, offline WebView and Camera2 capture"
+                    ? "DIALOG_CELL_PASS: 500 gesture cycles, 500 render cycles, tray dispatch, native local action transitions, localized productivity tools and settings card insets, encrypted Workspace, full centered title with status badge, proxy surface, APK installer intent, offline WebView and Camera2 capture"
                     : "THEME_RESTART_PASS: " + phase;
             result.putString("stream", "\n" + success + "\n");
             finish(Activity.RESULT_OK, result);
@@ -137,10 +137,50 @@ public final class DialogCellProbe extends Instrumentation {
                         !entry.contains("Fixture chat") || !entry.contains(arabic ? "غير مقروءة" : "Unread")) {
                     throw new AssertionError("Productivity labels did not use the selected app language: " + language);
                 }
+                exerciseSettingsCardInsets(app, loader, arabic);
             }
         } finally {
             locale.set(controller, previousLocale);
             rtl.setBoolean(null, previousRtl);
+        }
+    }
+
+    private void exerciseSettingsCardInsets(Context context, ClassLoader loader, boolean rtl) throws Exception {
+        Class<?> category = loader.loadClass("org.telegram.ui.NabdhGramFeatureCategoryActivity");
+        Class<?> actionBarType = loader.loadClass("org.telegram.ui.ActionBar.ActionBar");
+        Class<?> baseFragment = loader.loadClass("org.telegram.ui.ActionBar.BaseFragment");
+        Class<?> decoration = loader.loadClass("org.telegram.ui.Components.NabdhGlassRowDecoration");
+        Method isGlass = decoration.getMethod("isGlassCard", View.class);
+        Field actionBar = baseFragment.getDeclaredField("actionBar");
+        actionBar.setAccessible(true);
+        float density = context.getResources().getDisplayMetrics().density;
+        int width = View.MeasureSpec.makeMeasureSpec(Math.round(320 * density), View.MeasureSpec.EXACTLY);
+        int height = View.MeasureSpec.makeMeasureSpec(Math.round(640 * density), View.MeasureSpec.EXACTLY);
+        for (int feature : new int[]{402, 601, 602}) {
+            Object detail = category.getConstructor(int.class, int.class, int.class)
+                    .newInstance(0, 0, feature);
+            actionBar.set(detail, actionBarType.getConstructor(Context.class).newInstance(context));
+            ViewGroup screen = (ViewGroup) category.getMethod("createView", Context.class).invoke(detail, context);
+            screen.measure(width, height);
+            screen.layout(0, 0, screen.getMeasuredWidth(), screen.getMeasuredHeight());
+            ViewGroup content = (ViewGroup) screen.getChildAt(0);
+            int minimumPad = Math.round(16 * density);
+            boolean found = false;
+            for (int i = 0; i < content.getChildCount(); i++) {
+                View row = content.getChildAt(i);
+                if (!(row instanceof LinearLayout) || !Boolean.TRUE.equals(isGlass.invoke(null, row))) continue;
+                if (row.getPaddingLeft() >= minimumPad && row.getPaddingRight() >= minimumPad
+                        && row.getPaddingTop() >= Math.round(12 * density)
+                        && row.getPaddingBottom() >= Math.round(12 * density)) {
+                    found = true;
+                    break;
+                }
+            }
+            // The app disables Android's automatic RTL in its manifest. Verify the
+            // physical card insets under both app languages.
+            if (!found) {
+                throw new AssertionError("Missing card insets for feature " + feature + ", RTL=" + rtl);
+            }
         }
     }
 

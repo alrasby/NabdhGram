@@ -195,20 +195,24 @@ methods = r'''    private void addNabdhPrivacyControls(Context context, LinearLa
         android.widget.Switch monet = new android.widget.Switch(context);
         monet.setText(nabdhText(context, R.string.NabdhMonetLabel));
         monet.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
-        monet.setPadding(nabdhDp(context, 16), nabdhDp(context, 14),
-                nabdhDp(context, 16), nabdhDp(context, 14));
-        monet.setBackground(org.telegram.ui.Components.NabdhGlassRowDecoration.newCardBackground());
+        LinearLayout card = new LinearLayout(context);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setBackground(org.telegram.ui.Components.NabdhGlassRowDecoration.newCardBackground());
+        org.telegram.ui.Components.NabdhGlassRowDecoration.padCardContent(card, 16, 12);
         monet.setChecked(org.telegram.ui.Components.NabdhDynamicAccent.enabled(context));
         monet.setOnCheckedChangeListener((button, checked) ->
             org.telegram.ui.Components.NabdhDynamicAccent.setEnabled(context, checked));
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
         p.topMargin = nabdhDp(context, 10);
-        content.addView(monet, p);
+        content.addView(card, p);
+        card.addView(monet);
         TextView note = new TextView(context);
         note.setText(nabdhText(context, R.string.NabdhMonetScope));
         note.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText2));
         note.setTextSize(13);
-        content.addView(note);
+        LinearLayout.LayoutParams noteParams = new LinearLayout.LayoutParams(-1, -2);
+        noteParams.topMargin = nabdhDp(context, 6);
+        card.addView(note, noteParams);
     }
 
     private void addNabdhBackupActions(Context context, LinearLayout content) {
@@ -280,9 +284,9 @@ strings = {
         "NabdhAiUseful": "This was useful",
         "NabdhAiFeedbackSaved": "Feedback saved locally (no text stored)",
         "NabdhAiFeedbackDisabled": "Enable explicit feedback in NabdhAI settings first",
-        "NabdhMonetLabel": "Use Android wallpaper accent for NabdhGram Settings",
+        "NabdhMonetLabel": "Android wallpaper accent",
         "NabdhMonetUnsupported": "Android wallpaper color accents are available on Android 12+ only.",
-        "NabdhMonetScope": "Optional accent for NabdhGram settings headings/icons; your Telegram themes and Glass presets are unchanged. Reopen settings to refresh accents.",
+        "NabdhMonetScope": "Uses your Android wallpaper colors for NabdhGram settings headings and icons. Reopen settings to see the change.",
         "NabdhBackupScope": "Exports only font, text scale, Glass preset, voice boost, and explicitly chosen report language. Never exports Telegram chats, sessions, keys, login data, or AI consent.",
         "NabdhBackupExport": "Export selected settings",
         "NabdhBackupImport": "Import settings from JSON",
@@ -303,9 +307,9 @@ strings = {
         "NabdhAiUseful": "هذه النتيجة مفيدة",
         "NabdhAiFeedbackSaved": "حُفظ التقييم محليًا دون حفظ النص",
         "NabdhAiFeedbackDisabled": "فعّل حفظ التقييمات الصريحة من إعدادات NabdhAI أولًا",
-        "NabdhMonetLabel": "استخدام ألوان خلفية Android في إعدادات نبض جرام",
+        "NabdhMonetLabel": "ألوان خلفية أندرويد",
         "NabdhMonetUnsupported": "ألوان النظام التفاعلية متاحة في Android 12 والأحدث فقط.",
-        "NabdhMonetScope": "يغير لون عناوين وأيقونات إعدادات نبض جرام فقط؛ ثيمات Telegram وGlass لا تتأثر. أعد فتح الإعدادات لإظهار الألوان الجديدة.",
+        "NabdhMonetScope": "يستخدم ألوان خلفية أندرويد لعناوين وأيقونات إعدادات نبض جرام. أعد فتح الإعدادات لرؤية التغيير.",
         "NabdhBackupScope": "يُصدَّر الخط وحجمه وثيم Glass وتعزيز الصوت ولغة النتائج المختارة فقط. لا تُصدَّر رسائل Telegram أو الجلسات أو مفاتيح الدخول أو موافقة الذكاء.",
         "NabdhBackupExport": "تصدير الإعدادات المختارة",
         "NabdhBackupImport": "استيراد الإعدادات من JSON",
