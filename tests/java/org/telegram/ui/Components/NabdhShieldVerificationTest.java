@@ -66,13 +66,30 @@ public final class NabdhShieldVerificationTest {
         contains(NabdhFileGuard.inspect("image.png", "image/png", elf, false),
                 "Executable header", "elf-masked-png");
         contains(NabdhFileGuard.inspect("invoice.pdf", "application/pdf", pdf, false),
-                "NOT a safety certification", "matching-magic-is-not-safety");
+                "does not scan for malware", "matching-magic-is-not-safety");
         contains(NabdhFileGuard.inspect("invoice.pdf", "application/pdf", png, false),
                 "Declared PDF MIME type conflicts", "mime-mismatch");
         contains(NabdhFileGuard.inspect("image.png", null, new byte[0], true),
                 "توقيع غير معروف", "arabic-unknown-file");
         contains(NabdhFileGuard.inspect("image.png", null, new byte[0], true),
                 "لا يتحقق من سلامة الملف", "arabic-no-file-safety-cert");
+        String unknown = NabdhFileGuard.inspect("unknown.bin", null, new byte[]{1}, false);
+        contains(unknown, "Inconclusive", "unknown-header-is-inconclusive");
+        check(!unknown.contains("matches"), "unknown-does-not-pass");
+        contains(NabdhFileGuard.inspect("archive.zip", null, zip, false),
+                "matches the declared file type", "matching-zip");
+        String apk = NabdhFileGuard.inspect("update.apk", null, zip, false);
+        contains(apk, "APK files also start with a ZIP header", "apk-container-explained");
+        check(!apk.contains("matches"), "zip-header-alone-does-not-verify-apk");
+        contains(NabdhFileGuard.inspect("attachment", "application/vnd.android.package-archive", pdf, false),
+                "Declared APK MIME type conflicts", "apk-mime-mismatch");
+        java.io.InputStream partialReads = new java.io.ByteArrayInputStream(new byte[32]) {
+            @Override public synchronized int read(byte[] bytes, int offset, int length) {
+                return super.read(bytes, offset, Math.min(1, length));
+            }
+        };
+        check(NabdhFileGuard.readHeader(partialReads).length == 16 && partialReads.available() == 16,
+                "short-provider-reads-fill-but-never-exceed-header-budget");
         java.nio.file.Path local = java.nio.file.Files.createTempFile("nabdh-shield-fixture", ".dat");
         try {
             java.nio.file.Files.write(local, zip);

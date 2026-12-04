@@ -61,7 +61,7 @@ public final class NabdhV1EngineSmokeTest {
         check(NabdhFileGuard.inspect("report.pdf", "application/pdf", zip, false)
                 .contains("does not match"), "ZIP disguised as PDF detected");
         check(NabdhFileGuard.inspect("report.pdf", "application/pdf", pdf, false)
-                .contains("NOT a safety certification"), "matching header never certifies safety");
+                .contains("does not scan for malware"), "matching header never certifies safety");
         check(NabdhFileGuard.inspect("photo.png", "image/png", executable, false)
                 .contains("Executable header"), "ELF executable detected");
         check(NabdhFileGuard.inspect("photo.png", null, new byte[0], true)

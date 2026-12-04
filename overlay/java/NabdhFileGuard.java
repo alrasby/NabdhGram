@@ -3,6 +3,7 @@ package org.telegram.ui.Components;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.util.Arrays;
 import java.util.Locale;
 import java.util.zip.ZipEntry;
@@ -44,35 +45,30 @@ public final class NabdhFileGuard {
         return "ELF".equals(type) || "MZ".equals(type);
     }
 
-    private static boolean extensionMismatch(String lower, String type) {
-        return (lower.endsWith(".pdf") && !"PDF".equals(type))
-                || (lower.endsWith(".png") && !"PNG".equals(type))
-                || ((lower.endsWith(".jpg") || lower.endsWith(".jpeg")) && !"JPEG".equals(type))
-                || (lower.endsWith(".gif") && !"GIF".equals(type))
-                || (lower.endsWith(".zip") && !"ZIP".equals(type))
-                || (lower.endsWith(".apk") && !"ZIP".equals(type));
+    private static String declaredHeaderType(String lower) {
+        if (lower.endsWith(".pdf")) return "PDF";
+        if (lower.endsWith(".png")) return "PNG";
+        if (lower.endsWith(".jpg") || lower.endsWith(".jpeg")) return "JPEG";
+        if (lower.endsWith(".gif")) return "GIF";
+        if (lower.endsWith(".zip") || lower.endsWith(".apk")) return "ZIP";
+        return null;
     }
 
     static boolean shouldWarn(String name, String mime, byte[] header) {
         String type = signature(header);
         if ("UNKNOWN".equals(type)) return false;
         String lower = name == null ? "" : name.trim().toLowerCase(Locale.ROOT);
-        return isExecutable(type) || extensionMismatch(lower, type)
-                || ("application/pdf".equalsIgnoreCase(mime) && !"PDF".equals(type));
+        String expected = declaredHeaderType(lower);
+        return isExecutable(type) || (expected != null && !expected.equals(type))
+                || ("application/pdf".equalsIgnoreCase(mime) && !"PDF".equals(type))
+                || (APK_MIME.equalsIgnoreCase(mime) && !"ZIP".equals(type));
     }
 
     /** Returns a warning only for identified inconsistencies in a local regular file. */
     public static String warningBeforeOpen(File file, String name, String mime, boolean arabic) {
         if (file == null || !file.isFile()) return null;
-        byte[] header = new byte[16];
         try (FileInputStream input = new FileInputStream(file)) {
-            int size = 0;
-            while (size < header.length) {
-                int read = input.read(header, size, header.length - size);
-                if (read <= 0) break;
-                size += read;
-            }
-            byte[] prefix = Arrays.copyOf(header, size);
+            byte[] prefix = readHeader(input);
             String lower = name == null ? "" : name.trim().toLowerCase(Locale.ROOT);
             boolean claimsApk = lower.endsWith(".apk") || (lower.isEmpty() && APK_MIME.equalsIgnoreCase(mime));
             if ("ZIP".equals(signature(prefix)) && !claimsApk && isAndroidArchive(file)) {
@@ -86,12 +82,29 @@ public final class NabdhFileGuard {
         }
     }
 
+    public static byte[] readHeader(InputStream input) throws IOException {
+        byte[] header = new byte[16];
+        int count = 0;
+        while (count < header.length) {
+            int read = input.read(header, count, header.length - count);
+            if (read < 0) break;
+            if (read == 0) {
+                int next = input.read();
+                if (next < 0) break;
+                header[count++] = (byte) next;
+            } else {
+                count += read;
+            }
+        }
+        return Arrays.copyOf(header, count);
+    }
+
     private static boolean isAndroidArchive(File file) {
         if (file.length() > MAX_ARCHIVE_BYTES) return false;
         try (ZipFile archive = new ZipFile(file)) {
             ZipEntry entry = archive.getEntry("AndroidManifest.xml");
             if (entry == null || entry.isDirectory() || entry.getSize() < 8) return false;
-            try (java.io.InputStream manifest = archive.getInputStream(entry)) {
+            try (InputStream manifest = archive.getInputStream(entry)) {
                 // Android's binary XML chunk header (RES_XML_TYPE and header size).
                 return manifest.read() == 3 && manifest.read() == 0
                         && manifest.read() == 8 && manifest.read() == 0;
@@ -105,38 +118,51 @@ public final class NabdhFileGuard {
         String name = displayName == null ? "" : displayName.trim();
         String lower = name.toLowerCase(Locale.ROOT);
         String type = signature(header);
-        StringBuilder out = new StringBuilder(arabic
-                ? "تحليل محلي لأول بايتات الملف فقط. لا يتحقق من سلامة الملف أو خلوه من البرمجيات الضارة.\n"
-                : "Offline header check only. This does not verify the file is safe or malware-free.\n");
-        out.append(arabic ? "توقيع البداية: " : "Header signature: ").append(type).append('\n');
-        boolean mismatch = extensionMismatch(lower, type);
+        boolean recognized = !"UNKNOWN".equals(type);
+        String expected = declaredHeaderType(lower);
+        boolean mismatch = expected != null && !expected.equals(type);
         boolean executable = isExecutable(type);
-        boolean mimeMismatch = "application/pdf".equalsIgnoreCase(mime) && !"PDF".equals(type);
+        boolean pdfMime = "application/pdf".equalsIgnoreCase(mime);
+        boolean apkClaim = lower.endsWith(".apk") || APK_MIME.equalsIgnoreCase(mime);
+        boolean mimeMismatch = (pdfMime && !"PDF".equals(type))
+                || (APK_MIME.equalsIgnoreCase(mime) && !"ZIP".equals(type));
+        StringBuilder out = new StringBuilder();
+        if (!recognized) {
+            out.append(arabic
+                    ? "النتيجة غير حاسمة: توقيع غير معروف أو لم تتوفر بايتات كافية.\n"
+                    : "Inconclusive: unrecognized signature or too few bytes.\n");
+        } else {
+            out.append(arabic ? "نوع بداية الملف: " : "File header: ").append(type).append('\n');
+        }
         if (mismatch) out.append(arabic
                 ? "⚠ نوع الملف لا يطابق الامتداد الظاهر؛ تحقق قبل فتحه.\n"
                 : "⚠ File header does not match its displayed extension; verify before opening.\n");
         if (executable) out.append(arabic
                 ? "⚠ وُجد توقيع ملف تنفيذي. لا تشغّله من مصدر غير موثوق.\n"
                 : "⚠ Executable header detected. Never run untrusted executables.\n");
-        if ("ZIP".equals(type) && (lower.endsWith(".pdf") || lower.endsWith(".png")
-                || lower.endsWith(".jpg") || lower.endsWith(".jpeg"))) {
+        if (mimeMismatch) out.append(arabic
+                ? "⚠ نوع الملف المُعلن لا يطابق توقيع البداية.\n"
+                : pdfMime ? "⚠ Declared PDF MIME type conflicts with the file header.\n"
+                : "⚠ Declared APK MIME type conflicts with the file header.\n");
+
+        if ("ZIP".equals(type) && apkClaim) {
             out.append(arabic
-                    ? "⚠ قد تكون حزمة ZIP أو APK متنكرة بمظهر مستند أو صورة.\n"
-                    : "⚠ This could be a ZIP/APK package disguised as a document or image.\n");
+                    ? "تبدأ حزم APK بتوقيع ZIP أيضًا. لم يُفحص محتوى الحزمة أو توقيع تثبيتها.\n"
+                    : "APK files also start with a ZIP header. The package contents and signing certificate were not checked.\n");
+        } else if (recognized && !mismatch && !executable && !mimeMismatch) {
+            if (expected != null || pdfMime) {
+                out.append(arabic
+                        ? "البداية تتوافق مع نوع الملف المُعلن.\n"
+                        : "The header matches the declared file type.\n");
+            } else {
+                out.append(arabic
+                        ? "لا يوجد امتداد مدعوم للمقارنة. النتيجة تستند إلى بداية الملف فقط.\n"
+                        : "No supported extension to compare. The result describes the file header only.\n");
+            }
         }
-        if (mimeMismatch) {
-            out.append(arabic
-                    ? "⚠ نوع MIME المُعلن PDF لا يطابق توقيع البداية.\n"
-                    : "⚠ Declared PDF MIME type conflicts with file signature.\n");
-        }
-        if (!mismatch && !executable && !mimeMismatch) {
-            out.append(arabic
-                    ? "لم يظهر تعارض معروف في هذا الفحص المحدود؛ هذا ليس إثبات أمان.\n"
-                    : "No known mismatch found by this limited check; NOT a safety certification.\n");
-        }
-        if ("UNKNOWN".equals(type)) out.append(arabic
-                ? "توقيع غير معروف؛ يجب التحقق يدويًا.\n"
-                : "Unrecognized signature; review manually.\n");
-        return out.toString().trim();
+        out.append(arabic
+                ? "\nهذا الفحص المحلي لا يتحقق من سلامة الملف أو خلوه من البرمجيات الضارة."
+                : "\nThis local check does not scan for malware or verify file safety.");
+        return out.toString();
     }
 }

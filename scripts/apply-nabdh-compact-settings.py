@@ -191,8 +191,8 @@ source = replace_once(source, "            fontCard.addView(choices);", """     
                     "  ·  " + NabdhStrings.get(context,
                     names[Math.max(0, initialFontIndex)]));
             fontTitle.setTextSize(15);
-            fontTitle.setPadding(nabdhDp(context, 8), nabdhDp(context, 12),
-                    nabdhDp(context, 8), nabdhDp(context, 12));
+            fontTitle.setMinHeight(nabdhDp(context, 48));
+            fontTitle.setGravity(android.view.Gravity.START | android.view.Gravity.CENTER_VERTICAL);
             fontTitle.setClickable(true);
             fontTitle.setFocusable(true);
             fontTitle.setOnClickListener(v -> choices.setVisibility(

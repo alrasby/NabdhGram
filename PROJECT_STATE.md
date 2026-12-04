@@ -1,5 +1,11 @@
 # Project state — 2026-11-30
 
+## Signed build #21 follow-up — 2026-12-04
+
+- Baseline `3078b86` (signed #21). Inset the Fonts, Voice Clarity and wallpaper accent card contents and let Message Scheduler controls wrap to fit. Added an Android probe for the detail cards in English and Arabic.
+- File Guardian now reads the full bounded header on a background worker, reports unsupported signatures as inconclusive and identifies the ZIP header of an APK without verifying the APK. The local smoke test and all 46 Shield assertions pass. Automatic chat-document checks remain bounded.
+- Catch Me Up now renders multiline excerpts and dismisses the dialog before validating and opening the conversation or forum topic on the same account. The intermittent phone exit has not been reproduced here. Signed-device verification with cached unread chats and Android CI are pending.
+
 ## Android release audit — 2026-12-03
 
 - Start from owner-signed #19 at `79931a2`. Require API 24 for both channels and version codes `73739` / `73741`. Audit evidence and outstanding phone checks are in `docs/ANDROID_RELEASE_AUDIT_AR.md`. Exact signed APK emulator install/upgrade and comparison are release gates for this audit candidate.

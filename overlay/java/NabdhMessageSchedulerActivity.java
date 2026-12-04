@@ -118,21 +118,15 @@ public final class NabdhMessageSchedulerActivity extends Activity {
         content.addView(section(local("CONTACT", "جهة الاتصال")));
         // Touch opens a native Telegram multi-selection sheet, never a dark
         // system AutoComplete popup or the keyboard.
-        recipient = new TextView(this);
-        recipient.setTextSize(15);
-        recipient.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
-        recipient.setGravity(Gravity.CENTER_VERTICAL |
-                (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT));
-        recipient.setPadding(dp(16), dp(8), dp(16), dp(8));
-        recipient.setBackground(
-                org.telegram.ui.Components.NabdhGlassRowDecoration.newCardBackground());
+        recipient = button("");
+        recipient.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
         recipient.setMinHeight(dp(54));
         recipient.setClickable(true);
         recipient.setFocusable(true);
         recipient.setContentDescription(local("Choose Telegram contacts",
                 "اختر جهات اتصال Telegram"));
         recipient.setOnClickListener(v -> chooseRecipients());
-        content.addView(recipient, new LinearLayout.LayoutParams(-1, dp(58)));
+        content.addView(recipient, new LinearLayout.LayoutParams(-1, -2));
 
         Button refresh = button(local("Reload Telegram contacts", "تحديث جهات اتصال Telegram"));
         refresh.setOnClickListener(v -> reloadContacts());
@@ -148,10 +142,10 @@ public final class NabdhMessageSchedulerActivity extends Activity {
                 ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
         dateButton = button(local("Select date", "حدد التاريخ"));
         timeButton = button(local("Select time", "حدد الوقت"));
-        LinearLayout.LayoutParams left = new LinearLayout.LayoutParams(0, dp(54), 1f);
+        LinearLayout.LayoutParams left = new LinearLayout.LayoutParams(0, -2, 1f);
         left.setMarginEnd(dp(8));
         when.addView(dateButton, left);
-        when.addView(timeButton, new LinearLayout.LayoutParams(0, dp(54), 1f));
+        when.addView(timeButton, new LinearLayout.LayoutParams(0, -2, 1f));
         content.addView(when);
         dateButton.setOnClickListener(v -> {
             DatePickerDialog picker = new DatePickerDialog(this, (dialog, year, month, day) -> {
@@ -188,7 +182,7 @@ public final class NabdhMessageSchedulerActivity extends Activity {
         content.addView(message, new LinearLayout.LayoutParams(-1, -2));
 
         Button submit = button(local("Review and schedule", "مراجعة وجدولة الرسالة"));
-        LinearLayout.LayoutParams submitParams = new LinearLayout.LayoutParams(-1, dp(54));
+        LinearLayout.LayoutParams submitParams = new LinearLayout.LayoutParams(-1, -2);
         submitParams.topMargin = dp(18);
         content.addView(submit, submitParams);
         submit.setOnClickListener(v -> confirmSchedule());
