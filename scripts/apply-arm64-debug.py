@@ -27,5 +27,14 @@ if "--play-review" in flags:
     if s.count(anchor) != 1:
         raise SystemExit("Expected one pinned Play emulator ABI declaration")
     s = s.replace(anchor, replacement, 1)
+    plugin = p.parents[1] / "buildSrc/src/main/kotlin/org/telegram/plugin/TelegramBuildAppPlugin.kt"
+    rules = plugin.read_text(encoding="utf-8")
+    guard = '            if (variant.buildType != "release" && "afat" !in flavors) {'
+    if rules.count(guard) != 1:
+        raise SystemExit("Expected one pinned release-only variant guard")
+    rules = rules.replace(guard,
+        '            val playReviewDebug = variant.buildType == "debug" && "bundleAfat" in flavors\n'
+        '            if (variant.buildType != "release" && "afat" !in flavors && !playReviewDebug) {', 1)
+    plugin.write_text(rules, encoding="utf-8")
 p.write_text(s, encoding="utf-8")
 print(f"Experimental afat build limited to {abi}.")
