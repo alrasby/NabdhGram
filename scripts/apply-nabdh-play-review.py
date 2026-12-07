@@ -55,6 +55,11 @@ replace("        private CheckBoxCell testBackendCheckBox;", """        private 
             Context context = getParentActivity();
             if (context == null || !nabdhReviewAvailable(context) || nabdhReviewSwitching
                     || nextPressed || phoneNumberConfirmView != null || nabdhQrDialog != null) return;
+            if (getMessagesController().isNabdhLogoutPending()) {
+                needShowAlert(NabdhStrings.get(context, R.string.NabdhReviewMode),
+                        NabdhStrings.get(context, R.string.NabdhReviewWaitForLogout));
+                return;
+            }
             nabdhReviewSwitching = true;
             cell.setEnabled(false);
             getConnectionsManager().switchBackend(false);
@@ -129,6 +134,30 @@ replace("            if (numberFilled || activityMode != MODE_LOGIN) {",
         "            if (numberFilled || activityMode != MODE_LOGIN || getConnectionsManager().isTestBackend()) {")
 
 path.write_text(source, encoding="utf-8")
+
+controller = root / "java/org/telegram/messenger/MessagesController.java"
+source = controller.read_text(encoding="utf-8")
+replace("    public void performLogout(int type) {", """    private volatile boolean nabdhLogoutPending;
+
+    public boolean isNabdhLogoutPending() {
+        return nabdhLogoutPending;
+    }
+
+    public void performLogout(int type) {""")
+replace("""            TLRPC.TL_auth_logOut req = new TLRPC.TL_auth_logOut();
+            getConnectionsManager().sendRequest(req, (response, error) -> {
+                getConnectionsManager().cleanup(false);
+                AndroidUtilities.runOnUIThread(() -> {
+                    if (response instanceof TLRPC.TL_auth_loggedOut) {""", """            TLRPC.TL_auth_logOut req = new TLRPC.TL_auth_logOut();
+            final boolean testSession = getConnectionsManager().isTestBackend();
+            nabdhLogoutPending = true;
+            getConnectionsManager().sendRequest(req, (response, error) -> {
+                getConnectionsManager().cleanup(false);
+                AndroidUtilities.runOnUIThread(() -> {
+                    nabdhLogoutPending = false;
+                    if (!testSession && response instanceof TLRPC.TL_auth_loggedOut) {""")
+controller.write_text(source, encoding="utf-8")
+
 translations = {
     "NabdhReviewMode": ("Google Play review mode", "وضع المراجعة على Google Play"),
     "NabdhReviewInstructions": (
@@ -138,6 +167,8 @@ translations = {
                                 "تعذر تبديل الشبكة. حاول مرة أخرى."),
     "NabdhReviewUseTestMode": ("Enable review mode to use a Telegram test number.",
                                "فعّل وضع المراجعة لاستخدام رقم Telegram تجريبي."),
+    "NabdhReviewWaitForLogout": ("Wait for sign-out to finish before switching networks.",
+                                  "انتظر حتى يكتمل تسجيل الخروج قبل تبديل الشبكة."),
     "NabdhReviewSignOut": ("Log out of the test account before adding a personal account.",
                             "سجّل الخروج من حساب الاختبار قبل إضافة حساب شخصي."),
 }
