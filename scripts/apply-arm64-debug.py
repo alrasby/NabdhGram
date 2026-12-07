@@ -3,8 +3,9 @@
 from pathlib import Path
 import sys
 
-if len(sys.argv) not in (2, 3) or (len(sys.argv) == 3 and sys.argv[2] != "--emulator"):
-    raise SystemExit("Usage: apply-arm64-debug.py TELEGRAM_SOURCE [--emulator]")
+flags = sys.argv[2:]
+if len(sys.argv) < 2 or flags not in ([], ["--emulator"], ["--emulator", "--play-review"]):
+    raise SystemExit("Usage: apply-arm64-debug.py TELEGRAM_SOURCE [--emulator [--play-review]]")
 p = Path(sys.argv[1]) / "TMessagesProj_App/build.gradle"
 s = p.read_text(encoding="utf-8")
 anchor = '''        afat {
@@ -15,9 +16,16 @@ replacement = '''        afat {
             ndk {
                 abiFilters "arm64-v8a"
             }'''
-abi = "x86_64" if len(sys.argv) == 3 else "arm64-v8a"
+abi = "x86_64" if "--emulator" in flags else "arm64-v8a"
 replacement = replacement.replace("arm64-v8a", abi)
 if s.count(anchor) != 1:
     raise SystemExit(f"Expected one pinned afat flavor ABI declaration, found {s.count(anchor)}")
-p.write_text(s.replace(anchor, replacement, 1), encoding="utf-8")
+s = s.replace(anchor, replacement, 1)
+if "--play-review" in flags:
+    anchor = anchor.replace("afat {", "bundleAfat {")
+    replacement = replacement.replace("afat {", "bundleAfat {")
+    if s.count(anchor) != 1:
+        raise SystemExit("Expected one pinned Play emulator ABI declaration")
+    s = s.replace(anchor, replacement, 1)
+p.write_text(s, encoding="utf-8")
 print(f"Experimental afat build limited to {abi}.")

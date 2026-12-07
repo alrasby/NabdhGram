@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 TARGET_APK="${2:-}"
+REVIEW_APK="${3:-}"
 ROOT="$(cd "$1" && pwd)"
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="$PWD/card-android-evidence"
@@ -23,8 +24,12 @@ XML
 if [[ -n "$TARGET_APK" ]]; then
   sed -i '/<\/manifest>/i\  <instrumentation android:name=".DialogCellProbe" android:targetPackage="net.nabdhserv.nabdhgram"/>' "$WORK/AndroidManifest.xml"
 fi
+if [[ -n "$REVIEW_APK" ]]; then
+  sed -i '/<\/manifest>/i\  <instrumentation android:name=".ReviewLoginProbe" android:targetPackage="net.nabdhserv.nabdhgram"/>' "$WORK/AndroidManifest.xml"
+fi
 mkdir -p "$WORK/classes" "$WORK/dex"
-javac --release 8 -cp "$JAR" -d "$WORK/classes" "$SRC/NabdhCardRenderer.java" "$SRC/NabdhCardGeometry.java" "$HERE/tests/android/CardProbe.java" "$HERE/tests/android/DialogCellProbe.java"
+javac --release 8 -cp "$JAR" -d "$WORK/classes" "$SRC/NabdhCardRenderer.java" "$SRC/NabdhCardGeometry.java" "$HERE/tests/android/CardProbe.java" "$HERE/tests/android/DialogCellProbe.java" \
+  "$HERE/tests/android/ReviewLoginProbe.java"
 (cd "$WORK/classes" && jar cf "$WORK/classes.jar" .)
 "$BT/d8" --min-api 26 --lib "$JAR" --output "$WORK/dex" "$WORK/classes.jar"
 "$BT/aapt" package -f -M "$WORK/AndroidManifest.xml" -I "$JAR" -F "$WORK/unsigned.apk"
@@ -105,4 +110,22 @@ with Image.open(evidence / "dialog-rest.png") as before, Image.open(evidence / "
         raise SystemExit("DialogCell resting silhouette changed after repeated draws")
     print("Resting silhouette: pixel-identical alpha before and after 500 draw cycles")
 PIXELS
+fi
+
+if [[ -n "$REVIEW_APK" ]]; then
+  test -s "$REVIEW_APK"
+  "$BT/apksigner" sign --ks "$WORK/test.jks" --ks-pass pass:android --key-pass pass:android \
+    --out "$WORK/review-target.apk" "$REVIEW_APK"
+  review_phone="$(python3 -c 'import secrets; print(f"999662{secrets.randbelow(10000):04d}")')"
+  printf '::add-mask::%s\n' "$review_phone"
+  for provision in true false; do
+    if adb shell pm path net.nabdhserv.nabdhgram | grep -q '^package:'; then
+      adb uninstall net.nabdhserv.nabdhgram
+    fi
+    adb install "$WORK/review-target.apk"
+    timeout 220 adb shell am instrument -w -r -e phone "$review_phone" -e provision "$provision" \
+      "$PKG/.ReviewLoginProbe" | tee "$OUT/play-review-$provision.log"
+    grep -Fq 'PLAY_REVIEW_PASS' "$OUT/play-review-$provision.log"
+    ! grep -Eq 'PLAY_REVIEW_FAIL|INSTRUMENTATION_FAILED|INSTRUMENTATION_ABORTED' "$OUT/play-review-$provision.log"
+  done
 fi

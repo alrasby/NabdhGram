@@ -48,6 +48,15 @@ def apply(root):
         f'<manifest xmlns:android="{ANDROID}" xmlns:tools="{TOOLS}">\n'
         f'    <uses-permission android:name="{INSTALL}" tools:node="remove" />\n'
         f'    <uses-permission android:name="{CALL_LOG}" tools:node="remove" />\n'
+        '</manifest>\n',
+        encoding="utf-8",
+    )
+    review_manifest = app / "src/bundleAfat/AndroidManifest.xml"
+    review_manifest.parent.mkdir(parents=True, exist_ok=True)
+    if review_manifest.exists():
+        raise SystemExit("Unexpected pinned Play flavor manifest")
+    review_manifest.write_text(
+        f'<manifest xmlns:android="{ANDROID}">\n'
         '    <application>\n'
         '        <meta-data android:name="net.nabdhserv.nabdhgram.PLAY_REVIEW" android:value="true" />\n'
         '    </application>\n'
