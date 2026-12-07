@@ -2,6 +2,8 @@
 
 ## Google Play reviewer access — 2026-12-07
 
+- Candidate version codes are direct 73759 and Play 73761, above signed #22. Both stay on minimum API 24.
+
 - Baseline `8585012` (#22). Add an explicit Play-only entry using Telegram Test DCs when no account is active. Native sign-in still requires the Test DC code. Keep test numbers off production, personal numbers off Test DC login, and disable production login tokens and contact sync for test authentication.
 - PR #132 adds an opt-in Android emulator gate for the Play flavor. It provisions a disposable Test DC fixture, then reinstalls and verifies the same native login and Saved Messages without requiring registration on the second install.
 - A reviewer account must be provisioned and the submitted Play build must be tested from a clean device with reusable access before declaring the Console instructions complete. Cloud TCP attempts to the native Telegram Test DC endpoints were refused. The documented WebSocket test endpoints returned a protocol upgrade, which is not evidence of native Android authentication. No review credentials have been verified.
