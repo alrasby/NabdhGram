@@ -480,6 +480,7 @@ jobs:
       - name: Integrate native Telegram QR-code login
         run: |
           python3 nabdhgram/scripts/apply-nabdh-qr-login.py Telegram-upstream
+          python3 nabdhgram/scripts/apply-nabdh-play-review.py Telegram-upstream
 
       - name: Route QR approval update to native LoginActivity
         shell: bash

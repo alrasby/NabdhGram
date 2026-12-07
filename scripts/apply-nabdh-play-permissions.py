@@ -48,6 +48,9 @@ def apply(root):
         f'<manifest xmlns:android="{ANDROID}" xmlns:tools="{TOOLS}">\n'
         f'    <uses-permission android:name="{INSTALL}" tools:node="remove" />\n'
         f'    <uses-permission android:name="{CALL_LOG}" tools:node="remove" />\n'
+        '    <application>\n'
+        '        <meta-data android:name="net.nabdhserv.nabdhgram.PLAY_REVIEW" android:value="true" />\n'
+        '    </application>\n'
         '</manifest>\n',
         encoding="utf-8",
     )
