@@ -116,7 +116,7 @@ if [[ -n "$REVIEW_APK" ]]; then
   test -s "$REVIEW_APK"
   "$BT/apksigner" sign --ks "$WORK/test.jks" --ks-pass pass:android --key-pass pass:android \
     --out "$WORK/review-target.apk" "$REVIEW_APK"
-  review_phone="$(python3 -c 'import secrets; print(f"999662{secrets.randbelow(10000):04d}")')"
+  review_phone="$(python3 -c 'import secrets; print(f"999661{secrets.randbelow(10000):04d}")')"
   printf '::add-mask::%s\n' "$review_phone"
   for provision in true false; do
     if adb shell pm path net.nabdhserv.nabdhgram | grep -q '^package:'; then

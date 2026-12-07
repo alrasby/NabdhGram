@@ -95,16 +95,38 @@ public final class ReviewLoginProbe extends Instrumentation {
                 return (page == 1 || page == 2)
                         && !((boolean) field(field(currentSlide(login), "codeFieldContainer"), "isFocusSuppressed"));
             });
+            Object codeSlide = onMain(() -> currentSlide(login));
             onMain(() -> {
-                next(currentSlide(login), code);
+                Object entry = field(codeSlide, "codeFieldContainer");
+                Object[] fields = (Object[]) field(entry, "codeField");
+                if (fields.length != code.length()) throw new AssertionError("Unexpected test code length");
+                next(codeSlide, code);
                 return null;
             });
 
             stage = "use reusable test code on the native login screen";
             progress(stage);
             Object config = login.getClass().getMethod("getUserConfig").invoke(login);
-            await("authorized test account or registration", 46000, () ->
-                    isActivated(config) || (int) field(login, "currentViewNum") == 5);
+            try {
+                await("authorized test account or registration", 46000, () -> {
+                    if (isActivated(config) || (int) field(login, "currentViewNum") == 5) return true;
+                    if (field(codeSlide, "lastError") instanceof String) {
+                        String reply = (String) field(codeSlide, "lastError");
+                        if (!reply.isEmpty()) throw new AssertionError("Telegram rejected the test login");
+                    }
+                    return false;
+                });
+            } catch (Throwable error) {
+                progress(onMain(() -> {
+                    Object reply = field(codeSlide, "lastError");
+                    String name = reply instanceof String ? (String) reply : "";
+                    if (!name.matches("[A-Z_]{3,64}")) name = "none or non-standard";
+                    return "authorization diagnostic: reply=" + name
+                            + ", page=" + field(login, "currentViewNum")
+                            + ", pending=" + field(codeSlide, "nextPressed");
+                }));
+                throw error;
+            }
             if (!onMain(() -> isActivated(config))) {
                 if (!provision) throw new AssertionError("The reviewer would be asked to register");
                 stage = "provision disposable sandbox account";
