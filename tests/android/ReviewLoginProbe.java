@@ -6,6 +6,8 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.SystemClock;
 import android.view.View;
 import android.widget.TextView;
@@ -13,6 +15,7 @@ import android.widget.TextView;
 import java.lang.reflect.Field;
 import java.util.concurrent.Callable;
 import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
 
 /** Uses the native login screen and real Test DCs on a clean Play-flavor test install. */
 public final class ReviewLoginProbe extends Instrumentation {
@@ -41,10 +44,22 @@ public final class ReviewLoginProbe extends Instrumentation {
             }
 
             stage = "open visible review option from a clean install";
-            Intent intent = context.getPackageManager().getLaunchIntentForPackage(context.getPackageName());
-            if (intent == null) throw new AssertionError("Missing app launcher");
-            Activity activity = startActivitySync(intent);
-            Object layout = activity.getClass().getField("actionBarLayout").get(activity);
+            progress(stage);
+            Class<?> launch = context.getClassLoader().loadClass("org.telegram.ui.LaunchActivity");
+            Intent intent = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+                    .setClassName(context.getPackageName(), launch.getName())
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            onMain(() -> {
+                context.startActivity(intent);
+                return null;
+            });
+            Field instance = launch.getField("instance");
+            Field layoutField = launch.getField("actionBarLayout");
+            await("main activity layout", 25000, () -> {
+                Object activity = instance.get(null);
+                return activity != null && layoutField.get(activity) != null;
+            });
+            Object layout = onMain(() -> layoutField.get(instance.get(null)));
             await("welcome screen", 12000, () -> isScreen(top(layout), "IntroActivity"));
             onMain(() -> {
                 View start = (View) field(top(layout), "startMessagingButton");
@@ -74,6 +89,7 @@ public final class ReviewLoginProbe extends Instrumentation {
             });
 
             stage = "receive Telegram test code prompt";
+            progress(stage);
             await("code prompt", 46000, () -> {
                 int page = (int) field(login, "currentViewNum");
                 return (page == 1 || page == 2)
@@ -85,12 +101,14 @@ public final class ReviewLoginProbe extends Instrumentation {
             });
 
             stage = "use reusable test code on the native login screen";
+            progress(stage);
             Object config = login.getClass().getMethod("getUserConfig").invoke(login);
             await("authorized test account or registration", 46000, () ->
                     isActivated(config) || (int) field(login, "currentViewNum") == 5);
             if (!onMain(() -> isActivated(config))) {
                 if (!provision) throw new AssertionError("The reviewer would be asked to register");
                 stage = "provision disposable sandbox account";
+                progress(stage);
                 onMain(() -> {
                     Object registration = currentSlide(login);
                     ((TextView) field(registration, "firstNameField")).setText("NabdhGram Review");
@@ -101,6 +119,7 @@ public final class ReviewLoginProbe extends Instrumentation {
             }
 
             stage = "open Saved Messages on the authorized test account";
+            progress(stage);
             await("chat list", 22000, () -> isScreen(top(layout), "MainTabsActivity")
                     || isScreen(top(layout), "DialogsActivity"));
             onMain(() -> {
@@ -129,10 +148,16 @@ public final class ReviewLoginProbe extends Instrumentation {
         }
     }
 
+    private void progress(String stage) {
+        Bundle status = new Bundle();
+        status.putString("stream", "\nPLAY_REVIEW_STAGE: " + stage + "\n");
+        sendStatus(0, status);
+    }
+
     private <T> T onMain(Callable<T> operation) throws Exception {
         FutureTask<T> task = new FutureTask<>(operation);
-        runOnMainSync(task);
-        return task.get();
+        new Handler(Looper.getMainLooper()).post(task);
+        return task.get(15, TimeUnit.SECONDS);
     }
 
     private void await(String operation, long timeout, Callable<Boolean> condition) throws Exception {
