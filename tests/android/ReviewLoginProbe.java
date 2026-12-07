@@ -123,7 +123,8 @@ public final class ReviewLoginProbe extends Instrumentation {
             finish(Activity.RESULT_OK, result);
         } catch (Throwable error) {
             // Keep test credentials and Telegram responses out of the CI log.
-            result.putString("stream", "\nPLAY_REVIEW_FAIL: " + stage + " (" + error.getClass().getSimpleName() + ")\n");
+            Throwable cause = error.getCause() == null ? error : error.getCause();
+            result.putString("stream", "\nPLAY_REVIEW_FAIL: " + stage + " (" + cause.getClass().getSimpleName() + ")\n");
             finish(Activity.RESULT_CANCELED, result);
         }
     }
@@ -168,8 +169,15 @@ public final class ReviewLoginProbe extends Instrumentation {
     }
 
     private static Object field(Object target, String name) throws Exception {
-        Field field = target.getClass().getDeclaredField(name);
-        field.setAccessible(true);
-        return field.get(target);
+        for (Class<?> type = target.getClass(); type != null; type = type.getSuperclass()) {
+            try {
+                Field field = type.getDeclaredField(name);
+                field.setAccessible(true);
+                return field.get(target);
+            } catch (NoSuchFieldException inherited) {
+                // Some native widgets extend their base class anonymously.
+            }
+        }
+        throw new NoSuchFieldException(name);
     }
 }
