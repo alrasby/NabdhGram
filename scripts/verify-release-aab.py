@@ -78,7 +78,7 @@ def check_archive(path):
     with zipfile.ZipFile(path) as archive:
         names = set(archive.namelist())
         for required in ("BundleConfig.pb", "base/manifest/AndroidManifest.xml",
-                         "base/dex/classes.dex"):
+                         "base/dex/classes.dex", "base/assets/nabdh-review-sample.zip"):
             if required not in names:
                 raise ValueError("Missing mandatory Android bundle entry: " + required)
         manifest = archive.read("base/manifest/AndroidManifest.xml")
