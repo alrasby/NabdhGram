@@ -12,9 +12,10 @@ import subprocess
 import sys
 import xml.etree.ElementTree as ET
 import zipfile
+from verify_play_mode import PLAY_REVIEW, demo_enabled
 
 ANDROID = "{http://schemas.android.com/apk/res/android}"
-PLAY_REVIEW = "net.nabdhserv.nabdhgram.PLAY_REVIEW"
+REVIEW_SAMPLE = "base/assets/nabdh-review-sample.zip"
 RESTRICTED_PERMISSIONS = {
     "android.permission." + name for name in (
         "REQUEST_INSTALL_PACKAGES", "READ_CALL_LOG", "MANAGE_EXTERNAL_STORAGE",
@@ -31,17 +32,17 @@ def check_minimum_sdk(manifest, minimum):
     return sdk
 
 
-def check_review_entry(manifest, play):
+def check_review_entry(manifest, demo):
     entries = [node.get(ANDROID + "value") for node in manifest.findall("application/meta-data")
                if node.get(ANDROID + "name") == PLAY_REVIEW]
-    if entries != (["true"] if play else []):
-        raise ValueError("Play review entry must be enabled only in the Google Play manifest")
+    if entries != (["true"] if demo else []):
+        raise ValueError("Play demo metadata does not match the requested build mode")
 
 
 def check_merged_manifest(path):
     manifest = ET.parse(path).getroot()
     sdk = check_minimum_sdk(manifest, 24)
-    check_review_entry(manifest, play=True)
+    check_review_entry(manifest, demo_enabled())
     app = manifest.find("application")
     if manifest.get("package") != "net.nabdhserv.nabdhgram":
         raise ValueError("Wrong Play application ID")
@@ -78,12 +79,13 @@ def check_archive(path):
     with zipfile.ZipFile(path) as archive:
         names = set(archive.namelist())
         for required in ("BundleConfig.pb", "base/manifest/AndroidManifest.xml",
-                         "base/dex/classes.dex", "base/assets/nabdh-review-sample.zip"):
+                         "base/dex/classes.dex"):
             if required not in names:
                 raise ValueError("Missing mandatory Android bundle entry: " + required)
         manifest = archive.read("base/manifest/AndroidManifest.xml")
-        if PLAY_REVIEW.encode("ascii") not in manifest:
-            raise ValueError("Compiled Play bundle is missing the review entry")
+        demo = demo_enabled()
+        if (PLAY_REVIEW.encode("ascii") in manifest) != demo or (REVIEW_SAMPLE in names) != demo:
+            raise ValueError("Packaged Play demo metadata or sample does not match the requested build mode")
         # Bundle manifests encode permission names as UTF-8 strings in protobuf.
         for permission in sorted(RESTRICTED_PERMISSIONS):
             if permission.encode("ascii") in manifest:
@@ -114,7 +116,7 @@ def main():
             if sys.argv[1] == "--direct-manifest":
                 direct = ET.parse(path).getroot()
                 check_minimum_sdk(direct, 24)
-                check_review_entry(direct, play=False)
+                check_review_entry(direct, demo=False)
                 print("PASS: merged direct APK requires minimum API 24")
             else:
                 check_merged_manifest(path)
@@ -135,12 +137,12 @@ def main():
             raise AssertionError("Play API 23 manifest was accepted")
         manifest.find("uses-sdk").set(ANDROID + "minSdkVersion", "24")
         check_minimum_sdk(manifest, 24)
-        check_review_entry(manifest, play=False)
+        check_review_entry(manifest, demo=False)
         app = ET.SubElement(manifest, "application")
         ET.SubElement(app, "meta-data", {ANDROID + "name": PLAY_REVIEW, ANDROID + "value": "true"})
-        check_review_entry(manifest, play=True)
+        check_review_entry(manifest, demo=True)
         try:
-            check_review_entry(manifest, play=False)
+            check_review_entry(manifest, demo=False)
         except ValueError:
             pass
         else:

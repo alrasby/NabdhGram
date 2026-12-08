@@ -17,10 +17,13 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 
-/** Exercises the Play welcome screen and packaged local demo on a fresh offline install. */
+/** Exercises the selected Play welcome mode on a fresh offline install. */
 public final class ReviewDemoProbe extends Instrumentation {
+    private boolean demo = true;
+
     @Override public void onCreate(Bundle args) {
         super.onCreate(args);
+        demo = !"false".equals(args.getString("demo"));
         start();
     }
 
@@ -42,6 +45,19 @@ public final class ReviewDemoProbe extends Instrumentation {
             await(() -> instance.get(null) != null && layoutField.get(instance.get(null)) != null);
             Object layout = onMain(() -> layoutField.get(instance.get(null)));
             await(() -> isScreen(top(layout), "IntroActivity"));
+
+            if (!demo) {
+                stage = "verify regular welcome and open Telegram sign-in";
+                await(() -> find(root(layout), "Start with NabdhGram") != null);
+                if (onMain(() -> find(root(layout), "Try demo") != null)) {
+                    throw new AssertionError("Unexpected demo entry in the live Play build");
+                }
+                click(layout, "Start with NabdhGram");
+                await(() -> isScreen(top(layout), "LoginActivity"));
+                result.putString("stream", "\nPLAY_LIVE_PASS: regular welcome without demo opens Telegram sign-in\n");
+                finish(Activity.RESULT_OK, result);
+                return;
+            }
 
             stage = "open Try demo from welcome";
             click(layout, "Try demo");
