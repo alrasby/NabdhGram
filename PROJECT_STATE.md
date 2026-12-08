@@ -1,14 +1,9 @@
 # Project state — 2026-11-30
 
-## Google Play reviewer access — 2026-12-07
+## Google Play reviewer access — 2026-12-08
 
-- Candidate version codes are direct 73759 and Play 73761, above signed #22. Both stay on minimum API 24.
-
-- Baseline `8585012` (#22). Add an explicit Play-only entry using Telegram Test DCs when no account is active. Native sign-in still requires the Test DC code. Keep test numbers off production, personal numbers off Test DC login, and disable production login tokens and contact sync for test authentication.
-- PR #132 adds an opt-in Android emulator gate for the Play flavor. It provisions a disposable Test DC fixture, then reinstalls and verifies the same native login and Saved Messages without requiring registration on the second install.
-- Android run 47784222122 reached the native Telegram Test DC code screen. The code did not lead to activation or registration within the test deadline. The next run uses Test DC 1 directly and records sanitized authorization status.
-- Play emulator run 47792930678 reached the test SMS code prompt and got PHONE_CODE_INVALID from Telegram Test DC 1 when using the documented code. Independent MTProto diagnostic 47801757704 reached the same server and returned PhoneCodeInvalidError for a different reserved test number. Keep #132 as a draft. No reviewer credentials or signed candidate were issued.
-- A reviewer account must be provisioned and the submitted Play build must be tested from a clean device with reusable access before declaring the Console instructions complete. Cloud TCP attempts to the native Telegram Test DC endpoints were refused. The documented WebSocket test endpoints returned a protocol upgrade, which is not evidence of native Android authentication. No review credentials have been verified.
+- PR #132 replaces the Telegram Test DC prototype with a Play-only offline demo on the welcome screen. The Test DC rejected its documented code in Android and in an independent API test. The demo uses a bundled sample conversation and ZIP and calls the existing Catch Me Up and File Guardian engines without an account. Live Telegram messaging and calls still require sign-in.
+- Candidate version codes are direct 73759 and Play 73761, with minSdk 24. The Play-flavor emulator gate uses a fresh install with networking disabled and checks demo entry, navigation, sample recap, both file verdicts, and return to sign-in. The gate is pending for the demo revision.
 
 ## Signed build #21 follow-up — 2026-12-04
 

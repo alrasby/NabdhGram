@@ -1,0 +1,145 @@
+package net.nabdhserv.cardtest;
+
+import android.app.Activity;
+import android.app.Instrumentation;
+import android.content.Context;
+import android.content.Intent;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.TextView;
+
+import java.lang.reflect.Field;
+import java.util.concurrent.Callable;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
+
+/** Exercises the Play welcome screen and packaged local demo on a fresh offline install. */
+public final class ReviewDemoProbe extends Instrumentation {
+    @Override public void onCreate(Bundle args) {
+        super.onCreate(args);
+        start();
+    }
+
+    @Override public void onStart() {
+        String stage = "launch app";
+        Bundle result = new Bundle();
+        try {
+            Context context = getTargetContext();
+            Class<?> launch = context.getClassLoader().loadClass("org.telegram.ui.LaunchActivity");
+            Intent intent = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+                    .setClassName(context.getPackageName(), launch.getName())
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            onMain(() -> {
+                context.startActivity(intent);
+                return null;
+            });
+            Field instance = launch.getField("instance");
+            Field layoutField = launch.getField("actionBarLayout");
+            await(() -> instance.get(null) != null && layoutField.get(instance.get(null)) != null);
+            Object layout = onMain(() -> layoutField.get(instance.get(null)));
+            await(() -> isScreen(top(layout), "IntroActivity"));
+
+            stage = "open Try demo from welcome";
+            click(layout, "Try demo");
+            await(() -> isScreen(top(layout), "NabdhReviewDemoActivity"));
+
+            stage = "read sample chat and run Catch Me Up";
+            click(layout, "Sample chat");
+            await(() -> find(root(layout), "Please review the draft") != null);
+            click(layout, "Catch Me Up");
+            await(() -> find(root(layout), "Visible tasks:") != null
+                    && find(root(layout), "We agreed to publish") != null);
+            back(layout);
+            await(() -> find(root(layout), "09:10") != null);
+            back(layout);
+
+            stage = "check matching and disguised sample files";
+            click(layout, "File Guardian");
+            click(layout, "Inspect sample.zip");
+            await(() -> find(root(layout), "matches the declared file type") != null);
+            click(layout, "Inspect sample.png");
+            await(() -> find(root(layout), "does not match its displayed extension") != null);
+            back(layout);
+            back(layout);
+
+            stage = "return to normal sign-in without creating an account";
+            await(() -> isScreen(top(layout), "IntroActivity"));
+            Class<?> accounts = context.getClassLoader().loadClass("org.telegram.messenger.UserConfig");
+            if ((int) accounts.getMethod("getActivatedAccountsCount").invoke(null) != 0) {
+                throw new AssertionError("Demo changed account activation");
+            }
+            click(layout, "Start with NabdhGram");
+            await(() -> isScreen(top(layout), "LoginActivity"));
+            result.putString("stream", "\nPLAY_REVIEW_PASS: offline welcome entry, samples, recap, file verdicts and sign-in return\n");
+            finish(Activity.RESULT_OK, result);
+        } catch (Throwable error) {
+            result.putString("stream", "\nPLAY_REVIEW_FAIL: " + stage + " (" + error.getClass().getSimpleName() + ")\n");
+            finish(Activity.RESULT_CANCELED, result);
+        }
+    }
+
+    private void click(Object layout, String text) throws Exception {
+        await(() -> {
+            View candidate = find(root(layout), text);
+            return candidate != null && candidate.isShown() && candidate.isClickable();
+        });
+        onMain(() -> {
+            View view = find(root(layout), text);
+            if (view == null || !view.isShown() || !view.performClick()) throw new AssertionError("Action is unavailable");
+            return null;
+        });
+    }
+
+    private void back(Object layout) throws Exception {
+        onMain(() -> {
+            Object fragment = top(layout);
+            fragment.getClass().getMethod("finishFragment").invoke(fragment);
+            return null;
+        });
+        SystemClock.sleep(450);
+    }
+
+    private static View root(Object layout) throws Exception {
+        Object fragment = top(layout);
+        return fragment == null ? null : (View) fragment.getClass().getMethod("getFragmentView").invoke(fragment);
+    }
+
+    private static View find(View view, String text) {
+        if (view instanceof TextView && ((TextView) view).getText().toString().contains(text)) return view;
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                View match = find(group.getChildAt(i), text);
+                if (match != null) return match;
+            }
+        }
+        return null;
+    }
+
+    private <T> T onMain(Callable<T> operation) throws Exception {
+        FutureTask<T> task = new FutureTask<>(operation);
+        new Handler(Looper.getMainLooper()).post(task);
+        return task.get(15, TimeUnit.SECONDS);
+    }
+
+    private void await(Callable<Boolean> condition) throws Exception {
+        long deadline = SystemClock.elapsedRealtime() + 20000;
+        do {
+            if (onMain(condition)) return;
+            SystemClock.sleep(200);
+        } while (SystemClock.elapsedRealtime() < deadline);
+        throw new AssertionError("Timed out");
+    }
+
+    private static Object top(Object layout) throws Exception {
+        return layout.getClass().getMethod("getLastFragment").invoke(layout);
+    }
+
+    private static boolean isScreen(Object fragment, String name) {
+        return fragment != null && fragment.getClass().getSimpleName().equals(name);
+    }
+}

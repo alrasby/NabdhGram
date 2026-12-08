@@ -25,11 +25,11 @@ if [[ -n "$TARGET_APK" ]]; then
   sed -i '/<\/manifest>/i\  <instrumentation android:name=".DialogCellProbe" android:targetPackage="net.nabdhserv.nabdhgram"/>' "$WORK/AndroidManifest.xml"
 fi
 if [[ -n "$REVIEW_APK" ]]; then
-  sed -i '/<\/manifest>/i\  <instrumentation android:name=".ReviewLoginProbe" android:targetPackage="net.nabdhserv.nabdhgram"/>' "$WORK/AndroidManifest.xml"
+  sed -i '/<\/manifest>/i\  <instrumentation android:name=".ReviewDemoProbe" android:targetPackage="net.nabdhserv.nabdhgram"/>' "$WORK/AndroidManifest.xml"
 fi
 mkdir -p "$WORK/classes" "$WORK/dex"
 javac --release 8 -cp "$JAR" -d "$WORK/classes" "$SRC/NabdhCardRenderer.java" "$SRC/NabdhCardGeometry.java" "$HERE/tests/android/CardProbe.java" "$HERE/tests/android/DialogCellProbe.java" \
-  "$HERE/tests/android/ReviewLoginProbe.java"
+  "$HERE/tests/android/ReviewDemoProbe.java"
 (cd "$WORK/classes" && jar cf "$WORK/classes.jar" .)
 "$BT/d8" --min-api 26 --lib "$JAR" --output "$WORK/dex" "$WORK/classes.jar"
 "$BT/aapt" package -f -M "$WORK/AndroidManifest.xml" -I "$JAR" -F "$WORK/unsigned.apk"
@@ -116,16 +116,12 @@ if [[ -n "$REVIEW_APK" ]]; then
   test -s "$REVIEW_APK"
   "$BT/apksigner" sign --ks "$WORK/test.jks" --ks-pass pass:android --key-pass pass:android \
     --out "$WORK/review-target.apk" "$REVIEW_APK"
-  review_phone="$(python3 -c 'import secrets; print(f"999661{secrets.randbelow(10000):04d}")')"
-  printf '::add-mask::%s\n' "$review_phone"
-  for provision in true false; do
-    if adb shell pm path net.nabdhserv.nabdhgram | grep -q '^package:'; then
-      adb uninstall net.nabdhserv.nabdhgram
-    fi
-    adb install "$WORK/review-target.apk"
-    timeout 220 adb shell am instrument -w -r -e phone "$review_phone" -e provision "$provision" \
-      "$PKG/.ReviewLoginProbe" | tee "$OUT/play-review-$provision.log"
-    grep -Fq 'PLAY_REVIEW_PASS' "$OUT/play-review-$provision.log"
-    ! grep -Eq 'PLAY_REVIEW_FAIL|INSTRUMENTATION_FAILED|INSTRUMENTATION_ABORTED' "$OUT/play-review-$provision.log"
-  done
+  adb uninstall net.nabdhserv.nabdhgram
+  adb install "$WORK/review-target.apk"
+  adb shell svc wifi disable
+  adb shell svc data disable
+  trap 'adb shell svc data enable; adb shell svc wifi enable; rm -rf "$WORK"' EXIT
+  timeout 200 adb shell am instrument -w -r "$PKG/.ReviewDemoProbe" | tee "$OUT/play-review-demo.log"
+  grep -Fq 'PLAY_REVIEW_PASS' "$OUT/play-review-demo.log"
+  ! grep -Eq 'PLAY_REVIEW_FAIL|INSTRUMENTATION_FAILED|INSTRUMENTATION_ABORTED' "$OUT/play-review-demo.log"
 fi
