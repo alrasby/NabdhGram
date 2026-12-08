@@ -114,6 +114,15 @@ fi
 
 if [[ -n "$REVIEW_APK" ]]; then
   test -s "$REVIEW_APK"
+  python3 - "$REVIEW_APK" <<'PYASSET'
+import sys
+from io import BytesIO
+from zipfile import ZipFile
+with ZipFile(sys.argv[1]) as app:
+    with ZipFile(BytesIO(app.read("assets/nabdh-review-sample.zip"))) as sample:
+        assert sample.namelist() == ["meeting-notes.txt"] and sample.testzip() is None
+print("PASS: installed Play-flavor APK contains the demo ZIP sample")
+PYASSET
   "$BT/apksigner" sign --ks "$WORK/test.jks" --ks-pass pass:android --key-pass pass:android \
     --out "$WORK/review-target.apk" "$REVIEW_APK"
   adb uninstall net.nabdhserv.nabdhgram

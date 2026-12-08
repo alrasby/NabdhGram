@@ -92,12 +92,15 @@ public final class NabdhReviewDemoActivity extends BaseFragment {
                 break;
             case FILES:
                 label(context, content, NabdhStrings.get(context, R.string.NabdhDemoFiles), 23);
-                TextView result = label(context, content,
-                        NabdhStrings.get(context, R.string.NabdhDemoPickSample), 16);
+                TextView result = new TextView(context);
+                configureLabel(context, result, NabdhStrings.get(context, R.string.NabdhDemoPickSample), 16);
+                result.setTag("nabdh-demo-file-verdict");
+                result.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
                 button(context, content, R.string.NabdhDemoZip, () ->
                         inspect(context, result, "sample.zip", "application/zip"));
                 button(context, content, R.string.NabdhDemoMismatch, () ->
                         inspect(context, result, "sample.png", "image/png"));
+                content.addView(result, new LinearLayout.LayoutParams(-1, -2));
                 break;
         }
         return scroll;
@@ -119,14 +122,18 @@ public final class NabdhReviewDemoActivity extends BaseFragment {
 
     private static TextView label(Context context, LinearLayout parent, String text, int size) {
         TextView view = new TextView(context);
+        configureLabel(context, view, text, size);
+        parent.addView(view, new LinearLayout.LayoutParams(-1, -2));
+        return view;
+    }
+
+    private static void configureLabel(Context context, TextView view, String text, int size) {
         view.setText(text);
         view.setTextSize(size);
         view.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
         view.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);
         view.setGravity(isArabic(context) ? Gravity.RIGHT : Gravity.LEFT);
         view.setPadding(dp(8), dp(8), dp(8), dp(8));
-        parent.addView(view, new LinearLayout.LayoutParams(-1, -2));
-        return view;
     }
 
     private static void button(Context context, LinearLayout parent, int title, Runnable action) {

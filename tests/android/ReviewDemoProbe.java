@@ -59,12 +59,14 @@ public final class ReviewDemoProbe extends Instrumentation {
             await(() -> find(root(layout), "09:10") != null);
             back(layout);
 
-            stage = "check matching and disguised sample files";
+            stage = "open File Guardian";
             click(layout, "File Guardian");
+            stage = "inspect bundled sample.zip";
             click(layout, "Inspect sample.zip");
-            await(() -> find(root(layout), "matches the declared file type") != null);
+            checkVerdict(layout, "matches the declared file type");
+            stage = "inspect disguising sample.png";
             click(layout, "Inspect sample.png");
-            await(() -> find(root(layout), "does not match its displayed extension") != null);
+            checkVerdict(layout, "does not match its displayed extension");
             back(layout);
             back(layout);
 
@@ -79,9 +81,20 @@ public final class ReviewDemoProbe extends Instrumentation {
             result.putString("stream", "\nPLAY_REVIEW_PASS: offline welcome entry, samples, recap, file verdicts and sign-in return\n");
             finish(Activity.RESULT_OK, result);
         } catch (Throwable error) {
-            result.putString("stream", "\nPLAY_REVIEW_FAIL: " + stage + " (" + error.getClass().getSimpleName() + ")\n");
+            result.putString("stream", "\nPLAY_REVIEW_FAIL: " + stage + " (" + (error.getCause() == null ? error : error.getCause()) + ")\n");
             finish(Activity.RESULT_CANCELED, result);
         }
+    }
+
+    private void checkVerdict(Object layout, String message) throws Exception {
+        onMain(() -> {
+            TextView verdict = root(layout).findViewWithTag("nabdh-demo-file-verdict");
+            String value = verdict == null ? "" : verdict.getText().toString();
+            if (!value.contains(message)) {
+                throw new AssertionError("Demo verdict was " + value.replace('\n', ' '));
+            }
+            return null;
+        });
     }
 
     private void click(Object layout, String text) throws Exception {
