@@ -47,9 +47,11 @@ public final class ReviewDemoProbe extends Instrumentation {
             click(layout, "Try demo");
             await(() -> isScreen(top(layout), "NabdhReviewDemoActivity"));
 
-            stage = "read sample chat and run Catch Me Up";
+            stage = "open sample chat and show its messages";
             click(layout, "Sample chat");
             await(() -> find(root(layout), "Please review the draft") != null);
+
+            stage = "run Catch Me Up and show sample tasks";
             click(layout, "Catch Me Up");
             await(() -> find(root(layout), "Visible tasks:") != null
                     && find(root(layout), "We agreed to publish") != null);
@@ -85,11 +87,14 @@ public final class ReviewDemoProbe extends Instrumentation {
     private void click(Object layout, String text) throws Exception {
         await(() -> {
             View candidate = find(root(layout), text);
-            return candidate != null && candidate.isShown() && candidate.isClickable();
+            return candidate != null && candidate.isShown() && candidate.isClickable()
+                    && !(boolean) layout.getClass().getMethod("checkTransitionAnimation").invoke(layout);
         });
         onMain(() -> {
             View view = find(root(layout), text);
-            if (view == null || !view.isShown() || !view.performClick()) throw new AssertionError("Action is unavailable");
+            if (view == null || !view.isShown() || !view.performClick()) {
+                throw new AssertionError("Action is unavailable: " + text);
+            }
             return null;
         });
     }
