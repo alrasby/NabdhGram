@@ -51,6 +51,18 @@ def apply(root):
         '</manifest>\n',
         encoding="utf-8",
     )
+    review_manifest = app / "src/bundleAfat/AndroidManifest.xml"
+    review_manifest.parent.mkdir(parents=True, exist_ok=True)
+    if review_manifest.exists():
+        raise SystemExit("Unexpected pinned Play flavor manifest")
+    review_manifest.write_text(
+        f'<manifest xmlns:android="{ANDROID}">\n'
+        '    <application>\n'
+        '        <meta-data android:name="net.nabdhserv.nabdhgram.PLAY_REVIEW" android:value="true" />\n'
+        '    </application>\n'
+        '</manifest>\n',
+        encoding="utf-8",
+    )
     gradle.write_text(gradle_source.replace(default_min_sdk,
         '    defaultConfig {\n        minSdk 24\n', 1), encoding="utf-8")
     manifest = main_manifest.read_text(encoding="utf-8")

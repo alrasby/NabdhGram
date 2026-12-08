@@ -14,6 +14,7 @@ import xml.etree.ElementTree as ET
 import zipfile
 
 ANDROID = "{http://schemas.android.com/apk/res/android}"
+PLAY_REVIEW = "net.nabdhserv.nabdhgram.PLAY_REVIEW"
 RESTRICTED_PERMISSIONS = {
     "android.permission." + name for name in (
         "REQUEST_INSTALL_PACKAGES", "READ_CALL_LOG", "MANAGE_EXTERNAL_STORAGE",
@@ -30,9 +31,17 @@ def check_minimum_sdk(manifest, minimum):
     return sdk
 
 
+def check_review_entry(manifest, play):
+    entries = [node.get(ANDROID + "value") for node in manifest.findall("application/meta-data")
+               if node.get(ANDROID + "name") == PLAY_REVIEW]
+    if entries != (["true"] if play else []):
+        raise ValueError("Play review entry must be enabled only in the Google Play manifest")
+
+
 def check_merged_manifest(path):
     manifest = ET.parse(path).getroot()
     sdk = check_minimum_sdk(manifest, 24)
+    check_review_entry(manifest, play=True)
     app = manifest.find("application")
     if manifest.get("package") != "net.nabdhserv.nabdhgram":
         raise ValueError("Wrong Play application ID")
@@ -69,10 +78,12 @@ def check_archive(path):
     with zipfile.ZipFile(path) as archive:
         names = set(archive.namelist())
         for required in ("BundleConfig.pb", "base/manifest/AndroidManifest.xml",
-                         "base/dex/classes.dex"):
+                         "base/dex/classes.dex", "base/assets/nabdh-review-sample.zip"):
             if required not in names:
                 raise ValueError("Missing mandatory Android bundle entry: " + required)
         manifest = archive.read("base/manifest/AndroidManifest.xml")
+        if PLAY_REVIEW.encode("ascii") not in manifest:
+            raise ValueError("Compiled Play bundle is missing the review entry")
         # Bundle manifests encode permission names as UTF-8 strings in protobuf.
         for permission in sorted(RESTRICTED_PERMISSIONS):
             if permission.encode("ascii") in manifest:
@@ -101,7 +112,9 @@ def main():
         try:
             path = Path(sys.argv[2])
             if sys.argv[1] == "--direct-manifest":
-                check_minimum_sdk(ET.parse(path).getroot(), 24)
+                direct = ET.parse(path).getroot()
+                check_minimum_sdk(direct, 24)
+                check_review_entry(direct, play=False)
                 print("PASS: merged direct APK requires minimum API 24")
             else:
                 check_merged_manifest(path)
@@ -122,6 +135,16 @@ def main():
             raise AssertionError("Play API 23 manifest was accepted")
         manifest.find("uses-sdk").set(ANDROID + "minSdkVersion", "24")
         check_minimum_sdk(manifest, 24)
+        check_review_entry(manifest, play=False)
+        app = ET.SubElement(manifest, "application")
+        ET.SubElement(app, "meta-data", {ANDROID + "name": PLAY_REVIEW, ANDROID + "value": "true"})
+        check_review_entry(manifest, play=True)
+        try:
+            check_review_entry(manifest, play=False)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("Review mode was accepted in the direct APK")
         for text in ("no certificate", "SHA256: 1234"):
             try:
                 fingerprint(text)

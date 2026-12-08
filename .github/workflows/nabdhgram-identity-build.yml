@@ -101,6 +101,7 @@ jobs:
     env:
       DIALOG_CELL_VALIDATION: ${{ inputs.dialog_cell_validation || (github.event_name == 'pull_request' && !inputs.source_preflight_only) }}
       PUBLISH_APK: ${{ inputs.publish_artifacts || inputs.android_validation_run != '' }}
+      PLAY_REVIEW_VALIDATION: ${{ github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'play-review-validation') && !inputs.source_preflight_only }}
     steps:
       - name: Checkout NabdhGram automation
         uses: actions/checkout@v4
@@ -529,6 +530,7 @@ jobs:
         run: |
           set -euo pipefail
           python3 nabdhgram/scripts/apply-nabdh-v1-signatures.py Telegram-upstream
+          python3 nabdhgram/scripts/apply-nabdh-play-review.py Telegram-upstream
           python3 nabdhgram/scripts/apply-nabdh-apk-attachments.py Telegram-upstream
           python3 nabdhgram/scripts/apply-nabdh-v1-hierarchy.py Telegram-upstream
           python3 nabdhgram/scripts/apply-nabdh-voice-clarity.py Telegram-upstream
@@ -759,6 +761,7 @@ jobs:
           set -euo pipefail
           args=()
           if [[ "$DIALOG_CELL_VALIDATION" == true ]]; then args+=(--emulator); fi
+          if [[ "$PLAY_REVIEW_VALIDATION" == true ]]; then args+=(--play-review); fi
           python3 nabdhgram/scripts/apply-arm64-debug.py Telegram-upstream "${args[@]}"
 
       - name: Preserve Telegram native Java APIs before Gradle
@@ -963,7 +966,11 @@ jobs:
           else
             task=":TMessagesProj_App:assembleAfatDebug"
           fi
-          ./gradlew "$task" --no-daemon --stacktrace 2>&1 | tee ../nabdhgram-build.log
+          tasks=("$task")
+          if [[ "$PLAY_REVIEW_VALIDATION" == true ]]; then
+            tasks+=(":TMessagesProj_App:assembleBundleAfatDebug")
+          fi
+          ./gradlew "${tasks[@]}" --no-daemon --stacktrace 2>&1 | tee ../nabdhgram-build.log
       - name: Verify APK identity and collect launcher diagnostics
         if: ${{ !inputs.source_preflight_only && steps.compile.outcome == 'success' }}
         shell: bash
@@ -1132,7 +1139,7 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back emulated
           script: |
-            bash nabdhgram/scripts/run-card-android-gate.sh Telegram-upstream ${{ env.DIALOG_CELL_VALIDATION == 'true' && 'Telegram-upstream/TMessagesProj_App/build/outputs/apk/afat/debug/app.apk' || '' }}
+            bash nabdhgram/scripts/run-card-android-gate.sh Telegram-upstream ${{ env.DIALOG_CELL_VALIDATION == 'true' && 'Telegram-upstream/TMessagesProj_App/build/outputs/apk/afat/debug/app.apk' || '' }} ${{ env.PLAY_REVIEW_VALIDATION == 'true' && 'Telegram-upstream/TMessagesProj_App/build/outputs/apk/bundleAfat/debug/app.apk' || '' }}
             ${{ inputs.release_mode && 'bash nabdhgram/scripts/run-signed-android-smoke.sh Telegram-upstream/TMessagesProj_App/build/outputs/apk/afat/release/app.apk' || 'true' }}
       - name: Upload Android card regression evidence
         if: ${{ always() && !inputs.source_preflight_only }}

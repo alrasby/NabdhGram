@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 TARGET_APK="${2:-}"
+REVIEW_APK="${3:-}"
 ROOT="$(cd "$1" && pwd)"
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="$PWD/card-android-evidence"
@@ -23,8 +24,12 @@ XML
 if [[ -n "$TARGET_APK" ]]; then
   sed -i '/<\/manifest>/i\  <instrumentation android:name=".DialogCellProbe" android:targetPackage="net.nabdhserv.nabdhgram"/>' "$WORK/AndroidManifest.xml"
 fi
+if [[ -n "$REVIEW_APK" ]]; then
+  sed -i '/<\/manifest>/i\  <instrumentation android:name=".ReviewDemoProbe" android:targetPackage="net.nabdhserv.nabdhgram"/>' "$WORK/AndroidManifest.xml"
+fi
 mkdir -p "$WORK/classes" "$WORK/dex"
-javac --release 8 -cp "$JAR" -d "$WORK/classes" "$SRC/NabdhCardRenderer.java" "$SRC/NabdhCardGeometry.java" "$HERE/tests/android/CardProbe.java" "$HERE/tests/android/DialogCellProbe.java"
+javac --release 8 -cp "$JAR" -d "$WORK/classes" "$SRC/NabdhCardRenderer.java" "$SRC/NabdhCardGeometry.java" "$HERE/tests/android/CardProbe.java" "$HERE/tests/android/DialogCellProbe.java" \
+  "$HERE/tests/android/ReviewDemoProbe.java"
 (cd "$WORK/classes" && jar cf "$WORK/classes.jar" .)
 "$BT/d8" --min-api 26 --lib "$JAR" --output "$WORK/dex" "$WORK/classes.jar"
 "$BT/aapt" package -f -M "$WORK/AndroidManifest.xml" -I "$JAR" -F "$WORK/unsigned.apk"
@@ -105,4 +110,27 @@ with Image.open(evidence / "dialog-rest.png") as before, Image.open(evidence / "
         raise SystemExit("DialogCell resting silhouette changed after repeated draws")
     print("Resting silhouette: pixel-identical alpha before and after 500 draw cycles")
 PIXELS
+fi
+
+if [[ -n "$REVIEW_APK" ]]; then
+  test -s "$REVIEW_APK"
+  python3 - "$REVIEW_APK" <<'PYASSET'
+import sys
+from io import BytesIO
+from zipfile import ZipFile
+with ZipFile(sys.argv[1]) as app:
+    with ZipFile(BytesIO(app.read("assets/nabdh-review-sample.zip"))) as sample:
+        assert sample.namelist() == ["meeting-notes.txt"] and sample.testzip() is None
+print("PASS: installed Play-flavor APK contains the demo ZIP sample")
+PYASSET
+  "$BT/apksigner" sign --ks "$WORK/test.jks" --ks-pass pass:android --key-pass pass:android \
+    --out "$WORK/review-target.apk" "$REVIEW_APK"
+  adb uninstall net.nabdhserv.nabdhgram
+  adb install "$WORK/review-target.apk"
+  adb shell svc wifi disable
+  adb shell svc data disable
+  trap 'adb shell svc data enable; adb shell svc wifi enable; rm -rf "$WORK"' EXIT
+  timeout 200 adb shell am instrument -w -r "$PKG/.ReviewDemoProbe" | tee "$OUT/play-review-demo.log"
+  grep -Fq 'PLAY_REVIEW_PASS' "$OUT/play-review-demo.log"
+  ! grep -Eq 'PLAY_REVIEW_FAIL|INSTRUMENTATION_FAILED|INSTRUMENTATION_ABORTED' "$OUT/play-review-demo.log"
 fi
