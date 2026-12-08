@@ -55,11 +55,8 @@ public final class ReviewDemoProbe extends Instrumentation {
             click(layout, "Catch Me Up");
             await(() -> find(root(layout), "Visible tasks:") != null
                     && find(root(layout), "We agreed to publish") != null);
-            back(layout);
-            await(() -> find(root(layout), "09:10") != null);
-            back(layout);
 
-            stage = "open File Guardian";
+            stage = "open File Guardian from the same demo screen";
             click(layout, "File Guardian");
             stage = "inspect bundled sample.zip";
             click(layout, "Inspect sample.zip");
@@ -67,7 +64,6 @@ public final class ReviewDemoProbe extends Instrumentation {
             stage = "inspect disguising sample.png";
             click(layout, "Inspect sample.png");
             checkVerdict(layout, "does not match its displayed extension");
-            back(layout);
             back(layout);
 
             stage = "return to normal sign-in without creating an account";

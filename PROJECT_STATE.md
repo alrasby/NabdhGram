@@ -3,7 +3,7 @@
 ## Google Play reviewer access — 2026-12-08
 
 - PR #132 replaces the Telegram Test DC prototype with a Play-only offline demo on the welcome screen. The Test DC rejected its documented code in Android and in an independent API test. The demo uses a bundled sample conversation and ZIP and calls the existing Catch Me Up and File Guardian engines without an account. Live Telegram messaging and calls still require sign-in.
-- Candidate version codes are direct 73759 and Play 73761, with minSdk 24. The Play-flavor emulator gate uses a fresh install with networking disabled and checks demo entry, navigation, sample recap, both file verdicts, and return to sign-in. The gate is pending for the demo revision.
+- Candidate version codes are direct 73759 and Play 73761, with minSdk 24. The Play-flavor emulator gate uses a fresh install with networking disabled and checks demo entry, navigation, sample recap, both file verdicts, and return to sign-in. Android run 47997328903 verified the packaged ZIP, opened the demo and displayed the chat and recap but timed out returning to the File Guardian entry. Keep all three actions visible on one demo screen and re-test the complete route.
 
 ## Signed build #21 follow-up — 2026-12-04
 

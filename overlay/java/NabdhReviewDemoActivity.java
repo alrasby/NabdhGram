@@ -24,17 +24,6 @@ import java.util.Locale;
 /** Local, read-only samples. No account, Telegram controllers, or network access. */
 public final class NabdhReviewDemoActivity extends BaseFragment {
     private static final String META_DATA = "net.nabdhserv.nabdhgram.PLAY_REVIEW";
-    private enum Page { HOME, CHAT, RECAP, FILES }
-
-    private final Page page;
-
-    public NabdhReviewDemoActivity() {
-        this(Page.HOME);
-    }
-
-    private NabdhReviewDemoActivity(Page page) {
-        this.page = page;
-    }
 
     public static boolean isAvailable(Context context) {
         try {
@@ -72,42 +61,34 @@ public final class NabdhReviewDemoActivity extends BaseFragment {
         scroll.addView(content, new ScrollView.LayoutParams(-1, -2));
         fragmentView = scroll;
 
+        LinearLayout samples = new LinearLayout(context);
+        samples.setOrientation(LinearLayout.VERTICAL);
         label(context, content, NabdhStrings.get(context, R.string.NabdhDemoScope), 15);
-        switch (page) {
-            case HOME:
-                button(context, content, R.string.NabdhDemoChat, () -> show(Page.CHAT));
-                button(context, content, R.string.NabdhDemoRecap, () -> show(Page.RECAP));
-                button(context, content, R.string.NabdhDemoFiles, () -> show(Page.FILES));
-                break;
-            case CHAT:
-                label(context, content, NabdhStrings.get(context, R.string.NabdhDemoChat), 23);
-                label(context, content, NabdhStrings.get(context, R.string.NabdhDemoMessages), 17);
-                button(context, content, R.string.NabdhDemoRecap, () -> show(Page.RECAP));
-                break;
-            case RECAP:
-                label(context, content, NabdhStrings.get(context, R.string.NabdhDemoRecap), 23);
-                label(context, content, NabdhV1Engine.catchUp(
-                        NabdhStrings.get(context, R.string.NabdhDemoMessages), isArabic(context)), 16);
-                button(context, content, R.string.NabdhDemoChat, () -> show(Page.CHAT));
-                break;
-            case FILES:
-                label(context, content, NabdhStrings.get(context, R.string.NabdhDemoFiles), 23);
-                TextView result = new TextView(context);
-                configureLabel(context, result, NabdhStrings.get(context, R.string.NabdhDemoPickSample), 16);
-                result.setTag("nabdh-demo-file-verdict");
-                result.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
-                button(context, content, R.string.NabdhDemoZip, () ->
-                        inspect(context, result, "sample.zip", "application/zip"));
-                button(context, content, R.string.NabdhDemoMismatch, () ->
-                        inspect(context, result, "sample.png", "image/png"));
-                content.addView(result, new LinearLayout.LayoutParams(-1, -2));
-                break;
-        }
+        button(context, content, R.string.NabdhDemoChat, () -> {
+            samples.removeAllViews();
+            label(context, samples, NabdhStrings.get(context, R.string.NabdhDemoMessages), 17);
+        });
+        button(context, content, R.string.NabdhDemoRecap, () -> {
+            samples.removeAllViews();
+            label(context, samples, NabdhV1Engine.catchUp(
+                    NabdhStrings.get(context, R.string.NabdhDemoMessages), isArabic(context)), 16);
+        });
+        button(context, content, R.string.NabdhDemoFiles, () -> showFiles(context, samples));
+        content.addView(samples, new LinearLayout.LayoutParams(-1, -2));
         return scroll;
     }
 
-    private void show(Page next) {
-        presentFragment(new NabdhReviewDemoActivity(next));
+    private static void showFiles(Context context, LinearLayout samples) {
+        samples.removeAllViews();
+        TextView result = new TextView(context);
+        configureLabel(context, result, NabdhStrings.get(context, R.string.NabdhDemoPickSample), 16);
+        result.setTag("nabdh-demo-file-verdict");
+        result.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        button(context, samples, R.string.NabdhDemoZip, () ->
+                inspect(context, result, "sample.zip", "application/zip"));
+        button(context, samples, R.string.NabdhDemoMismatch, () ->
+                inspect(context, result, "sample.png", "image/png"));
+        samples.addView(result, new LinearLayout.LayoutParams(-1, -2));
     }
 
     private static boolean isArabic(Context context) {
