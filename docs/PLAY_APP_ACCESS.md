@@ -1,5 +1,7 @@
 # Google Play App Access
 
+These instructions apply to the offline demo in the Play bundle from signed build #23 (version code 73761). Use that bundle on the internal track for demo testing. The closed-test bundle starts with standard Telegram sign-in and requires a reachable phone number and Telegram verification. Any submission of the closed-test bundle needs reviewer access that works on that bundle.
+
 Select **Yes** because live Telegram features require a Telegram account.
 
 Use **NabdhGram offline demo** as the instruction name. Leave username and password blank for this demo entry.

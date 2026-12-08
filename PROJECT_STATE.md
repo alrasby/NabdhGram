@@ -1,5 +1,10 @@
 # Project state — 2026-11-30
 
+## Google Play closed test with live sign-in — 2026-12-08
+
+- Signed candidate #23 (run 48021340456) remains the offline review demo (Play 73761). The next signed candidate defaults to the regular Telegram welcome and login (Play 73771, direct 73769). Its Play bundle excludes the demo entry, code and sample. An explicit signing input retains the option to build a future offline demo.
+- The Play emulator checks that a clean live-mode install opens Telegram sign-in from welcome. Actual phone verification still requires a Telegram test account. Keep internal and closed-test eligibility separate in Play Console.
+
 ## Google Play reviewer access — 2026-12-08
 
 - PR #132 replaces the Telegram Test DC prototype with a Play-only offline demo on the welcome screen. The Test DC rejected its documented code in Android and in an independent API test. The demo uses a bundled sample conversation and ZIP and calls the existing Catch Me Up and File Guardian engines without an account. Live Telegram messaging and calls still require sign-in.

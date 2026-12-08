@@ -114,14 +114,19 @@ fi
 
 if [[ -n "$REVIEW_APK" ]]; then
   test -s "$REVIEW_APK"
-  python3 - "$REVIEW_APK" <<'PYASSET'
+  python3 - "$REVIEW_APK" "${NABDH_PLAY_REVIEW_DEMO:-true}" <<'PYASSET'
 import sys
 from io import BytesIO
 from zipfile import ZipFile
 with ZipFile(sys.argv[1]) as app:
-    with ZipFile(BytesIO(app.read("assets/nabdh-review-sample.zip"))) as sample:
-        assert sample.namelist() == ["meeting-notes.txt"] and sample.testzip() is None
-print("PASS: installed Play-flavor APK contains the demo ZIP sample")
+    demo_sample = "assets/nabdh-review-sample.zip"
+    if sys.argv[2] == "true":
+        with ZipFile(BytesIO(app.read(demo_sample))) as sample:
+            assert sample.namelist() == ["meeting-notes.txt"] and sample.testzip() is None
+        print("PASS: Play test APK contains the demo ZIP sample")
+    else:
+        assert demo_sample not in app.namelist()
+        print("PASS: Play test APK is packaged without the demo sample")
 PYASSET
   "$BT/apksigner" sign --ks "$WORK/test.jks" --ks-pass pass:android --key-pass pass:android \
     --out "$WORK/review-target.apk" "$REVIEW_APK"
@@ -130,7 +135,11 @@ PYASSET
   adb shell svc wifi disable
   adb shell svc data disable
   trap 'adb shell svc data enable; adb shell svc wifi enable; rm -rf "$WORK"' EXIT
-  timeout 200 adb shell am instrument -w -r "$PKG/.ReviewDemoProbe" | tee "$OUT/play-review-demo.log"
-  grep -Fq 'PLAY_REVIEW_PASS' "$OUT/play-review-demo.log"
+  timeout 200 adb shell am instrument -w -r -e demo "${NABDH_PLAY_REVIEW_DEMO:-true}" "$PKG/.ReviewDemoProbe" | tee "$OUT/play-review-demo.log"
+  if [[ "${NABDH_PLAY_REVIEW_DEMO:-true}" == true ]]; then
+    grep -Fq 'PLAY_REVIEW_PASS' "$OUT/play-review-demo.log"
+  else
+    grep -Fq 'PLAY_LIVE_PASS' "$OUT/play-review-demo.log"
+  fi
   ! grep -Eq 'PLAY_REVIEW_FAIL|INSTRUMENTATION_FAILED|INSTRUMENTATION_ABORTED' "$OUT/play-review-demo.log"
 fi

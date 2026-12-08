@@ -34,6 +34,10 @@ on:
         type: boolean
         required: false
         default: false
+      play_review_demo:
+        description: 'Include the offline welcome demo in the signed Play bundle'
+        type: boolean
+        default: false
       dialog_cell_validation:
         description: 'Run the production Android app and instrumented appearance tests'
         type: boolean
@@ -101,7 +105,8 @@ jobs:
     env:
       DIALOG_CELL_VALIDATION: ${{ inputs.dialog_cell_validation || (github.event_name == 'pull_request' && !inputs.source_preflight_only) }}
       PUBLISH_APK: ${{ inputs.publish_artifacts || inputs.android_validation_run != '' }}
-      PLAY_REVIEW_VALIDATION: ${{ github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'play-review-validation') && !inputs.source_preflight_only }}
+      PLAY_REVIEW_VALIDATION: ${{ github.event_name == 'pull_request' && !inputs.source_preflight_only && (contains(github.event.pull_request.labels.*.name, 'play-review-validation') || contains(github.event.pull_request.labels.*.name, 'play-live-validation')) }}
+      NABDH_PLAY_REVIEW_DEMO: ${{ inputs.play_review_demo || (!inputs.release_mode && !contains(github.event.pull_request.labels.*.name, 'play-live-validation')) }}
     steps:
       - name: Checkout NabdhGram automation
         uses: actions/checkout@v4
@@ -530,7 +535,9 @@ jobs:
         run: |
           set -euo pipefail
           python3 nabdhgram/scripts/apply-nabdh-v1-signatures.py Telegram-upstream
-          python3 nabdhgram/scripts/apply-nabdh-play-review.py Telegram-upstream
+          if [[ "$NABDH_PLAY_REVIEW_DEMO" == true ]]; then
+            python3 nabdhgram/scripts/apply-nabdh-play-review.py Telegram-upstream
+          fi
           python3 nabdhgram/scripts/apply-nabdh-apk-attachments.py Telegram-upstream
           python3 nabdhgram/scripts/apply-nabdh-v1-hierarchy.py Telegram-upstream
           python3 nabdhgram/scripts/apply-nabdh-voice-clarity.py Telegram-upstream
