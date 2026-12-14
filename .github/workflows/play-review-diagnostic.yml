@@ -1,0 +1,78 @@
+name: Telegram reviewer access diagnostic
+
+on:
+  pull_request:
+    types: [labeled]
+    branches: [main]
+
+permissions: {}
+
+jobs:
+  check-test-code:
+    if: github.event.label.name == 'play-review-validation' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'diag/play-telegram-test-dcs-20261214'
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - dc: 1
+            host: 149.154.175.40
+          - dc: 2
+            host: 149.154.167.40
+          - dc: 3
+            host: 149.154.175.117
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Check the documented test-account flow
+        env:
+          NABDHGRAM_API_ID: ${{ secrets.NABDHGRAM_API_ID }}
+          NABDHGRAM_API_HASH: ${{ secrets.NABDHGRAM_API_HASH }}
+          TEST_DC: ${{ matrix.dc }}
+          TEST_HOST: ${{ matrix.host }}
+        run: |
+          set -euo pipefail
+          python -m pip -q install 'Telethon==1.46.0'
+          python - <<'PY'
+          import asyncio
+          import os
+          import secrets
+
+          from telethon import TelegramClient, errors, functions, types
+          from telethon.sessions import MemorySession
+
+          async def verify():
+              dc = int(os.environ["TEST_DC"])
+              phone = f"99966{dc}{1000 + secrets.randbelow(9000)}"
+              session = MemorySession()
+              session.set_dc(dc, os.environ["TEST_HOST"], 443)
+              client = TelegramClient(
+                  session, int(os.environ["NABDHGRAM_API_ID"]), os.environ["NABDHGRAM_API_HASH"],
+                  request_retries=0, connection_retries=0, timeout=12, flood_sleep_threshold=0,
+              )
+              try:
+                  await client.connect()
+                  config = await client(functions.help.GetConfigRequest())
+                  print(f"Telegram configuration: test_mode={config.test_mode}, this_dc={config.this_dc}", flush=True)
+                  if not config.test_mode or config.this_dc != dc:
+                      raise RuntimeError("Unexpected Telegram endpoint")
+                  sent = await client(functions.auth.SendCodeRequest(
+                      phone, client.api_id, client.api_hash, types.CodeSettings()))
+                  print(f"Challenge: {type(sent.type).__name__}, length={getattr(sent.type, 'length', None)}", flush=True)
+                  result = await client(functions.auth.SignInRequest(
+                      phone, sent.phone_code_hash, phone_code=str(dc) * 5))
+                  if not isinstance(result, (types.auth.AuthorizationSignUpRequired, types.auth.Authorization)):
+                      raise RuntimeError("Unexpected authorization response")
+                  print(f"Documented code accepted: {type(result).__name__}", flush=True)
+              finally:
+                  await client.disconnect()
+
+          try:
+              asyncio.run(asyncio.wait_for(verify(), timeout=50))
+          except errors.RPCError as error:
+              raise SystemExit(f"Telegram RPC result: {type(error).__name__}") from None
+          except Exception as error:
+              raise SystemExit(f"Diagnostic result: {type(error).__name__}") from None
+          PY
