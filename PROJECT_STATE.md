@@ -1,5 +1,11 @@
 # Project state — 2026-11-30
 
+## Google Play reviewer access diagnostic — 2026-12-14
+
+- Baseline `fb4f93dfb46e4e0a30e42b93b9b96c854c83c871`. Draft PR #134 runs an independent MTProto check using NabdhGram's Telegram API credentials, Telethon 1.46.0 and one fresh reserved test number per official Test DC.
+- In GitHub Actions run `49359599140`, each of DC 1, 2 and 3 reported `test_mode=True` and its expected DC number. Each returned a five-digit SMS challenge and rejected the documented DC-specific code with `PhoneCodeInvalidError`. This reproduces the earlier DC 1 rejection (run `47801757704`) without depending on NabdhGram's Android login implementation.
+- No reviewer account was authorized. Live messaging and calls remain unverified. Keep the draft diagnostic out of the release and require a confirmed Telegram test login before restoring the review entry or signing a candidate for this purpose.
+
 ## Google Play closed test with live sign-in — 2026-12-08
 
 - Signed candidate #23 (run 48021340456) remains the offline review demo (Play 73761). The next signed candidate defaults to the regular Telegram welcome and login (Play 73771, direct 73769). Its Play bundle excludes the demo entry, code and sample. An explicit signing input retains the option to build a future offline demo.
