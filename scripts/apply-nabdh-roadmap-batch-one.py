@@ -19,7 +19,8 @@ source = chat.read_text()
 anchor = "    private static final int NABDH_V1_MESSAGE_TOOLS = 11000;"
 source = replace_once(source, anchor, anchor + """
     private static final int NABDH_TRANSLATE_DRAFT = 11001;
-    private static final int NABDH_QUICK_REPLIES = 11002;""")
+    private static final int NABDH_QUICK_REPLIES = 11002;
+    private static final int NABDH_FORWARD_PRO = 11003;""")
 anchor = "                } else if (id == translate) {"
 source = replace_once(source, anchor, """                } else if (id == NABDH_TRANSLATE_DRAFT) {
                     NabdhDraftTools.translate(ChatActivity.this);
@@ -42,6 +43,52 @@ source = replace_once(source, anchor, anchor + """
                         headerItem.setSubItemShown(NABDH_TRANSLATE_DRAFT, available);
                         headerItem.setSubItemShown(NABDH_QUICK_REPLIES, available);
                     }""")
+anchor = "            case NABDH_V1_MESSAGE_TOOLS:"
+source = replace_once(source, anchor, """            case NABDH_FORWARD_PRO: {
+                if (isPeerNoForwards() || currentAccount != UserConfig.selectedAccount) break;
+                ArrayList<MessageObject> messages = new ArrayList<>();
+                if (selectedObjectGroup != null) messages.addAll(selectedObjectGroup.messages);
+                else messages.add(selectedObject);
+                for (MessageObject message : messages) {
+                    if (!message.canForwardMessage() || message.isEphemeral()
+                            || message.type == MessageObject.TYPE_PAID_MEDIA) return;
+                }
+                if (getMessagesController().isFrozen()) {
+                    AccountFrozenAlert.show(currentAccount);
+                    break;
+                }
+                showDialog(new ShareAlert(getContext(), this, messages, null, null,
+                        ChatObject.isChannel(currentChat), null, null, false, false,
+                        false, null, getResourceProvider()) {
+                    @Override
+                    protected void onSend(LongSparseArray<TLRPC.Dialog> recipients, int count,
+                                          TLRPC.TL_forumTopic topic, boolean showToast) {
+                        createUndoView();
+                        if (undoView == null || !showToast) return;
+                        if (recipients.size() == 1) {
+                            undoView.showWithAction(recipients.keyAt(0), UndoView.ACTION_FWD_MESSAGES,
+                                    count, topic, null, null);
+                        } else {
+                            undoView.showWithAction(0, UndoView.ACTION_FWD_MESSAGES,
+                                    count, recipients.size(), null, null);
+                        }
+                    }
+                });
+                break;
+            }
+""" + anchor)
+anchor = """                    options.add(OPTION_FORWARD);
+                    icons.add(R.drawable.msg_forward);
+                }"""
+source = replace_once(source, anchor, """                    options.add(OPTION_FORWARD);
+                    icons.add(R.drawable.msg_forward);
+                    if (chatMode == MODE_DEFAULT && selectedObject.canForwardMessage()
+                            && !selectedObject.isEphemeral() && selectedObject.type != MessageObject.TYPE_PAID_MEDIA) {
+                        items.add(NabdhStrings.get(getContext(), R.string.NabdhForwardPro));
+                        options.add(NABDH_FORWARD_PRO);
+                        icons.add(R.drawable.msg_forward);
+                    }
+                }""")
 chat.write_text(source)
 
 share = ui / "Components/ShareAlert.java"
@@ -108,7 +155,8 @@ source = replace_once(source, anchor, """    private ActionBarMenuSubItem nabdhF
     }
 
     private boolean nabdhForwardAllowed() {
-        if (sendingMessageObjects == null || sendingMessageObjects.isEmpty()) return false;
+        if (sendingMessageObjects == null || sendingMessageObjects.isEmpty()
+                || parentFragment != null && parentFragment.getCurrentAccount() != currentAccount) return false;
         MessagesController controller = MessagesController.getInstance(currentAccount);
         for (MessageObject message : sendingMessageObjects) {
             if (!message.canForwardMessage() || message.isEphemeral()
@@ -217,6 +265,7 @@ strings = {
     "NabdhDraftDisclosure": ("Send this draft to Telegram to translate it into %1$s. You can review the translation before using it.",
                               "أرسل هذه المسودة إلى تيليجرام لترجمتها إلى %1$s. يمكنك مراجعة الترجمة قبل استخدامها."),
     "NabdhDraftLanguage": ("Draft translation language", "لغة ترجمة المسودة"),
+    "NabdhDraftTooLong": ("The translation exceeds the message limit.", "الترجمة تتجاوز طول الرسالة المسموح."),
     "NabdhDraftUse": ("Use in draft", "استخدام في المسودة"),
     "NabdhDraftLanguagePair": ("%1$s → %2$s", "%1$s ← %2$s"),
     "NabdhQuickReplies": ("Smart replies", "الردود السريعة"),
@@ -229,6 +278,7 @@ strings = {
                                  "استخدم اختصارًا مختلفًا من الحروف أو الأرقام أو الشرطات."),
     "NabdhReplyTooLong": ("This reply would make the draft too long.", "إضافة الرد ستتجاوز طول الرسالة المسموح."),
     "NabdhReplyLimit": ("Delete a saved reply before adding another.", "احذف ردًا محفوظًا قبل إضافة رد آخر."),
+    "NabdhForwardPro": ("Forward Pro", "إعادة توجيه متقدمة"),
     "NabdhForwardHideCaption": ("Hide captions", "إخفاء التعليقات"),
     "NabdhForwardEditCaption": ("Edit photo caption", "تعديل تعليق الصورة"),
     "NabdhForwardCaptionCopy": ("The photo will be sent as a copy with your caption.", "ستُرسل نسخة من الصورة مع تعليقك."),

@@ -111,7 +111,7 @@ final class NabdhDraftTools {
         request.to_lang = TranslateController.normalizeLanguage(target);
         AlertDialog progress = new AlertDialog(chat.getParentActivity(), AlertDialog.ALERT_TYPE_SPINNER,
                 chat.getResourceProvider());
-        progress.show();
+        if (chat.showDialog(progress) == null) return;
         ConnectionsManager manager = ConnectionsManager.getInstance(account);
         int requestId = manager.sendRequest(request, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
             if (!progress.isShowing()) return;
@@ -139,8 +139,11 @@ final class NabdhDraftTools {
                 .setMessage(text)
                 .setNegativeButton(LocaleController.getString(R.string.Cancel), null)
                 .setPositiveButton(label(chat, R.string.NabdhDraftUse), (d, which) -> {
-                    if (sameDraft(chat, editor, original)) editor.setFieldText(text);
+                    if (!sameDraft(chat, editor, original)) return;
+                    if (text.length() <= maxMessageLength(chat)) editor.setFieldText(text);
+                    else showMessage(chat, R.string.NabdhDraftTranslate, R.string.NabdhDraftTooLong);
                 }).create();
+        chat.showDialog(preview);
         if (LanguageDetector.hasSupport()) {
             LanguageDetector.detectLanguage(original, language -> AndroidUtilities.runOnUIThread(() -> {
                 String sourceName = TranslateAlert2.languageName(language);
@@ -150,7 +153,6 @@ final class NabdhDraftTools {
                 }
             }), error -> {});
         }
-        preview.show();
     }
 
     private static void showMessage(ChatActivity chat, int title, int message) {
