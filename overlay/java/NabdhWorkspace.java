@@ -39,6 +39,7 @@ import org.json.JSONObject;
  * excluded at the composer entrypoint. Keystore errors never silently wipe.
  */
 public final class NabdhWorkspace {
+    private static final String PERSONAL = "independent-personal-v1";
     private static final String FILE = "nabdh_workspace_encrypted_v1";
     private static final String DATA = "entries";
     private static final String ALIAS = "nabdhgram.workspace.v1.aesgcm";
@@ -186,9 +187,63 @@ public final class NabdhWorkspace {
             JSONObject entry = old.optJSONObject(i);
             if (entry != null) next.put(entry);
         }
+        if (account >= 0 && PERSONAL.equals(source)) NabdhAiNoteIndex.clear(context, account, ownerId);
+        for (int i = LIMIT - 1; i < old.length(); i++) {
+            JSONObject evicted = old.optJSONObject(i);
+            if (evicted != null && PERSONAL.equals(evicted.optString("source"))) {
+                NabdhAiNoteIndex.clear(context, evicted.optInt("account", -1), evicted.optLong("owner"));
+            }
+        }
         write(context, next);
         return next.length();
     }
+
+    public static synchronized void savePersonal(Context context, String text, int account, long owner,
+                                                 boolean task) throws Exception {
+        if (account < 0 || owner == 0) throw new IllegalArgumentException("Signed-in account required");
+        save(context, text, PERSONAL, account, owner, 0, 0, task);
+    }
+
+    static boolean isPersonal(Note note, int account, long owner) {
+        return account >= 0 && owner != 0 && note.account == account && note.ownerId == owner
+                && note.dialogId == 0 && note.messageId == 0 && PERSONAL.equals(note.source)
+                && !note.id.isEmpty();
+    }
+
+    public static List<Note> personal(Context context, int account, long owner) throws Exception {
+        List<Note> result = new ArrayList<>();
+        for (Note note : list(context)) {
+            if (isPersonal(note, account, owner)) result.add(note);
+        }
+        return result;
+    }
+
+    public static void openPersonal(BaseFragment fragment, String id) throws Exception {
+        Context context = fragment.getParentActivity();
+        if (context == null) return;
+        for (Note note : personal(context, fragment.getCurrentAccount(), fragment.getUserConfig().getClientUserId())) {
+            if (id.equals(note.id)) {
+                showNote(context, NabdhMessageTools.isArabic(), fragment, note);
+                break;
+            }
+        }
+    }
+
+    public static synchronized void editPersonal(Context context, Note note, String text, int account, long owner)
+            throws Exception {
+        if (!isPersonal(note, account, owner) || text.trim().isEmpty() || text.length() > MAX_ENTRY) {
+            throw new IllegalArgumentException("Invalid personal note");
+        }
+        JSONArray entries = readJson(context);
+        JSONObject entry = entries.getJSONObject(indexOf(entries, note));
+        NabdhAiNoteIndex.clear(context, account, owner);
+        entry.put("text", text.trim());
+        write(context, entries);
+    }
+
+    // Store derived local vectors under the same authenticated workspace key.
+    static String encryptAiIndex(String data) throws Exception { return encode(data); }
+    static String decryptAiIndex(String envelope) throws Exception { return decode(envelope); }
 
     public static List<Note> list(Context context) throws Exception {
         JSONArray notes = readJson(context);
@@ -219,8 +274,12 @@ public final class NabdhWorkspace {
         JSONArray entries = readJson(context);
         int index = indexOf(entries, note);
         JSONObject entry = entries.getJSONObject(index);
-        if (delete) entries.remove(index);
-        else entry.put("done", !entry.optBoolean("done"));
+        if (delete) {
+            if (isPersonal(note, note.account, note.ownerId)) {
+                NabdhAiNoteIndex.clear(context, note.account, note.ownerId);
+            }
+            entries.remove(index);
+        } else entry.put("done", !entry.optBoolean("done"));
         write(context, entries);
     }
 
@@ -394,6 +453,10 @@ public final class NabdhWorkspace {
     }
 
     private static boolean visible(BaseFragment fragment, Note note) {
+        if (PERSONAL.equals(note.source)) {
+            return fragment != null && isPersonal(note, fragment.getCurrentAccount(),
+                    fragment.getUserConfig().getClientUserId());
+        }
         return note.account < 0 || (fragment != null && note.ownerId != 0
                 && note.account == fragment.getCurrentAccount()
                 && note.ownerId == fragment.getUserConfig().getClientUserId()

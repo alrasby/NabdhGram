@@ -1,5 +1,12 @@
 # Project state — 2026-11-30
 
+## v1.5 sixth roadmap batch
+
+- NabdhAI V1 adds account-owned personal notes and tasks in Message Workspace. Indexed notes require explicit independent authorship confirmation. Existing manual drafts and Telegram-linked notes never enter the personal index.
+- Notes use isolated local inference with a separate output-language setting, exact quotation checks for proposed tasks and decisions, and review before creating an undated, unassigned task. Summaries and rewrites are review-only.
+- Optional multilingual search uses the pinned Apache-2.0 DistilUSE v2 encoder with SHA-256-verified user imports and CPU ONNX Runtime in the AI process. The account-local AES-GCM index is invalidated on note changes, reset or logout. Keyword search is available without model setup.
+- Source validation and the host retrieval smoke evaluation are independent of the combined Android build. Device, offline inference, per-language generation quality, performance and signed-build acceptance remain open. See [NabdhAI V1 acceptance](docs/NABDH_AI_V1_ACCEPTANCE.md).
+
 ## v1.5 fifth roadmap batch
 
 - Based on draft #140. Voice Clarity adds a voice-specific speed preset and an optional low-frequency cut on supported Android audio sessions, alongside the existing gain option.

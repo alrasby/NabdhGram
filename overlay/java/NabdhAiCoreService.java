@@ -11,7 +11,9 @@ import android.os.Looper;
 import android.os.Message;
 import android.os.Messenger;
 import com.google.mlkit.genai.common.FeatureStatus;
+import org.telegram.ui.Components.NabdhAiEmbeddingModel;
 import org.telegram.ui.Components.NabdhAiGemmaProvider;
+import org.telegram.ui.Components.NabdhAiNoteLogic;
 import org.telegram.ui.Components.NabdhAiNanoProvider;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -23,15 +25,30 @@ import java.util.concurrent.atomic.AtomicBoolean;
  */
 public final class NabdhAiCoreService extends Service {
     public static final int STATUS = 1, INFER = 2, RESPONSE = 3, DOWNLOAD_NANO = 4, CHAT = 5;
+    public static final int PERSONAL_NOTE = 6, EMBED_NOTES = 7, CANCEL = 8;
+    public static final String VECTOR = "vector", INPUTS = "inputs", MODE = "mode", LANGUAGE = "language";
     public static final String TEXT = "text", PROVIDER = "provider", ERROR = "error";
     public static final String NANO_CAN_DOWNLOAD = "nano_can_download";
     public static final String NANO_DIAGNOSTIC = "nano_diagnostic";
     private final ExecutorService serial = Executors.newSingleThreadExecutor();
     private final AtomicBoolean busy = new AtomicBoolean(false);
+    private volatile Thread worker;
+    private volatile boolean cancelled;
+    private IBinder activeClient;
+
     private final Messenger incoming = new Messenger(new Handler(Looper.getMainLooper()) {
         @Override public void handleMessage(Message request) {
+            if (request.what == CANCEL) {
+                if (request.replyTo != null && request.replyTo.getBinder().equals(activeClient)) {
+                    cancelled = true;
+                    Thread running = worker;
+                    if (running != null) running.interrupt();
+                }
+                return;
+            }
             if (request.what != STATUS && request.what != INFER &&
-                    request.what != DOWNLOAD_NANO && request.what != CHAT) {
+                    request.what != DOWNLOAD_NANO && request.what != CHAT
+                    && request.what != PERSONAL_NOTE && request.what != EMBED_NOTES) {
                 super.handleMessage(request);
                 return;
             }
@@ -44,12 +61,25 @@ public final class NabdhAiCoreService extends Service {
                 send(response, "", "none", "Select 1–4000 characters for on-device processing");
                 return;
             }
+            if ((request.what == PERSONAL_NOTE || request.what == EMBED_NOTES)
+                    && Build.VERSION.SDK_INT < 26) {
+                send(response, "", "none", "UNSUPPORTED");
+                return;
+            }
             if (!busy.compareAndSet(false, true)) {
                 send(response, "", "none", "Another local request is running");
                 return;
             }
+            cancelled = false;
+            activeClient = response.getBinder();
             serial.execute(() -> {
+                worker = Thread.currentThread();
                 try {
+                    if (cancelled) return;
+                    if (request.what == EMBED_NOTES) {
+                        embed(response, request.getData().getStringArrayList(INPUTS));
+                        return;
+                    }
                     final int nanoStatus = Build.VERSION.SDK_INT >= 26
                             ? NabdhAiNanoProvider.status() : FeatureStatus.UNAVAILABLE;
                     final boolean nano = nanoStatus == FeatureStatus.AVAILABLE;
@@ -108,6 +138,21 @@ public final class NabdhAiCoreService extends Service {
                                 nanoStatus);
                         return;
                     }
+                    if (request.what == PERSONAL_NOTE) {
+                        if (input.trim().isEmpty() || input.length() > 1600) {
+                            send(response, "", "none", "INVALID_NOTE");
+                            return;
+                        }
+                        NabdhAiNoteLogic.Task mode = NabdhAiNoteLogic.Task.valueOf(
+                                request.getData().getString(MODE, ""));
+                        NabdhAiNoteLogic.Language language = NabdhAiNoteLogic.Language.valueOf(
+                                request.getData().getString(LANGUAGE, ""));
+                        String localPrompt = NabdhAiNoteLogic.prompt(mode, language, input);
+                        String result = nano ? NabdhAiNanoProvider.infer(localPrompt)
+                                : NabdhAiGemmaProvider.infer(NabdhAiCoreService.this, localPrompt);
+                        if (!cancelled) send(response, result, selected, "");
+                        return;
+                    }
                     // No two model clients coexist: Nano closes before Gemma fallback.
                     String prompt = request.what == CHAT ?
                             "You are NabdhAI, a concise offline assistant. This is "
@@ -138,13 +183,42 @@ public final class NabdhAiCoreService extends Service {
                     send(response, output, selected, "");
                 } catch (Throwable failure) {
                     // No user input or full exception trace enters Telegram logs.
-                    send(response, "", "none", "Local inference failed; original Telegram remains available");
+                    if (!cancelled) send(response, "", "none", "Local inference failed; original Telegram remains available");
                 } finally {
+                    worker = null;
+                    Thread.interrupted();
                     busy.set(false);
                 }
             });
         }
     });
+    private void embed(Messenger recipient, java.util.List<String> input) throws Exception {
+        if (input == null || input.isEmpty() || input.size() > 40) {
+            send(recipient, "", "none", "INVALID_NOTE");
+            return;
+        }
+        for (String text : input) {
+            if (text == null || text.trim().isEmpty() || text.length() > 1600) {
+                send(recipient, "", "none", "INVALID_NOTE");
+                return;
+            }
+        }
+        float[] vector = new float[input.size() * NabdhAiNoteLogic.DIMENSIONS];
+        try (NabdhAiEmbeddingModel model = new NabdhAiEmbeddingModel(this)) {
+            for (int i = 0; i < input.size(); i++) {
+                if (cancelled) return;
+                float[] embedding = model.embed(input.get(i));
+                System.arraycopy(embedding, 0, vector, i * embedding.length, embedding.length);
+            }
+        }
+        if (cancelled) return;
+        Message reply = Message.obtain(null, RESPONSE);
+        Bundle data = new Bundle();
+        data.putFloatArray(VECTOR, vector);
+        reply.setData(data);
+        try { recipient.send(reply); } catch (android.os.RemoteException ignored) { }
+    }
+
     private static void send(Messenger recipient, String value, String engine, String error) {
         sendNano(recipient, value, engine, error, Integer.MIN_VALUE);
     }
