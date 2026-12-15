@@ -41,8 +41,7 @@ assert "values-v31/styles.xml" in splash_patch, "Android 12 startup theme not pa
 assert 'values-night/styles.xml' in splash_patch and 'night.count(old_splash)' in splash_patch, "Night mode can still select the original Telegram logo"
 assert 'check-packaged-splash.py "$APK" apk-resources.txt apk-manifest-tree.txt' in workflow, "No mandatory FINAL APK resource variant check"
 bio_overlay = (ROOT / "scripts/apply-nabdh-profile-bio-glass.py").read_text(encoding="utf-8")
-assert 'nabdhProfileGlass' in bio_overlay and 'if (!nabdhProfileGlass && viewAlpha > 0)' in bio_overlay, "White bio shadow can reappear under Glass card"
-assert 'aboutLinkCell.nabdhSetProfileGlass(true);' in bio_overlay, "Native profile bio opt-in to white-shadow suppression missing"
+assert "aboutLinkCell.nabdhApplyProfileGlassRipple();" in bio_overlay, "Native profile bio Glass ripple missing"
 assert "apply-nabdh-profile-bio-glass.py Telegram-upstream" in workflow, "Bio Glass correction missing from native build"
 assert workflow.index("apply-glass-settings-surfaces.py Telegram-upstream") < workflow.index("apply-nabdh-profile-bio-glass.py Telegram-upstream") < workflow.index("check-glass-overlay.py Telegram-upstream"), "Profile white-shadow fix must execute after all Glass surfaces and before smoke checks"
 
@@ -144,8 +143,8 @@ assert all(name in native_surfaces for name in ("NotificationsSettingsActivity.j
 assert "getColor(Theme.key_windowBackgroundWhiteBlueText)" in native_surfaces, "Theme-independent settings border"
 assert "onDrawOver" in native_surfaces and "isSettingRow" in native_surfaces, "Settings decoration must exclude non-row views"
 diagnostic_icons = (ROOT / "scripts/apply-glass-diagnostic-icons.py").read_text(encoding="utf-8")
-assert '"header": (' in diagnostic_icons and "'0, getString(R.string.HeaderSettings)))'" in diagnostic_icons, "Experimental Header row lacks its native vector icon"
-assert 'R.drawable.nabdh_settings_header, getString(R.string.HeaderSettings)))' in diagnostic_icons, "Header icon not bound to its original action"
+assert '"header": (' in diagnostic_icons and "ID_HEADER_SETTINGS" in diagnostic_icons, "Experimental Header row lacks its native vector icon"
+assert '("ID_HEADER_SETTINGS", "HeaderSettings", "header",' in diagnostic_icons, "Header icon not bound to its original action"
 assert len([label for label in ('"video":', '"mic":', '"header":', '"logs":', '"history":', '"trash":') if label in diagnostic_icons]) == 6, "Experimental and Debug icons incomplete"
 assert "apply-glass-diagnostic-icons.py Telegram-upstream" in workflow, "Header icon not applied during pinned build"
 assert "newCardBackground()" in native_surfaces and "makeRippleMask()" in native_surfaces, "Theme-aware card background and clipped ripple must be shared"

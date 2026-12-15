@@ -109,4 +109,4 @@ for lang, old, new in (
     if s.count(old) != 1:
         raise SystemExit(f"Appearance description missing in {lang}")
     p.write_text(s.replace(old, new, 1), encoding="utf-8")
-print("Localized NabdhGram pages, section labels and Experimental heading.")
+print("Localized NabdhGram pages and section labels.")

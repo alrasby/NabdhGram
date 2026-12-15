@@ -25,9 +25,15 @@ gradle = once(gradle, "com.google.guava:guava:31.1-android", "com.google.guava:g
 build.write_text(gradle, encoding="utf-8")
 
 dictation = root / "TMessagesProj/jni/tinyasr_jni.c"
-source = once(dictation.read_text(encoding="utf-8"),
-    '"op_open_file %s: %d", path, error', '"Could not open Opus audio (%d)", error',
-    "omit local audio paths from production logs")
+source = dictation.read_text(encoding="utf-8")
+source = once(source,
+    '"fopen %s failed (errno %d)", path, err[1]',
+    '"Could not open Opus audio (errno %d)", err[1]',
+    "omit audio path from file-open errors")
+source = once(source,
+    '"op_open_memory %s (%ld B): %d (errno %d)", path, file_len, error, err[1]',
+    '"Could not decode Opus audio: %d (errno %d)", error, err[1]',
+    "omit audio path from decoder errors")
 dictation.write_text(source, encoding="utf-8")
 
 # Recent Android Guava no longer brings jsr305 onto the Java classpath.
@@ -165,27 +171,19 @@ s = once(s,
         unregisterReceiver(headsetPlugReceiver);''',
 "service cleanup")
 s = once(s,
-'''            audioManager.unregisterRemoteControlClient(remoteControlClient);
-        }
-        if (mediaSession != null) {
-            mediaSession.setCallback(null);
-            mediaSession.setActive(false);
-        }''',
-'''            audioManager.unregisterRemoteControlClient(remoteControlClient);
-            // Paired with the registerMediaButtonEventReceiver in onStartCommand.
+    "            audioManager.unregisterRemoteControlClient(remoteControlClient);",
+    """            audioManager.unregisterRemoteControlClient(remoteControlClient);
             try {
                 audioManager.unregisterMediaButtonEventReceiver(
                         new ComponentName(getApplicationContext(), MusicPlayerReceiver.class.getName()));
             } catch (RuntimeException ignored) {
                 // Some OEM audio services unregister the receiver internally.
             }
-            remoteControlClient = null;
-        }
-        if (mediaSession != null) {
-            mediaSession.setActive(false);
-            mediaSession.setCallback(null);
-            mediaSession.release();
-            mediaSession = null;
+            remoteControlClient = null;""",
+    "release legacy remote controls")
+s = once(s,
+    "            mediaSession.setActive(false);\n        }",
+    """            mediaSession.setActive(false);
         }
         if (imageReceiver != null) {
             imageReceiver.setImageBitmap((BitmapDrawable) null);
@@ -194,8 +192,8 @@ s = once(s,
         if (albumArtPlaceholder != null) {
             albumArtPlaceholder.recycle();
             albumArtPlaceholder = null;
-        }''',
-"service audio/session/image cleanup")
+        }""",
+    "clear service-owned artwork while retaining Telegram's shared media session")
 # Media-button PendingIntent remains MUTABLE, because Android fills key events.
 # Action buttons and artwork notifications need no fill-in and must be immutable.
 button_actions = ("NOTIFY_PREVIOUS", "NOTIFY_CLOSE", "NOTIFY_PAUSE",
