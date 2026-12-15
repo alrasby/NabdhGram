@@ -3,6 +3,7 @@ set -Eeuo pipefail
 trap 'printf "Signed APK smoke test failed at line %s\n" "$LINENO" >&2' ERR
 
 apk=$1
+script_root="$(cd "$(dirname "$0")" && pwd)"
 package=net.nabdhserv.nabdhgram
 camera=android.permission.CAMERA
 baseline=upgrade-baseline/verified.apk
@@ -50,9 +51,13 @@ exercise() {
   component=$(adb shell cmd package resolve-activity --brief \
     -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p "$package" | tr -d '\r' | tail -n 1)
   [[ "$component" == "$package/"* ]]
-  adb shell am force-stop "$package"
-  launch "$label-cold"
-  sleep 10
+  local startup
+  for startup in 1 2 3; do
+    adb shell am force-stop "$package"
+    launch "$label-cold-$startup"
+    sleep 2
+  done
+  sleep 8
   measure "$label-idle"
   for i in $(seq 1 12); do
     adb shell input keyevent KEYCODE_HOME
@@ -122,5 +127,8 @@ adb logcat -d -b system -s ActivityManager > "$out/activity-manager.txt"
 if grep -Fq "Process: $package" "$out/crash.txt" || grep -Fq "ANR in $package" "$out/activity-manager.txt"; then
   echo 'Signed APK smoke detected a crash or ANR' >&2
   exit 1
+fi
+if [[ -f "$baseline" ]]; then
+  python3 "$script_root/check-signed-android-performance.py" "$out"
 fi
 echo "SIGNED_SMOKE_PASS: APK installation, launcher, lifecycle, offline/reconnect and permission state" | tee "$out/result.txt"

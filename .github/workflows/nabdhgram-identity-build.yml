@@ -34,6 +34,10 @@ on:
         type: boolean
         required: false
         default: false
+      direct_candidate_only:
+        description: 'Build and verify the signed direct APK without producing a Play bundle'
+        type: boolean
+        default: false
       play_review_demo:
         description: 'Include the offline welcome demo in the signed Play bundle'
         type: boolean
@@ -117,6 +121,8 @@ jobs:
         env:
           ANDROID_VALIDATION_RUN: ${{ inputs.android_validation_run }}
           RELEASE_MODE: ${{ inputs.release_mode }}
+          DIRECT_CANDIDATE_ONLY: ${{ inputs.direct_candidate_only }}
+          PLAY_REVIEW_DEMO: ${{ inputs.play_review_demo }}
           SOURCE_PREFLIGHT: ${{ inputs.source_preflight_only }}
           INTERNAL_PHONE_BUILD: ${{ inputs.internal_phone_build }}
         run: |
@@ -130,6 +136,10 @@ jobs:
           fi
           if [[ "$RELEASE_MODE" == true ]]; then
             test "$PUBLISH_APK" = true
+          fi
+          if [[ "$DIRECT_CANDIDATE_ONLY" == true ]]; then
+            test "$RELEASE_MODE" = true
+            test "$PLAY_REVIEW_DEMO" != true
           fi
           if [[ "$PUBLISH_APK" == true ]]; then
             test "$GITHUB_EVENT_NAME" = workflow_dispatch
@@ -1273,7 +1283,7 @@ jobs:
           echo "path=$published_apk" >> "$GITHUB_OUTPUT"
 
       - name: Build owner-signed Android App Bundle for Google Play testing
-        if: ${{ inputs.release_mode && steps.compile.outcome == 'success' }}
+        if: ${{ inputs.release_mode && !inputs.direct_candidate_only && steps.compile.outcome == 'success' }}
         working-directory: Telegram-upstream
         shell: bash
         run: |
@@ -1281,7 +1291,7 @@ jobs:
           ./gradlew :TMessagesProj_App:bundleBundleAfatRelease --no-daemon --stacktrace 2>&1 | tee ../nabdhgram-play-bundle-build.log
 
       - name: Validate and preserve Play upload AAB
-        if: ${{ inputs.release_mode && steps.compile.outcome == 'success' }}
+        if: ${{ inputs.release_mode && !inputs.direct_candidate_only && steps.compile.outcome == 'success' }}
         shell: bash
         env:
           NABDH_RELEASE_CERT_SHA256: ${{ secrets.NABDH_RELEASE_CERT_SHA256 }}
@@ -1303,7 +1313,7 @@ jobs:
           echo "Google Play testing upload: owner-signed nabdhgram-play-internal.aab" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload verified Google Play internal-test AAB
-        if: ${{ inputs.release_mode && steps.compile.outcome == 'success' }}
+        if: ${{ inputs.release_mode && !inputs.direct_candidate_only && steps.compile.outcome == 'success' }}
         uses: actions/upload-artifact@v4
         with:
           name: nabdhgram-owner-signed-google-play-aab

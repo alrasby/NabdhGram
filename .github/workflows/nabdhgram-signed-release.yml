@@ -47,6 +47,9 @@ jobs:
         env:
           EXPECTED_SHA: ${{ inputs.expected_sha }}
           CANDIDATE_ONLY: ${{ inputs.candidate_only }}
+          PLAY_REVIEW_DEMO: ${{ inputs.play_review_demo }}
+          UPGRADE_BASELINE_RUN: ${{ inputs.upgrade_baseline_run }}
+          UPGRADE_BASELINE_SHA: ${{ inputs.upgrade_baseline_sha256 }}
         run: |
           set -euo pipefail
           if [[ -n "$EXPECTED_SHA" ]]; then
@@ -54,6 +57,9 @@ jobs:
               { echo "::error::Approved revision is no longer main; request again"; exit 1; }
           fi
           if [[ "$CANDIDATE_ONLY" == true ]]; then
+            [[ "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ && "$PLAY_REVIEW_DEMO" != true &&
+               "$UPGRADE_BASELINE_RUN" =~ ^[0-9]+$ && "$UPGRADE_BASELINE_SHA" =~ ^[a-f0-9]{64}$ ]] ||
+              { echo "::error::Phone candidates require an exact main revision and a verified upgrade baseline"; exit 1; }
             echo "Signed device-test candidate only — real-device upgrade/visual acceptance pending; not approved for public distribution." >> "$GITHUB_STEP_SUMMARY"
           else
             echo "Owner-signed artifacts — verify real-device QA before distribution." >> "$GITHUB_STEP_SUMMARY"
@@ -73,6 +79,7 @@ jobs:
     uses: ./.github/workflows/nabdhgram-identity-build.yml
     with:
       release_mode: true
+      direct_candidate_only: ${{ inputs.candidate_only }}
       play_review_demo: ${{ inputs.play_review_demo }}
       publish_artifacts: true
       upgrade_baseline_run: ${{ inputs.upgrade_baseline_run }}

@@ -1,5 +1,11 @@
 # Project state — 2026-11-30
 
+## v1.5 seventh roadmap batch
+
+- One direct phone-test candidate combines the batch-one/two main baseline and the stacked changes through batch six. The original batch drafts and unrelated translation and Play reviewer drafts remain independently reviewable.
+- Candidate version is Telegram Android 13.4.6 / direct 74239. The prior 74229 signing run stopped before APK upload. Compare same-emulator cold start and process memory against signed 74219, and verify upgrade, clean install, permissions, offline/reconnect, lifecycle and signature on the exact candidate.
+- The candidate workflow requires the approved main revision and the verified previous APK checksum. It produces the direct APK only. Real-device transfer, voice, multiple-account visibility and AI language/runtime acceptance still precede stable distribution.
+
 ## v1.5 sixth roadmap batch
 
 - NabdhAI V1 adds account-owned personal notes and tasks in Message Workspace. Indexed notes require explicit independent authorship confirmation. Existing manual drafts and Telegram-linked notes never enter the personal index.

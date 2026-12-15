@@ -30,6 +30,7 @@ jobs:
           bash scripts/device-smoke-check.sh --help >/dev/null
           bash -n scripts/test-device-smoke.sh
           bash scripts/test-device-smoke.sh
+          python3 scripts/check-signed-android-performance.py --self-test
       - name: Validate all Python overlay scripts before Android checkout
         shell: bash
         run: |
