@@ -89,7 +89,7 @@ public final class NabdhSwipeReminder extends BroadcastReceiver {
         SharedPreferences.Editor edit = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
                 .putLong(key, when).putLong(key + ":owner", ownerId)
                 .putInt(key + ":message", messageId).putInt(key + ":repeat", recurrence)
-                .remove(key + ":fired");
+                .remove(key + ":fired").remove(key + ":resume");
         try {
             if (!arm(context, account, dialogId, when)) return false;
             edit.apply();
@@ -114,7 +114,7 @@ public final class NabdhSwipeReminder extends BroadcastReceiver {
     private static void clear(Context context, String key) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
                 .remove(key).remove(key + ":owner").remove(key + ":message")
-                .remove(key + ":repeat").remove(key + ":fired").apply();
+                .remove(key + ":repeat").remove(key + ":fired").remove(key + ":resume").apply();
     }
 
     private static Uri identity(int account, long dialogId) {
@@ -184,6 +184,7 @@ public final class NabdhSwipeReminder extends BroadcastReceiver {
             if (UserConfig.getInstance(account).getClientUserId() != ownerId
                     || NabdhChatLock.isLocked(context, account, dialogId)) return;
             if (schedule(context, account, ownerId, dialogId, messageId, now + SNOOZE_DELAY, recurrence)) {
+                if (recurrence != ONCE && when > now) prefs.edit().putLong(key + ":resume", when).apply();
                 NotificationManager notifications = context.getSystemService(NotificationManager.class);
                 if (notifications != null) notifications.cancel(identity(account, dialogId).toString(), 1);
             }
@@ -201,8 +202,9 @@ public final class NabdhSwipeReminder extends BroadcastReceiver {
                 return;
             }
         }
-        long next = NabdhReminderCadence.next(when, now, recurrence);
-        SharedPreferences.Editor edit = prefs.edit().putLong(key + ":fired", when);
+        long resume = prefs.getLong(key + ":resume", 0L);
+        long next = resume > now ? resume : NabdhReminderCadence.next(resume > 0L ? resume : when, now, recurrence);
+        SharedPreferences.Editor edit = prefs.edit().putLong(key + ":fired", when).remove(key + ":resume");
         if (next == 0L || !arm(context, account, dialogId, next)) edit.remove(key);
         else edit.putLong(key, next);
         edit.apply();

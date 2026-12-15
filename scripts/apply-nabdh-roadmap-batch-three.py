@@ -48,6 +48,7 @@ strings = {
     "NabdhReminderEmpty": ("No active reminders in this account.", "لا توجد تذكيرات نشطة في هذا الحساب."),
     "NabdhReminderOpen": ("Open source chat", "فتح المحادثة الأصلية"),
     "NabdhReminderSnooze": ("Snooze 15 minutes", "تأجيل ١٥ دقيقة"),
+    "NabdhReminderPostpone": ("Postpone by 15 minutes", "تأخير الموعد ١٥ دقيقة"),
     "NabdhReminderCancel": ("Cancel reminder", "إلغاء التذكير"),
     "NabdhReminderThirty": ("In 30 minutes", "بعد ٣٠ دقيقة"),
     "NabdhReminderTwoHours": ("In two hours", "بعد ساعتين"),

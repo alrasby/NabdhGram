@@ -91,7 +91,7 @@ public final class NabdhReminderCenter {
         Context context = page.getParentActivity();
         String[] options = {
                 text(page, R.string.NabdhReminderOpen),
-                text(page, R.string.NabdhReminderSnooze),
+                text(page, R.string.NabdhReminderPostpone),
                 LocaleController.getString(R.string.Edit),
                 text(page, R.string.NabdhReminderCancel)
         };
@@ -102,7 +102,7 @@ public final class NabdhReminderCenter {
                             switch (i) {
                                 case 0 -> NabdhMessageTools.openMessage(page, entry.dialogId(), entry.messageId());
                                 case 1 -> save(page, account, owner, entry.dialogId(), entry.messageId(),
-                                        System.currentTimeMillis() + 15 * MINUTE, entry.recurrence());
+                                        Math.max(entry.when(), System.currentTimeMillis()) + 15 * MINUTE, entry.recurrence());
                                 case 2 -> chooseTime(page, entry.dialogId(), entry.messageId(), entry.recurrence());
                                 case 3 -> cancel(page, account, owner, entry.dialogId());
                             }
