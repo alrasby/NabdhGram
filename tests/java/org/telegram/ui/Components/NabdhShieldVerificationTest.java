@@ -60,6 +60,23 @@ public final class NabdhShieldVerificationTest {
         check("ZIP".equals(NabdhFileGuard.signature(zip)), "zip-magic");
         check("ELF".equals(NabdhFileGuard.signature(elf)), "elf-magic");
         check("MZ".equals(NabdhFileGuard.signature(exe)), "exe-magic");
+        check(NabdhV1Engine.displayedDestinationMismatch("https://www.example.com/", "https://example.org"),
+                "displayed link has a different destination");
+        check(!NabdhV1Engine.displayedDestinationMismatch("https://www.Example.com./", "https://example.com"),
+                "canonical spelling of the same host");
+        check(!NabdhV1Engine.displayedDestinationMismatch("View document", "https://example.com"),
+                "ordinary non-domain link label");
+        String sha = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
+        NabdhFileGuard.LocalInspection selected = NabdhFileGuard.inspectSelectedStream(
+                "sample.txt", "text/plain", new java.io.ByteArrayInputStream(new byte[]{'a', 'b', 'c'}), false);
+        check(NabdhFileGuard.matchesSha256(" " + sha.toUpperCase(java.util.Locale.ROOT) + " ", selected.sha256()),
+                "checksum reflects all bytes in a short stream");
+        check(!NabdhFileGuard.matchesSha256(sha.substring(1), selected.sha256()), "truncated reference rejected");
+        check(NabdhFileGuard.shouldWarn("report.pdf.exe", null, new byte[]{1}), "disguised executable name");
+        check(NabdhFileGuard.shouldWarn("report\u202egnp.exe", null, new byte[]{1}), "bidirectional filename mask");
+        check(!NabdhFileGuard.shouldWarn("archive.tar.gz", null, new byte[]{1}), "normal compound extension");
+        check(!NabdhFileGuard.inspect("sample.pdf", "application/pdf", new byte[]{1}, false).contains("⚠"),
+                "unrecognized content is inconclusive");
         check("UNKNOWN".equals(NabdhFileGuard.signature(new byte[0])), "empty-magic");
         contains(NabdhFileGuard.inspect("invoice.pdf", "application/pdf", zip, false),
                 "does not match", "zip-masked-pdf");

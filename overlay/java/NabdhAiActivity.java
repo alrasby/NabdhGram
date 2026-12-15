@@ -212,8 +212,8 @@ public final class NabdhAiActivity extends Activity {
         screen.addView(privacy);
         textInput = new EditText(this);
         org.telegram.ui.Components.NabdhToolUi.styleInput(this, textInput);
-        textInput.setHint(local("Paste only the text you want to analyze",
-                "الصق فقط النص الذي ترغب في تحليله"));
+        textInput.setHint(local("Enter personal text you authored independently of Telegram",
+                "أدخل نصًا شخصيًا ألّفته بصورة مستقلة عن تيليجرام"));
         textInput.setTextColor(org.telegram.ui.ActionBar.Theme.getColor(
                 org.telegram.ui.ActionBar.Theme.key_windowBackgroundWhiteBlackText));
         textInput.setHintTextColor(org.telegram.ui.ActionBar.Theme.getColor(
@@ -228,8 +228,14 @@ public final class NabdhAiActivity extends Activity {
                 state.setText(local("Provide 1–4000 characters",
                         "أدخل نصًا بين حرف واحد و4000 حرف")); return;
             }
-            state.setText(local("Running local inference...", "جارٍ تنفيذ الاستنتاج المحلي..."));
-            request(NabdhAiCoreService.INFER, text);
+            new org.telegram.ui.ActionBar.AlertDialog.Builder(this)
+                    .setMessage(local("Confirm that you authored this text independently of Telegram.",
+                            "أكّد أنك ألّفت النص بصورة مستقلة عن تيليجرام."))
+                    .setNegativeButton(local("Cancel", "إلغاء"), null)
+                    .setPositiveButton(local("Confirm and analyze", "التأكيد والتحليل"), (dialog, which) -> {
+                        state.setText(local("Running local inference...", "جارٍ تنفيذ الاستنتاج المحلي..."));
+                        request(NabdhAiCoreService.INFER, text);
+                    }).show();
         }));
         screen.addView(action(local("Check automatically selected engine",
                 "فحص المحرك المحدد تلقائيًا"), () -> {

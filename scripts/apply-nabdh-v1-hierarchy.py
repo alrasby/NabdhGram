@@ -259,8 +259,7 @@ methods = r'''    private int nabdhCategoryDescription() {
                 new NabdhGramFeatureCategoryActivity(titleRes, descriptionRes, id)));
     }
 
-    // Explicit ACTION_OPEN_DOCUMENT: read first 16 bytes only, with the user's
-    // chosen URI grant. Never copy chosen files or upload them for scanning.
+    // Inspect the header and compute a bounded checksum for a user-selected URI.
     private boolean nabdhFileInspectionPending;
 
     private void nabdhPickFile() {
@@ -288,7 +287,8 @@ methods = r'''    private int nabdhCategoryDescription() {
         android.net.Uri uri = data.getData();
         boolean arabic = org.telegram.ui.Components.NabdhMessageTools.isArabic();
         org.telegram.messenger.DispatchQueuePoolBackground.execute(() -> {
-            String result = nabdhInspectSelectedFile(resolver, uri, arabic);
+            org.telegram.ui.Components.NabdhFileGuard.LocalInspection result =
+                    nabdhInspectSelectedFile(resolver, uri, arabic);
             org.telegram.messenger.AndroidUtilities.runOnUIThread(() -> {
                 nabdhFileInspectionPending = false;
                 Context context = getParentActivity();
@@ -299,17 +299,56 @@ methods = r'''    private int nabdhCategoryDescription() {
                             android.widget.Toast.LENGTH_LONG).show();
                     return;
                 }
-                showDialog(new org.telegram.ui.ActionBar.AlertDialog.Builder(context)
-                        .setTitle(nabdhText(context, R.string.NabdhHFiles))
-                        .setMessage(result)
-                        .setPositiveButton(nabdhText(context, R.string.NabdhV1Close), null)
-                        .create());
+                org.telegram.ui.ActionBar.AlertDialog.Builder builder =
+                        new org.telegram.ui.ActionBar.AlertDialog.Builder(context, getResourceProvider())
+                                .setTitle(nabdhText(context, R.string.NabdhHFiles))
+                                .setMessage(result.report())
+                                .setPositiveButton(nabdhText(context, R.string.NabdhV1Close), null);
+                if (result.sha256() != null) {
+                    builder.setNeutralButton(nabdhText(context, R.string.NabdhShieldCompareChecksum),
+                            (dialog, which) -> org.telegram.messenger.AndroidUtilities.runOnUIThread(
+                                    () -> nabdhCompareFileChecksum(result.sha256())));
+                }
+                showDialog(builder.create());
             });
         });
     }
 
-    private static String nabdhInspectSelectedFile(android.content.ContentResolver resolver,
-                                                   android.net.Uri uri, boolean arabic) {
+    private void nabdhCompareFileChecksum(String actual) {
+        Context context = getParentActivity();
+        if (context == null || isFinished || !isLastFragment()) return;
+        android.widget.EditText input = new android.widget.EditText(context);
+        input.setSingleLine(true);
+        input.setInputType(android.text.InputType.TYPE_CLASS_TEXT
+                | android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        input.setTextDirection(android.view.View.TEXT_DIRECTION_LTR);
+        input.setHint(nabdhText(context, R.string.NabdhShieldChecksumHint));
+        input.setTextColor(Theme.getColor(Theme.key_dialogTextBlack, getResourceProvider()));
+        input.setHintTextColor(Theme.getColor(Theme.key_dialogTextHint, getResourceProvider()));
+        showDialog(new org.telegram.ui.ActionBar.AlertDialog.Builder(context, getResourceProvider())
+                .setTitle(nabdhText(context, R.string.NabdhShieldCompareChecksum))
+                .setView(input)
+                .setNegativeButton(nabdhText(context, R.string.NabdhV1Cancel), null)
+                .setPositiveButton(nabdhText(context, R.string.NabdhShieldCompareChecksum), (dialog, which) -> {
+                    String expected = input.getText().toString();
+                    int result = !org.telegram.ui.Components.NabdhFileGuard.isSha256(expected)
+                            ? R.string.NabdhShieldChecksumInvalid
+                            : org.telegram.ui.Components.NabdhFileGuard.matchesSha256(expected, actual)
+                                    ? R.string.NabdhShieldChecksumMatch : R.string.NabdhShieldChecksumMismatch;
+                    org.telegram.messenger.AndroidUtilities.runOnUIThread(() -> {
+                        if (getParentActivity() != context || isFinished || !isLastFragment()) return;
+                        showDialog(new org.telegram.ui.ActionBar.AlertDialog.Builder(context, getResourceProvider())
+                                .setTitle(nabdhText(context, R.string.NabdhShieldCompareChecksum))
+                                .setMessage(nabdhText(context, result))
+                                .setPositiveButton(nabdhText(context, R.string.NabdhV1Close), null)
+                                .create());
+                    });
+                })
+                .create());
+    }
+
+    private static org.telegram.ui.Components.NabdhFileGuard.LocalInspection nabdhInspectSelectedFile(
+            android.content.ContentResolver resolver, android.net.Uri uri, boolean arabic) {
         String name = "";
         String mime = null;
         try (android.database.Cursor cursor = resolver.query(
@@ -328,8 +367,7 @@ methods = r'''    private int nabdhCategoryDescription() {
         }
         try (java.io.InputStream input = resolver.openInputStream(uri)) {
             if (input == null) return null;
-            return org.telegram.ui.Components.NabdhFileGuard.inspect(name, mime,
-                    org.telegram.ui.Components.NabdhFileGuard.readHeader(input), arabic);
+            return org.telegram.ui.Components.NabdhFileGuard.inspectSelectedStream(name, mime, input, arabic);
         } catch (java.io.IOException | RuntimeException error) {
             return null;
         }

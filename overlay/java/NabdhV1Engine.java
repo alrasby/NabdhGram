@@ -21,7 +21,13 @@ public final class NabdhV1Engine {
     private static final Pattern URL = Pattern.compile(
             "(?i)(?:https?://|www\\.)[^\\s<>\"'\\u0000-\\u001f]+");
     private static final Pattern DATE = Pattern.compile(
-            "\\b(?:20\\d{2}[-/]\\d{1,2}[-/]\\d{1,2}|\\d{1,2}[-/]\\d{1,2}[-/]\\d{2,4})\\b");
+            "(?iu)(?<![\\p{L}\\p{Nd}])(?:\\p{Nd}{4}[-/]\\p{Nd}{1,2}[-/]\\p{Nd}{1,2}"
+                    + "|\\p{Nd}{1,2}[-/]\\p{Nd}{1,2}[-/]\\p{Nd}{2,4}"
+                    + "|\\p{Nd}{1,2}\\s+(?:يناير|فبراير|مارس|أبريل|ابريل|مايو|يونيو|يوليو"
+                    + "|أغسطس|اغسطس|سبتمبر|أكتوبر|اكتوبر|نوفمبر|ديسمبر)(?:\\s+\\p{Nd}{4})?)"
+                    + "(?![\\p{L}\\p{Nd}])");
+    private static final Pattern FILE = Pattern.compile(
+            "(?iu)[^\\s<>]+\\.(?:pdf|docx?|xlsx?|pptx?|csv|zip|rar|txt|png|jpe?g|mp[34])(?:[\\p{Punct}؟،؛]|$|\\s)");
     private static final Pattern QUESTION = Pattern.compile(
             "(?iu)(?:[?؟]|\\b(?:what|when|why|where|how|which|should|can)\\b|(?:هل|متى|لماذا|كيف|أين|وين|كم|ماذا))");
     private static final Pattern TASK = Pattern.compile(
@@ -97,6 +103,8 @@ public final class NabdhV1Engine {
         if (count == 0) result.append("—\n");
         result.append('\n').append(lang(ar, "روابط ظاهرة:\n", "Visible links:\n"));
         extract(lines, URL, result, MAX_ITEMS);
+        result.append('\n').append(lang(ar, "ملفات مذكورة:\n", "File references:\n"));
+        extract(lines, FILE, result, MAX_ITEMS);
         return result.toString().trim();
     }
 
@@ -236,10 +244,38 @@ public final class NabdhV1Engine {
         return out.toString().trim();
     }
 
+    static boolean displayedDestinationMismatch(CharSequence shown, String actual) {
+        String visibleHost = previewHost(shown == null ? null : shown.toString().trim());
+        String actualHost = previewHost(actual);
+        return visibleHost != null && actualHost != null && !visibleHost.equals(actualHost);
+    }
+
+    private static String previewHost(String value) {
+        if (value == null || value.length() > MAX_INPUT || !URL.matcher(value).matches()) return null;
+        if (value.regionMatches(true, 0, "www.", 0, 4)) value = "https://" + value;
+        try {
+            URI uri = URI.create(value);
+            String host = uri.getHost();
+            if (host != null && host.startsWith("[")) return host.toLowerCase(Locale.ROOT);
+            if (host == null) host = uri.getRawAuthority();
+            if (host == null) return null;
+            String ascii = IDN.toASCII(host, IDN.USE_STD3_ASCII_RULES).toLowerCase(Locale.ROOT);
+            if (ascii.endsWith(".")) ascii = ascii.substring(0, ascii.length() - 1);
+            return ascii.startsWith("www.") ? ascii.substring(4) : ascii;
+        } catch (IllegalArgumentException invalid) {
+            return null;
+        }
+    }
+
     /** Rank cached excerpts with visible follow-up signals ahead of routine chatter. */
     static int digestPriority(CharSequence text, boolean mentioned) {
+        return digestPriority(text, mentioned, false);
+    }
+
+    static int digestPriority(CharSequence text, boolean mentioned, boolean reply) {
         String value = bounded(text);
-        if (mentioned) return 3;
+        if (mentioned) return 4;
+        if (reply) return 3;
         if (DECISION.matcher(value).find() || TASK.matcher(value).find()) return 2;
         if (DATE.matcher(value).find() || QUESTION.matcher(value).find()) return 1;
         return 0;

@@ -179,6 +179,16 @@ public final class NabdhAiChatActivity extends Activity {
             status.setText(local("Use 1–1500 characters", "أدخل نصًا بين حرف و1500 حرف"));
             return;
         }
+        new org.telegram.ui.ActionBar.AlertDialog.Builder(this)
+                .setMessage(local("Confirm that you authored this text independently of Telegram.",
+                        "أكّد أنك ألّفت النص بصورة مستقلة عن تيليجرام."))
+                .setNegativeButton(local("Cancel", "إلغاء"), null)
+                .setPositiveButton(local("Confirm and send", "التأكيد والإرسال"), (dialog, which) -> sendConfirmed(user))
+                .show();
+    }
+
+    private void sendConfirmed(String user) {
+        if (!bound || service == null || waiting || isFinishing()) return;
         final String prompt = history.toString() + "\nUser: " + user;
         Message task = Message.obtain(null, NabdhAiCoreService.CHAT);
         Bundle data = new Bundle();
