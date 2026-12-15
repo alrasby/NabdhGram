@@ -34,6 +34,11 @@ inject(sources / "messenger/UserConfig.java", marker, marker + """
         org.telegram.ui.Components.NabdhAiNoteIndex.clear(
                 ApplicationLoader.applicationContext, currentAccount, clientUserId);""")
 
+# ONNX Runtime 1.22.0 declares minSdk 24. Its only entry point is the
+# optional encoder request, which the service refuses below API 26.
+marker = 'com.google.mlkit.genai.common"/>'
+inject(root / "src/main/AndroidManifest.xml", marker, 'com.google.mlkit.genai.common,ai.onnxruntime"/>')
+
 marker = "    implementation 'com.google.mediapipe:tasks-genai:0.10.27'"
 inject(root / "build.gradle", marker, marker + """
     // Encoder assets are imported separately. CPU inference runs in :nabdh_ai.
