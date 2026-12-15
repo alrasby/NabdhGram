@@ -93,7 +93,7 @@ public final class NabdhWorkspace {
         return generator.generateKey();
     }
 
-    private static String encode(Context context, String plaintext) throws Exception {
+    private static String encode(String plaintext) throws Exception {
         Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
         cipher.init(Cipher.ENCRYPT_MODE, key());
         byte[] iv = cipher.getIV();
@@ -118,6 +118,14 @@ public final class NabdhWorkspace {
         return new String(cipher.doFinal(ciphertext), StandardCharsets.UTF_8);
     }
 
+    public static synchronized String sealLocalRecord(String text) throws Exception {
+        return encode(text);
+    }
+
+    public static synchronized String openLocalRecord(String envelope) throws Exception {
+        return decode(envelope);
+    }
+
     private static JSONArray readJson(Context context) throws Exception {
         SharedPreferences prefs = context.getSharedPreferences(FILE, Context.MODE_PRIVATE);
         String stored = prefs.getString(DATA, null);
@@ -126,7 +134,7 @@ public final class NabdhWorkspace {
     }
 
     private static void write(Context context, JSONArray notes) throws Exception {
-        String envelope = encode(context, notes.toString());
+        String envelope = encode(notes.toString());
         boolean saved = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
                 .edit().putString(DATA, envelope).commit();
         if (!saved) throw new java.io.IOException("Workspace persistence failed");

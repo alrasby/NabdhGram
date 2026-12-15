@@ -1,5 +1,20 @@
 # Project state — 2026-11-30
 
+## v1.5 second roadmap batch
+
+- Includes draft #136 at `53fa13ca4b61dc311fe9290f4fd4376ee9d44cca` on top of signed 13.4.6 / 74219. The first batch passed Foundation, pinned source and Android regression checks. This batch targets direct `74229` and Play `74231` for a later signed device-test candidate.
+- Download Center links to native pause/resume, priority ordering, history and storage. Adds category and MIME/name filtering and hides repeated references by Telegram document ID on request. The filter is display-only and does not remove downloaded files.
+- Smart Search keeps native chat/sender/date/document filters and adds Arabic-aware matching to local chat/contact/filename searches. File Finder starts in Telegram's global Files tab. In-chat message content search and the server query remain native. Semantic retrieval is outside this batch and still subject to compliance review.
+- Smart Contacts records favorites, categories and notes using encrypted local storage keyed to the Telegram account. Follow-up opens the contact's native chat. Native whole-chat translation stays available on eligible conversations when enabled.
+- Phone acceptance remains open for live whole-chat translation, the account-specific forward and reply flows, download priority and storage, local search and contact encryption.
+
+## v1.5 first roadmap batch
+
+- Base: signed direct APK 13.4.6 / 74219 at `c2b8f456bd224fd7167aee651f81a2f6801f8d87` (run 49480471664). The clean install and upgrade from 73769 passed on the emulator. Physical-device acceptance is open.
+- Add user-initiated Telegram draft translation with target language and review before draft replacement. Keep native message and conversation translation, language detection, and account eligibility. Drafts go only to Telegram after confirmation.
+- Add account-local Smart Replies with templates, categories, shortcut lookup and explicit draft insertion. Extend the native multi-recipient forward sheet with scheduled forwarding, caption hiding and new captions for eligible single photos authored by the sender. Preserve native protected-content, payment, topic and slow-mode checks. Other media and protected or ephemeral photos do not use the photo-copy path.
+- Android and two-account smoke testing remain acceptance gates for this batch. Offline translation is optional roadmap scope and is not part of this change.
+
 ## Telegram Android 13.4.6 direct APK upgrade
 
 - Baseline signed build #24 used Telegram 13.4.0 at `378037ad3c81fe838d8e16fbf3af0b4b58e9f0df`. Repin to upstream 13.4.6 / 7421 at `4a0740dc2a41e53bbb563eee9dafdcf3999bb8d7` for the next direct APK.

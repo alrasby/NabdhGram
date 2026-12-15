@@ -88,3 +88,12 @@ jobs:
           test -f docs/BUILD_SETUP.md
           test -f docs/UPSTREAM.md
           echo "Foundation source checks passed; Android compilation and device validation run separately."
+
+      - name: Test local Arabic search normalization
+        shell: bash
+        run: |
+          set -euo pipefail
+          tmpdir="$(mktemp -d)"
+          trap 'rm -rf "$tmpdir"' EXIT
+          javac -encoding UTF-8 -d "$tmpdir" overlay/java/NabdhSearchText.java tests/java/org/telegram/messenger/NabdhSearchTextTest.java
+          java -cp "$tmpdir" org.telegram.messenger.NabdhSearchTextTest

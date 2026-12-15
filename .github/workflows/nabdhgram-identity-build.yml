@@ -609,6 +609,18 @@ jobs:
           python3 -m py_compile nabdhgram/scripts/apply-nabdh-message-scheduler.py
           python3 nabdhgram/scripts/apply-nabdh-message-scheduler.py Telegram-upstream
 
+      - name: Apply first v1.5 roadmap batch
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 nabdhgram/scripts/apply-nabdh-roadmap-batch-one.py Telegram-upstream
+
+      - name: Apply second v1.5 roadmap batch
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 nabdhgram/scripts/apply-nabdh-roadmap-batch-two.py Telegram-upstream
+
       - name: Install NabdhGram appearance and licensed original icon variants
         shell: bash
         run: |
