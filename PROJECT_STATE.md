@@ -1,5 +1,12 @@
 # Project state — 2026-11-30
 
+## v1.5 first roadmap batch
+
+- Base: signed direct APK 13.4.6 / 74219 at `c2b8f456bd224fd7167aee651f81a2f6801f8d87` (run 49480471664). The clean install and upgrade from 73769 passed on the emulator. Physical-device acceptance is open.
+- Add user-initiated Telegram draft translation with target language and review before draft replacement. Keep native message and conversation translation, language detection, and account eligibility. Drafts go only to Telegram after confirmation.
+- Add account-local Smart Replies with templates, categories, shortcut lookup and explicit draft insertion. Extend the native multi-recipient forward sheet with scheduled forwarding, caption hiding and new captions for eligible single photos authored by the sender. Preserve native protected-content, payment, topic and slow-mode checks. Other media and protected or ephemeral photos do not use the photo-copy path.
+- Android and two-account smoke testing remain acceptance gates for this batch. Offline translation is optional roadmap scope and is not part of this change.
+
 ## Telegram Android 13.4.6 direct APK upgrade
 
 - Baseline signed build #24 used Telegram 13.4.0 at `378037ad3c81fe838d8e16fbf3af0b4b58e9f0df`. Repin to upstream 13.4.6 / 7421 at `4a0740dc2a41e53bbb563eee9dafdcf3999bb8d7` for the next direct APK.

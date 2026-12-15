@@ -1,0 +1,244 @@
+#!/usr/bin/env python3
+"""Integrate the first v1.5 batch with Telegram's composer and forward sheet."""
+from pathlib import Path
+import sys
+from xml.sax.saxutils import escape
+
+root = Path(sys.argv[1]) / "TMessagesProj/src/main"
+ui = root / "java/org/telegram/ui"
+
+
+def replace_once(text, anchor, replacement):
+    if text.count(anchor) != 1:
+        raise SystemExit(f"Batch one upstream anchor changed: {anchor[:125]}")
+    return text.replace(anchor, replacement, 1)
+
+
+chat = ui / "ChatActivity.java"
+source = chat.read_text()
+anchor = "    private static final int NABDH_V1_MESSAGE_TOOLS = 11000;"
+source = replace_once(source, anchor, anchor + """
+    private static final int NABDH_TRANSLATE_DRAFT = 11001;
+    private static final int NABDH_QUICK_REPLIES = 11002;""")
+anchor = "                } else if (id == translate) {"
+source = replace_once(source, anchor, """                } else if (id == NABDH_TRANSLATE_DRAFT) {
+                    NabdhDraftTools.translate(ChatActivity.this);
+                } else if (id == NABDH_QUICK_REPLIES) {
+                    NabdhDraftTools.smartReplies(ChatActivity.this);
+""" + anchor)
+anchor = "            updateTranslateItemVisibility();\n            if (currentChat != null"
+source = replace_once(source, anchor, """            updateTranslateItemVisibility();
+            if (chatMode == MODE_DEFAULT && !isSecretChat()) {
+                headerItem.lazilyAddSubItem(NABDH_TRANSLATE_DRAFT, R.drawable.msg_translate,
+                        NabdhStrings.get(context, R.string.NabdhDraftTranslate));
+                headerItem.lazilyAddSubItem(NABDH_QUICK_REPLIES, R.drawable.msg_msgbubble3,
+                        NabdhStrings.get(context, R.string.NabdhQuickReplies));
+            }
+            if (currentChat != null""")
+anchor = "                public void onShowSubMenu() {\n                    updateScrimSourceBitmap();"
+source = replace_once(source, anchor, anchor + """
+                    if (chatMode == MODE_DEFAULT && !isSecretChat()) {
+                        boolean available = NabdhDraftTools.available(ChatActivity.this);
+                        headerItem.setSubItemShown(NABDH_TRANSLATE_DRAFT, available);
+                        headerItem.setSubItemShown(NABDH_QUICK_REPLIES, available);
+                    }""")
+chat.write_text(source)
+
+share = ui / "Components/ShareAlert.java"
+source = share.read_text()
+source = replace_once(source, "    private boolean showSendersName = true;",
+    """    private boolean showSendersName = true;
+    private boolean nabdhHideCaption;
+    private String nabdhPhotoCaption;""")
+source = replace_once(source, "showSendersNameView.setChecked(showSendersName = true);\n\n",
+    "showSendersNameView.setChecked(showSendersName);\n\n")
+anchor = "            setupThemedRadialSelectors(sendPopupLayout1, Theme.key_dialogButtonSelector, resourcesProvider);"
+source = replace_once(source, anchor, """
+            if (nabdhForwardAllowed() && sendingMessageObjects.stream().anyMatch(message -> message.caption != null)) {
+                ActionBarMenuSubItem caption = nabdhForwardOption(R.string.NabdhForwardHideCaption, 0);
+                caption.setChecked(nabdhHideCaption);
+                caption.setOnClickListener(v -> {
+                    nabdhHideCaption = !nabdhHideCaption;
+                    nabdhPhotoCaption = null;
+                    if (nabdhHideCaption) {
+                        showSendersName = false;
+                        showSendersNameView.setChecked(false);
+                        hideSendersNameView.setChecked(true);
+                    }
+                    caption.setChecked(nabdhHideCaption);
+                });
+                sendPopupLayout1.addView(caption, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48));
+            }
+            if (nabdhEditablePhoto() != null) {
+                ActionBarMenuSubItem edit = nabdhForwardOption(R.string.NabdhForwardEditCaption, 0);
+                edit.setOnClickListener(v -> {
+                    sendPopupWindow.dismiss();
+                    nabdhEditCaption();
+                });
+                sendPopupLayout1.addView(edit, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48));
+            }
+""" + anchor)
+source = replace_once(source, "                showSendersNameView.setChecked(showSendersName = true);",
+    """                showSendersNameView.setChecked(showSendersName = true);
+                nabdhHideCaption = false;
+                nabdhPhotoCaption = null;
+                sendPopupWindow.dismiss();""")
+anchor = "        setupThemedRadialSelectors(sendPopupLayout2, Theme.key_dialogButtonSelector, resourcesProvider);"
+source = replace_once(source, anchor, """        if (nabdhCanScheduleForward()) {
+            ActionBarMenuSubItem schedule = nabdhForwardOption(R.string.NabdhForwardSchedule, R.drawable.msg_calendar2);
+            schedule.setOnClickListener(v -> {
+                sendPopupWindow.dismiss();
+                AlertsCreator.createScheduleDatePickerDialog(getContext(), 0, (notify, date, repeat) -> {
+                    if (!isDismissed() && nabdhCanScheduleForward() && repeat == 0
+                            && date > ConnectionsManager.getInstance(currentAccount).getCurrentTime()) {
+                        nabdhSendInternal(notify, date);
+                    }
+                }, resourcesProvider);
+            });
+            sendPopupLayout2.addView(schedule, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48));
+        }
+""" + anchor)
+anchor = "    protected void sendInternal(boolean withSound) {"
+source = replace_once(source, anchor, """    private ActionBarMenuSubItem nabdhForwardOption(int label, int icon) {
+        ActionBarMenuSubItem item = new ActionBarMenuSubItem(getContext(), false, false, true, resourcesProvider);
+        item.setTextAndIcon(org.telegram.ui.NabdhStrings.get(getContext(), label), icon);
+        item.setMinimumWidth(dp(196));
+        if (darkTheme) item.setTextColor(getThemedColor(Theme.key_voipgroup_nameText));
+        return item;
+    }
+
+    private boolean nabdhForwardAllowed() {
+        if (sendingMessageObjects == null || sendingMessageObjects.isEmpty()) return false;
+        MessagesController controller = MessagesController.getInstance(currentAccount);
+        for (MessageObject message : sendingMessageObjects) {
+            if (!message.canForwardMessage() || message.isEphemeral()
+                    || message.type == MessageObject.TYPE_PAID_MEDIA
+                    || controller.isPeerNoForwards(message.getDialogId())) return false;
+        }
+        return true;
+    }
+
+    private boolean nabdhCanScheduleForward() {
+        if (!nabdhForwardAllowed() || selectedDialogs.size() == 0) return false;
+        MessagesController controller = MessagesController.getInstance(currentAccount);
+        for (int i = 0; i < selectedDialogs.size(); i++) {
+            long peer = selectedDialogs.keyAt(i);
+            if (DialogObject.isEncryptedDialog(peer) || controller.isMonoForum(peer)
+                    || controller.getSendPaidMessagesStars(peer) > 0
+                    || DialogObject.getMessagesStarsPrice(controller.isUserContactBlocked(peer)) > 0
+                    || controller.isForum(peer) && selectedDialogTopics.get(selectedDialogs.valueAt(i)) == null) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private MessageObject nabdhEditablePhoto() {
+        if (!nabdhCanScheduleForward() || sendingMessageObjects.size() != 1) return null;
+        MessageObject message = sendingMessageObjects.get(0);
+        if (!message.isOutOwner() || message.isForwarded() || message.getGroupId() != 0
+                || !(message.messageOwner.media instanceof TLRPC.TL_messageMediaPhoto media)
+                || media.ttl_seconds != 0 || media.spoiler || !(media.photo instanceof TLRPC.TL_photo)) return null;
+        MessagesController controller = MessagesController.getInstance(currentAccount);
+        for (int i = 0; i < selectedDialogs.size(); i++) {
+            long peer = selectedDialogs.keyAt(i);
+            if (peer < 0 && !ChatObject.canSendPhoto(controller.getChat(-peer))) return null;
+        }
+        return message;
+    }
+
+    private void nabdhEditCaption() {
+        MessageObject photo = nabdhEditablePhoto();
+        if (photo == null || parentActivity == null) return;
+        EditTextBoldCursor input = new EditTextBoldCursor(parentActivity);
+        input.setTextColor(getThemedColor(Theme.key_dialogTextBlack));
+        input.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(
+                MessagesController.getInstance(currentAccount).getCaptionMaxLengthLimit())});
+        input.setText(nabdhPhotoCaption == null ? photo.messageOwner.message : nabdhPhotoCaption);
+        input.setMaxLines(6);
+        FrameLayout field = new FrameLayout(parentActivity);
+        field.addView(input, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT,
+                Gravity.TOP, 24, 0, 24, 0));
+        new AlertDialog.Builder(parentActivity, resourcesProvider)
+                .setTitle(org.telegram.ui.NabdhStrings.get(getContext(), R.string.NabdhForwardEditCaption))
+                .setMessage(org.telegram.ui.NabdhStrings.get(getContext(), R.string.NabdhForwardCaptionCopy))
+                .setView(field)
+                .setNegativeButton(LocaleController.getString(R.string.Cancel), null)
+                .setPositiveButton(LocaleController.getString(R.string.Save), (dialog, which) -> {
+                    nabdhPhotoCaption = input.getText().toString();
+                    showSendersName = false;
+                    nabdhHideCaption = false;
+                }).show();
+    }
+
+    protected void sendInternal(boolean withSound) {
+        nabdhSendInternal(withSound, 0);
+    }
+
+    private void nabdhSendInternal(boolean withSound, int scheduleDate) {
+        MessageObject copyPhoto = nabdhPhotoCaption == null ? null : nabdhEditablePhoto();
+        if ((nabdhPhotoCaption != null && copyPhoto == null)
+                || (scheduleDate != 0 && !nabdhCanScheduleForward())) {
+            new AlertDialog.Builder(getContext(), resourcesProvider)
+                    .setMessage(org.telegram.ui.NabdhStrings.get(getContext(), R.string.NabdhForwardUnavailable))
+                    .setPositiveButton(LocaleController.getString(R.string.OK), null).show();
+            return;
+        }
+        if (nabdhHideCaption && !nabdhForwardAllowed()) return;
+        final String replacementCaption = nabdhPhotoCaption;""")
+anchor = "key, replyTopMsg, replyTopMsg, null, true, entities, null, null, withSound, 0, 0, null, false);"
+cut = source.index("    private void nabdhSendInternal")
+section_end = source.index("            } else {\n                int num;", source.index("AlertsCreator.ensurePaidMessagesMultiConfirmation", cut))
+source = source[:cut] + replace_once(source[cut:section_end], anchor,
+    "key, replyTopMsg, replyTopMsg, null, true, entities, null, null, withSound, scheduleDate, 0, null, false);") + source[section_end:]
+anchor = "                    result = SendMessagesHelper.getInstance(currentAccount).sendMessage(sendingMessageObjects, key, !showSendersName,false, withSound, 0, 0, replyTopMsg, video_timestamp, price == null ? 0 : price, monoForumPeerId, null);"
+source = replace_once(source, anchor, """                    if (copyPhoto != null) {
+                        TLRPC.TL_photo media = (TLRPC.TL_photo) copyPhoto.messageOwner.media.photo;
+                        SendMessagesHelper.SendMessageParams params = SendMessagesHelper.SendMessageParams.of(
+                                media, null, key, replyTopMsg, replyTopMsg, replacementCaption,
+                                null, null, null, withSound, scheduleDate, 0, 0, copyPhoto, false);
+                        SendMessagesHelper.getInstance(currentAccount).sendMessage(params);
+                        result = 0;
+                    } else {
+                        result = SendMessagesHelper.getInstance(currentAccount).sendMessage(sendingMessageObjects,
+                                key, !showSendersName, nabdhHideCaption, withSound, scheduleDate, 0,
+                                replyTopMsg, video_timestamp, price == null ? 0 : price, monoForumPeerId, null);
+                    }""")
+source = replace_once(source, "selectedDialogs.valueAt(0)) : null, !hadPaid);",
+    "selectedDialogs.valueAt(0)) : null, !hadPaid && scheduleDate == 0);")
+share.write_text(source)
+
+template = Path(__file__).resolve().parents[1] / "overlay/java/NabdhDraftTools.java"
+(ui / template.name).write_text(template.read_text())
+
+strings = {
+    "NabdhDraftTranslate": ("Translate draft", "ترجمة المسودة"),
+    "NabdhDraftEmpty": ("Write a message first.", "اكتب رسالة أولًا."),
+    "NabdhDraftDisclosure": ("Send this draft to Telegram to translate it into %1$s. You can review the translation before using it.",
+                              "أرسل هذه المسودة إلى تيليجرام لترجمتها إلى %1$s. يمكنك مراجعة الترجمة قبل استخدامها."),
+    "NabdhDraftLanguage": ("Draft translation language", "لغة ترجمة المسودة"),
+    "NabdhDraftUse": ("Use in draft", "استخدام في المسودة"),
+    "NabdhDraftLanguagePair": ("%1$s → %2$s", "%1$s ← %2$s"),
+    "NabdhQuickReplies": ("Smart replies", "الردود السريعة"),
+    "NabdhReplyAdd": ("Add reply", "إضافة رد"),
+    "NabdhReplyEdit": ("Edit reply", "تعديل الرد"),
+    "NabdhReplyShortcut": ("Shortcut without /", "الاختصار بدون /"),
+    "NabdhReplyCategory": ("Category (optional)", "الفئة (اختياري)"),
+    "NabdhReplyText": ("Reply text", "نص الرد"),
+    "NabdhReplyShortcutError": ("Use a unique shortcut with letters, numbers, hyphens or underscores.",
+                                 "استخدم اختصارًا مختلفًا من الحروف أو الأرقام أو الشرطات."),
+    "NabdhReplyTooLong": ("This reply would make the draft too long.", "إضافة الرد ستتجاوز طول الرسالة المسموح."),
+    "NabdhReplyLimit": ("Delete a saved reply before adding another.", "احذف ردًا محفوظًا قبل إضافة رد آخر."),
+    "NabdhForwardHideCaption": ("Hide captions", "إخفاء التعليقات"),
+    "NabdhForwardEditCaption": ("Edit photo caption", "تعديل تعليق الصورة"),
+    "NabdhForwardCaptionCopy": ("The photo will be sent as a copy with your caption.", "ستُرسل نسخة من الصورة مع تعليقك."),
+    "NabdhForwardSchedule": ("Schedule forward", "جدولة إعادة التوجيه"),
+    "NabdhForwardUnavailable": ("This forwarding option is unavailable for the current selection.",
+                                "خيار إعادة التوجيه هذا غير متاح للتحديد الحالي."),
+}
+for index, locale in enumerate(("values", "values-ar")):
+    text = "\n".join(f'    <string name="{name}">{escape(values[index])}</string>'
+                     for name, values in strings.items())
+    (root / "res" / locale / "nabdh_roadmap_batch_one.xml").write_text(
+        '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n' + text + '\n</resources>\n')
+print("PASS: first v1.5 batch overlays installed")
