@@ -1,5 +1,6 @@
 package org.telegram.ui.Components;
 
+import android.app.ActivityManager;
 import android.content.Context;
 import android.net.Uri;
 import android.util.AtomicFile;
@@ -24,13 +25,13 @@ import java.util.Locale;
 import java.util.Map;
 
 public final class NabdhAiEmbeddingModel implements AutoCloseable {
-    public static final String RELEASE = "distiluse-base-multilingual-cased-v2@bfe45d0-int8";
+    public static final String RELEASE = "distiluse-base-multilingual-cased-v2@bfe45d0-fp32";
     public static final String REPOSITORY = "https://huggingface.co/sentence-transformers/"
             + "distiluse-base-multilingual-cased-v2/tree/bfe45d0732ca50787611c0fe107ba278c7f3f889";
 
     public enum Asset {
-        ENCODER("model_qint8_arm64.onnx", 135336307L,
-                "c78c64bb0446ceb7086d2de24c2f4297e7a909eb457b4f68e5fdb6ab19f285c0"),
+        ENCODER("model.onnx", 539049415L,
+                "698b5efe2a2ec26e6ec492906c0efa168659994e9838a131f88994fb6f637520"),
         VOCAB("vocab.txt", 995526L,
                 "fe0fda7c425b48c516fc8f160d594c8022a0808447475c1a7c6d6479763f310c"),
         PROJECTION("model.safetensors", 1575104L,
@@ -55,7 +56,7 @@ public final class NabdhAiEmbeddingModel implements AutoCloseable {
     private final OrtSession model;
 
     private static File file(Context context, Asset asset) {
-        return new File(new File(context.getNoBackupFilesDir(), "nabdh_distiluse_bfe45d0"), asset.name);
+        return new File(new File(context.getNoBackupFilesDir(), "nabdh_distiluse_bfe45d0_fp32"), asset.name);
     }
 
     public static boolean installed(Context context) {
@@ -99,6 +100,13 @@ public final class NabdhAiEmbeddingModel implements AutoCloseable {
     }
 
     public NabdhAiEmbeddingModel(Context context) throws Exception {
+        ActivityManager manager = (ActivityManager) context.getSystemService(Context.ACTIVITY_SERVICE);
+        if (manager == null || manager.isLowRamDevice()) throw new IOException("Encoder requires more memory");
+        ActivityManager.MemoryInfo memory = new ActivityManager.MemoryInfo();
+        manager.getMemoryInfo(memory);
+        if (memory.lowMemory || memory.availMem < 1400L * 1024 * 1024) {
+            throw new IOException("Insufficient available memory for encoder");
+        }
         for (Asset asset : Asset.values()) {
             try (InputStream input = new AtomicFile(file(context, asset)).openRead()) {
                 if (!asset.sha.equals(hash(input, null, asset.length))) {

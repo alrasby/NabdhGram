@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 BASE = ("https://huggingface.co/sentence-transformers/distiluse-base-multilingual-cased-v2/"
         "resolve/bfe45d0732ca50787611c0fe107ba278c7f3f889/")
 ASSETS = [
-    ("onnx/model_qint8_arm64.onnx", "c78c64bb0446ceb7086d2de24c2f4297e7a909eb457b4f68e5fdb6ab19f285c0"),
+    ("onnx/model.onnx", "698b5efe2a2ec26e6ec492906c0efa168659994e9838a131f88994fb6f637520"),
     ("vocab.txt", "fe0fda7c425b48c516fc8f160d594c8022a0808447475c1a7c6d6479763f310c"),
     ("2_Dense/model.safetensors", "0a21b1ce908e772ebf09f93c20ca09524c32706e9918d9c0169a3f0663b191ed"),
 ]

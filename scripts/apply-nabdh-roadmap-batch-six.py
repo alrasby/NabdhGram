@@ -70,8 +70,8 @@ strings = {
                                 "لم يُرجع النموذج اقتراحًا يستند إلى اقتباس مطابق من الملاحظة."),
     "NabdhPersonalEncoder": ("Set up multilingual encoder", "إعداد نموذج التضمين متعدد اللغات"),
     "NabdhPersonalEncoderInfo": (
-        "On the publisher page, review the Apache 2.0 licence. Download onnx/model_qint8_arm64.onnx, vocab.txt and 2_Dense/model.safetensors, then import each file here. The files total about 138 MB.",
-        "راجع ترخيص Apache 2.0 لدى الناشر. نزّل الملفات onnx/model_qint8_arm64.onnx وvocab.txt و2_Dense/model.safetensors ثم استورد كل ملف هنا. حجمها الإجمالي نحو ١٣٨ ميغابايت."),
+        "On the publisher page, review the Apache 2.0 licence. Download onnx/model.onnx, vocab.txt and 2_Dense/model.safetensors, then import each file here. The files total about 542 MB.",
+        "راجع ترخيص Apache 2.0 لدى الناشر. نزّل الملفات onnx/model.onnx وvocab.txt و2_Dense/model.safetensors ثم استورد كل ملف هنا. حجمها الإجمالي نحو ٥٤٢ ميغابايت."),
     "NabdhPersonalModelSource": ("Open publisher page", "فتح صفحة الناشر"),
     "NabdhPersonalNeedModel": ("Import the three verified encoder files first.", "استورد ملفات نموذج التضمين الثلاثة الموثّقة أولًا."),
     "NabdhPersonalPartReady": ("File verified. Import the remaining encoder files.", "تم التحقق من الملف. استورد بقية ملفات نموذج التضمين."),
