@@ -1,6 +1,7 @@
 package org.telegram.ui;
 
 import android.content.Context;
+import android.graphics.Bitmap;
 import android.net.Uri;
 import androidx.core.content.FileProvider;
 import androidx.exifinterface.media.ExifInterface;
@@ -15,6 +16,8 @@ import java.io.OutputStream;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.UUID;
+
+import org.telegram.messenger.ImageLoader;
 
 /** App-private Nabdh Camera originals. Never writes to public MediaStore. */
 public final class NabdhCameraFiles {
@@ -133,6 +136,53 @@ public final class NabdhCameraFiles {
             return uri(context, out);
         } finally {
             if (!complete) out.delete();
+        }
+    }
+
+    /**
+     * Re-encode a user-selected JPEG in private cache. Only decoded pixels
+     * cross into the share copy, including for progressive and appended images.
+     */
+    public static File cleanSelectedPhoto(Context context, Uri selected) throws IOException {
+        cleanup(context);
+        File directory = privateShareDir(context);
+        File source = File.createTempFile("nabdh_media_input_", ".jpg", context.getCacheDir());
+        File target = null;
+        Bitmap bitmap = null;
+        boolean complete = false;
+        try {
+            try (InputStream input = context.getContentResolver().openInputStream(selected);
+                 OutputStream output = new BufferedOutputStream(new FileOutputStream(source))) {
+                if (input == null || required(input) != 0xff || required(input) != 0xd8) {
+                    throw new IOException("Selected image is not a JPEG");
+                }
+                output.write(0xff);
+                output.write(0xd8);
+                byte[] buffer = new byte[32 * 1024];
+                int remaining = 32 * 1024 * 1024 - 2;
+                while (remaining > 0) {
+                    int count = input.read(buffer, 0, Math.min(buffer.length, remaining));
+                    if (count < 0) break;
+                    if (count == 0) throw new IOException("Stopped reading JPEG");
+                    output.write(buffer, 0, count);
+                    remaining -= count;
+                }
+                if (remaining == 0 && input.read() != -1) throw new IOException("JPEG exceeds share limit");
+            }
+            bitmap = ImageLoader.loadBitmap(source.getAbsolutePath(), null, 2048, 2048, true);
+            if (bitmap == null) throw new IOException("Could not decode JPEG");
+            target = File.createTempFile("share_clean_", ".jpg", directory);
+            try (OutputStream output = new BufferedOutputStream(new FileOutputStream(target))) {
+                if (!bitmap.compress(Bitmap.CompressFormat.JPEG, 93, output)) {
+                    throw new IOException("Could not encode JPEG");
+                }
+            }
+            complete = true;
+            return target;
+        } finally {
+            if (bitmap != null) bitmap.recycle();
+            source.delete();
+            if (!complete && target != null) target.delete();
         }
     }
 
