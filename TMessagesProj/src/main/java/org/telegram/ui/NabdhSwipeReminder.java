@@ -28,7 +28,35 @@ import org.telegram.ui.Components.NabdhChatLock;
 public final class NabdhSwipeReminder extends BroadcastReceiver {
     private static final String PREFS = "nabdh_smart_swipe_reminders";
     private static final String FIRE = "org.telegram.ui.NABDHSWIPE_REMIND";
+    private static final String SNOOZE = "org.telegram.ui.NABDHSWIPE_SNOOZE";
+    public static final int ONCE = 0;
+    public static final int DAILY = 1;
+    public static final int WEEKLY = 7;
+    private static final long SNOOZE_DELAY = 15 * 60_000L;
     private static final String CHANNEL = "nabdh_smart_swipe_reminders";
+
+    public record Entry(long dialogId, int messageId, long when, int recurrence) {}
+
+    public static java.util.List<Entry> entries(Context context, int account, long owner) {
+        java.util.List<Entry> entries = new java.util.ArrayList<>();
+        if (owner == 0) return entries;
+        SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        String prefix = account + ":";
+        for (Map.Entry<String, ?> item : prefs.getAll().entrySet()) {
+            String key = item.getKey();
+            if (!key.startsWith(prefix) || !(item.getValue() instanceof Long when)
+                    || prefs.getLong(key + ":owner", 0L) != owner) continue;
+            try {
+                long dialogId = Long.parseLong(key.substring(prefix.length()));
+                if (dialogId != 0) entries.add(new Entry(dialogId, prefs.getInt(key + ":message", 0),
+                        when, prefs.getInt(key + ":repeat", ONCE)));
+            } catch (NumberFormatException ignored) {
+                // Only primary reminder timestamps are entries.
+            }
+        }
+        entries.sort(java.util.Comparator.comparingLong(Entry::when));
+        return entries;
+    }
 
     private static String key(int account, long dialogId) {
         return account + ":" + dialogId;
@@ -40,27 +68,28 @@ public final class NabdhSwipeReminder extends BroadcastReceiver {
     }
 
     public static void schedule(Context context, int account, long dialogId, long when) {
-        schedule(context, account, 0, dialogId, 0, when);
+        if (account < 0 || account >= UserConfig.MAX_ACCOUNT_COUNT) return;
+        schedule(context, account, UserConfig.getInstance(account).getClientUserId(), dialogId, 0, when, ONCE);
     }
 
     public static boolean scheduleMessage(Context context, int account, long ownerId, long dialogId,
                                           int messageId, long when) {
         if (ownerId == 0 || messageId <= 0) return false;
-        return schedule(context, account, ownerId, dialogId, messageId, when);
+        return schedule(context, account, ownerId, dialogId, messageId, when, ONCE);
     }
 
-    private static boolean schedule(Context context, int account, long ownerId, long dialogId,
-                                    int messageId, long when) {
+    public static boolean schedule(Context context, int account, long ownerId, long dialogId,
+                                    int messageId, long when, int recurrence) {
         if (dialogId == 0L || account < 0 || account >= UserConfig.MAX_ACCOUNT_COUNT
-                || when <= System.currentTimeMillis()) return false;
+                || when <= System.currentTimeMillis() || messageId < 0
+                || (recurrence != ONCE && recurrence != DAILY && recurrence != WEEKLY)
+                || (messageId > 0 && ownerId == 0)
+                || (ownerId != 0 && UserConfig.getInstance(account).getClientUserId() != ownerId)) return false;
         String key = key(account, dialogId);
         SharedPreferences.Editor edit = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-                .putLong(key, when);
-        if (messageId > 0) {
-            edit.putLong(key + ":owner", ownerId).putInt(key + ":message", messageId);
-        } else {
-            edit.remove(key + ":owner").remove(key + ":message");
-        }
+                .putLong(key, when).putLong(key + ":owner", ownerId)
+                .putInt(key + ":message", messageId).putInt(key + ":repeat", recurrence)
+                .remove(key + ":fired");
         try {
             if (!arm(context, account, dialogId, when)) return false;
             edit.apply();
@@ -72,6 +101,8 @@ public final class NabdhSwipeReminder extends BroadcastReceiver {
 
     public static void cancel(Context context, int account, long dialogId) {
         clear(context, key(account, dialogId));
+        NotificationManager notifications = context.getSystemService(NotificationManager.class);
+        if (notifications != null) notifications.cancel(identity(account, dialogId).toString(), 1);
         AlarmManager manager = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
         PendingIntent pending = alarmIntent(context, account, dialogId, PendingIntent.FLAG_NO_CREATE);
         if (manager != null && pending != null) {
@@ -82,7 +113,8 @@ public final class NabdhSwipeReminder extends BroadcastReceiver {
 
     private static void clear(Context context, String key) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-                .remove(key).remove(key + ":owner").remove(key + ":message").apply();
+                .remove(key).remove(key + ":owner").remove(key + ":message")
+                .remove(key + ":repeat").remove(key + ":fired").apply();
     }
 
     private static Uri identity(int account, long dialogId) {
@@ -132,32 +164,49 @@ public final class NabdhSwipeReminder extends BroadcastReceiver {
             }
             return;
         }
-        if (!FIRE.equals(intent.getAction())) {
-            return;
-        }
+        boolean snooze = SNOOZE.equals(intent.getAction());
+        if (!snooze && !FIRE.equals(intent.getAction())) return;
         int account = intent.getIntExtra("account", -1);
         long dialogId = intent.getLongExtra("dialogId", 0L);
         if (account < 0 || account >= UserConfig.MAX_ACCOUNT_COUNT || dialogId == 0L) {
-            return;
-        }
-        long when = getScheduledTime(context, account, dialogId);
-        if (when == 0L) {
-            return; // Reminder cancelled after alarm was queued.
-        }
-        if (when > System.currentTimeMillis() + 1500L) {
-            arm(context, account, dialogId, when); // Older replacement alarm.
             return;
         }
         String key = key(account, dialogId);
         SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
         long ownerId = prefs.getLong(key + ":owner", 0L);
         int messageId = prefs.getInt(key + ":message", 0);
-        clear(context, key);
-        if (messageId > 0) {
+        int recurrence = prefs.getInt(key + ":repeat", ONCE);
+        long now = System.currentTimeMillis();
+        long when = prefs.getLong(key, 0L);
+        if (snooze) {
+            if (ownerId == 0 || intent.getLongExtra("fired", 0L) != prefs.getLong(key + ":fired", -1L)) return;
             ApplicationLoader.postInitApplication();
-            if (ownerId == 0 || UserConfig.getInstance(account).getClientUserId() != ownerId
+            if (UserConfig.getInstance(account).getClientUserId() != ownerId
                     || NabdhChatLock.isLocked(context, account, dialogId)) return;
+            if (schedule(context, account, ownerId, dialogId, messageId, now + SNOOZE_DELAY, recurrence)) {
+                NotificationManager notifications = context.getSystemService(NotificationManager.class);
+                if (notifications != null) notifications.cancel(identity(account, dialogId).toString(), 1);
+            }
+            return;
         }
+        if (when == 0L) return;
+        if (when > now + 1500L) {
+            arm(context, account, dialogId, when); // Older replacement alarm.
+            return;
+        }
+        if (ownerId != 0 || messageId > 0) {
+            ApplicationLoader.postInitApplication();
+            if (ownerId == 0 || UserConfig.getInstance(account).getClientUserId() != ownerId) {
+                clear(context, key);
+                return;
+            }
+        }
+        long next = NabdhReminderCadence.next(when, now, recurrence);
+        SharedPreferences.Editor edit = prefs.edit().putLong(key + ":fired", when);
+        if (next == 0L || !arm(context, account, dialogId, next)) edit.remove(key);
+        else edit.putLong(key, next);
+        edit.apply();
+        if (NabdhChatLock.isLocked(context, account, dialogId)) return;
         if (Build.VERSION.SDK_INT >= 33
                 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
                     != PackageManager.PERMISSION_GRANTED) {
@@ -192,14 +241,24 @@ public final class NabdhSwipeReminder extends BroadcastReceiver {
         boolean arabic = java.util.Locale.getDefault().getLanguage().equals("ar");
         Notification.Builder builder = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
                 ? new Notification.Builder(context, CHANNEL) : new Notification.Builder(context);
-        Notification notification = builder
+        Notification.Builder notification = builder
                 .setSmallIcon(android.R.drawable.ic_popup_reminder)
                 .setContentTitle(messageId > 0 ? LocaleController.getString(R.string.NabdhV1MessageReminderTitle)
                         : (arabic ? "تذكير بمحادثة" : "Chat reminder"))
                 .setContentText(messageId > 0 ? LocaleController.getString(R.string.NabdhV1MessageReminderText)
                         : (arabic ? "اضغط للعودة إلى المحادثة" : "Tap to return to the conversation"))
                 .setContentIntent(openPending).setAutoCancel(true)
-                .setCategory(Notification.CATEGORY_REMINDER).build();
-        manager.notify((account * 31 + (int) (dialogId ^ (dialogId >>> 32))) & 0x7fffffff, notification);
+                .setCategory(Notification.CATEGORY_REMINDER)
+                .setVisibility(Notification.VISIBILITY_PRIVATE);
+        if (ownerId != 0) {
+            Intent later = new Intent(context, NabdhSwipeReminder.class).setAction(SNOOZE)
+                    .setData(identity(account, dialogId)).putExtra("account", account)
+                    .putExtra("dialogId", dialogId).putExtra("fired", when);
+            PendingIntent laterPending = PendingIntent.getBroadcast(context, 0, later,
+                    PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+            notification.addAction(new Notification.Action.Builder(null,
+                    NabdhStrings.get(context, R.string.NabdhReminderSnooze), laterPending).build());
+        }
+        manager.notify(identity(account, dialogId).toString(), 1, notification.build());
     }
 }

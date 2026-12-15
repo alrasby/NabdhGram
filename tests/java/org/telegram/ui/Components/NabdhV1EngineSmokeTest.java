@@ -44,6 +44,11 @@ public final class NabdhV1EngineSmokeTest {
                 NabdhV1Engine.digestPriority("تم الاتفاق اليوم", false), "direct mention before decision");
         check(NabdhV1Engine.digestPriority("تم الاتفاق اليوم", false) >
                 NabdhV1Engine.digestPriority("hello", false), "Arabic decision before routine chatter");
+        String arabicFocus = NabdhV1Engine.focus("راجع تقرير.pdf يوم ١٥ ديسمبر ٢٠٢٦.\nما القرار؟", true);
+        check(arabicFocus.contains("١٥ ديسمبر ٢٠٢٦") && arabicFocus.contains("ملفات مذكورة:")
+                && arabicFocus.contains("تقرير.pdf"), "Arabic dates and filename references");
+        check(NabdhV1Engine.digestPriority("reply", false, true) >
+                NabdhV1Engine.digestPriority("approved", false), "replies before ordinary decisions");
         String scam = NabdhV1Engine.scam("Urgent: give me your OTP to the official support team", false);
         check(scam.contains("Verification/login code"), "English OTP signal");
         check(scam.contains("urgency"), "English urgency signal");

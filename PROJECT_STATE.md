@@ -1,5 +1,13 @@
 # Project state — 2026-11-30
 
+## v1.5 third roadmap batch
+
+- Base is the merged work from batches one and two, `91f8761bce19e391f6f166a58fdf7bd05b879593`. The separate on-demand chat-translation follow-up stays in its draft.
+- Smart Reminders reuse the local alarm receiver and expose an account-specific center, recurring schedules, inexact snooze and links back to an eligible chat or message. Message tools offer actual dates and recurrence instead of a fixed one-hour reminder.
+- Focus Lens recognizes Arabic dates and file references and can turn an eligible source message into a linked task. Workspace stores per-entry checklists and deadline dates in the existing authenticated encrypted envelope.
+- Catch Me Up ranks cached mentions, replies and follow-ups, and each excerpt opens the exact accessible source message. Existing SQL bounds and privacy checks remain in force.
+- Device testing still covers permission changes, reboot and snooze delivery, workspace upgrade, and two-account source links. No signed candidate for batch three is included in the earlier 74229 signing run.
+
 ## v1.5 second roadmap batch
 
 - Includes draft #136 at `53fa13ca4b61dc311fe9290f4fd4376ee9d44cca` on top of signed 13.4.6 / 74219. The first batch passed Foundation, pinned source and Android regression checks. This batch targets direct `74229` and Play `74231` for a later signed device-test candidate.

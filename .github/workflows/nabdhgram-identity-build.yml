@@ -621,6 +621,12 @@ jobs:
           set -euo pipefail
           python3 nabdhgram/scripts/apply-nabdh-roadmap-batch-two.py Telegram-upstream
 
+      - name: Apply third v1.5 roadmap batch
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 nabdhgram/scripts/apply-nabdh-roadmap-batch-three.py Telegram-upstream
+
       - name: Install NabdhGram appearance and licensed original icon variants
         shell: bash
         run: |

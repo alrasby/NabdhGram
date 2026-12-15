@@ -30,7 +30,6 @@ import org.telegram.ui.NabdhStrings;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.ChatActivity;
 import org.telegram.ui.Components.Forum.ForumUtilities;
-import org.telegram.ui.NabdhSwipeReminder;
 
 /** Local productivity actions for messages and the existing unread dialog cache. */
 public final class NabdhMessageTools {
@@ -41,7 +40,7 @@ public final class NabdhMessageTools {
 
     private record CachedUnread(TLRPC.Message message, int topicId) {}
     private record DigestExcerpt(String text, int messageId, int topicId, int priority) {}
-    private record DigestRow(CharSequence text, long dialogId, int messageId, int topicId) {}
+    private record DigestRow(CharSequence text, long dialogId, int messageId, int topicId, int priority) {}
 
     private NabdhMessageTools() {}
 
@@ -59,7 +58,7 @@ public final class NabdhMessageTools {
 
     public static boolean canUse(BaseFragment fragment, MessageObject message) {
         return message != null && message.messageOwner != null && message.getId() > 0
-                && !message.isSponsored() && !message.isEphemeral() && !message.isExpiredStory()
+                && !message.isRestrictedMessage && !message.isSponsored() && !message.isEphemeral() && !message.isExpiredStory()
                 && !message.isSecretMedia() && !message.isHiddenSensitive()
                 && !message.hasMediaSpoilers()
                 && !message.messageOwner.noforwards && message.messageOwner.ttl_period == 0
@@ -90,11 +89,20 @@ public final class NabdhMessageTools {
                         String text = NabdhV1Engine.focus(excerpt(context, source, 1600), isArabic());
                         if (source.type == MessageObject.TYPE_FILE) {
                             text += "\n\n" + NabdhStrings.format(context, R.string.NabdhV1AttachedFile,
-                                    NabdhV1Engine.bounded(source.getFileName()));
+                                    NabdhV1Engine.bounded(source.getDocumentName()));
                         }
                         new AlertDialog.Builder(context, fragment.getResourceProvider())
                                 .setTitle(NabdhStrings.get(context, R.string.NabdhHFocus))
                                 .setMessage(text)
+                                .setNeutralButton(NabdhStrings.get(context, R.string.NabdhV1CreateLinkedTask),
+                                        (d, ignored) -> {
+                                            if (fragment.getCurrentAccount() == account
+                                                    && fragment.getUserConfig().getClientUserId() == ownerId
+                                                    && canUse(fragment, source)) {
+                                                AndroidUtilities.runOnUIThread(() -> composeLinkedNote(
+                                                        fragment, context, source, account, ownerId, true));
+                                            }
+                                        })
                                 .setPositiveButton(NabdhStrings.get(context, R.string.NabdhV1ReturnToMessage),
                                         (d, ignored) -> {
                                             if (fragment.getCurrentAccount() == account
@@ -105,7 +113,7 @@ public final class NabdhMessageTools {
                                             }
                                         }).show();
                     } else if (which == 3) {
-                        remind(context, account, ownerId, dialogId, source.getId());
+                        AndroidUtilities.runOnUIThread(() -> NabdhReminderCenter.chooseTime(fragment, dialogId, source.getId()));
                     } else if (which == 4) {
                         String text = excerpt(context, source, 1600);
                         new AlertDialog.Builder(context, fragment.getResourceProvider())
@@ -172,23 +180,6 @@ public final class NabdhMessageTools {
         return value.substring(0, end);
     }
 
-    private static void remind(Context context, int account, long ownerId, long dialogId, int messageId) {
-        long now = System.currentTimeMillis();
-        if (NabdhSwipeReminder.getScheduledTime(context, account, dialogId) > now) {
-            Toast.makeText(context, NabdhStrings.get(context, R.string.NabdhV1ReminderAlreadySet), Toast.LENGTH_SHORT).show();
-            return;
-        }
-        if (!androidx.core.app.NotificationManagerCompat.from(context).areNotificationsEnabled()) {
-            Toast.makeText(context, NabdhStrings.get(context, R.string.NabdhV1ReminderEnableNotifications), Toast.LENGTH_SHORT).show();
-            return;
-        }
-        boolean scheduled = NabdhSwipeReminder.scheduleMessage(
-                context, account, ownerId, dialogId, messageId, now + 3600000L);
-        Toast.makeText(context, scheduled
-                ? NabdhStrings.get(context, R.string.NabdhV1ReminderScheduled)
-                : NabdhStrings.get(context, R.string.NabdhV1ReminderFailed), Toast.LENGTH_SHORT).show();
-    }
-
     static void openMessage(BaseFragment fragment, long dialogId, int messageId) {
         if (!canAccess(fragment, dialogId)) return;
         Bundle args = new Bundle();
@@ -253,7 +244,7 @@ public final class NabdhMessageTools {
                 for (int i = 0; i < sources.size(); i++) {
                     long dialogId = sources.get(i);
                     if (!canAccess(fragment, dialogId)) continue;
-                    StringBuilder summary = new StringBuilder(summaries.get(i));
+                    String summary = summaries.get(i);
                     List<DigestExcerpt> excerpts = new ArrayList<>();
                     for (CachedUnread cached : cache.get(i)) {
                         TLRPC.TL_forumTopic topic = null;
@@ -267,17 +258,24 @@ public final class NabdhMessageTools {
                         String line = excerpt(context, message, 150);
                         if (line.isEmpty()) continue;
                         String display = topic == null ? line : NabdhV1Engine.bounded(topic.title) + " — " + line;
+                        boolean mentioned = cached.message().mentioned;
+                        boolean reply = cached.message().reply_to instanceof TLRPC.TL_messageReplyHeader;
+                        if (mentioned || reply) {
+                            display = NabdhStrings.get(context, mentioned
+                                    ? R.string.NabdhDigestMention : R.string.NabdhDigestReply) + " · " + display;
+                        }
                         excerpts.add(new DigestExcerpt(display, message.getId(), cached.topicId(),
-                                NabdhV1Engine.digestPriority(line, cached.message().mentioned)));
+                                NabdhV1Engine.digestPriority(line, mentioned, reply)));
                     }
                     if (excerpts.isEmpty()) continue;
                     java.util.Collections.sort(excerpts, (a, b) -> Integer.compare(b.priority(), a.priority()));
                     for (int j = 0; j < Math.min(excerpts.size(), MAX_VISIBLE_EXCERPTS_PER_CHAT); j++) {
-                        summary.append("\n• ").append(excerpts.get(j).text());
+                        DigestExcerpt target = excerpts.get(j);
+                        rows.add(new DigestRow(summary + "\n" + target.text(), dialogId,
+                                target.messageId(), target.topicId(), target.priority()));
                     }
-                    DigestExcerpt target = excerpts.get(0);
-                    rows.add(new DigestRow(summary.toString(), dialogId, target.messageId(), target.topicId()));
                 }
+                rows.sort((a, b) -> Integer.compare(b.priority(), a.priority()));
                 showDigest(fragment, account, ownerId, rows);
             });
         });

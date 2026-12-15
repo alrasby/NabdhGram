@@ -97,3 +97,12 @@ jobs:
           trap 'rm -rf "$tmpdir"' EXIT
           javac -encoding UTF-8 -d "$tmpdir" overlay/java/NabdhSearchText.java tests/java/org/telegram/messenger/NabdhSearchTextTest.java
           java -cp "$tmpdir" org.telegram.messenger.NabdhSearchTextTest
+
+      - name: Test local reminder cadence
+        shell: bash
+        run: |
+          set -euo pipefail
+          tmpdir="$(mktemp -d)"
+          trap 'rm -rf "$tmpdir"' EXIT
+          javac -encoding UTF-8 -d "$tmpdir" overlay/java/NabdhReminderCadence.java tests/java/org/telegram/ui/NabdhReminderCadenceTest.java
+          java -cp "$tmpdir" org.telegram.ui.NabdhReminderCadenceTest
