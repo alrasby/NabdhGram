@@ -1,5 +1,12 @@
 # Project state — 2026-11-30
 
+## v1.5 fifth roadmap batch
+
+- Based on draft #140. Voice Clarity adds a voice-specific speed preset and an optional low-frequency cut on supported Android audio sessions, alongside the existing gain option.
+- Media Guardian adds a JPEG picker and shares a separate private cache copy re-encoded from oriented pixels. This removes embedded metadata while leaving original files untouched. Native cache and download management remain accessible. The tool accepts JPEG input up to 32 MiB and resizes the copy to fit 2048 pixels per side.
+- Network Intelligence preserves native Telegram transfer limits and prioritization. On slow links it leaves more download slots for requested files than background transfers, and reduces upload concurrency without restarting initialized uploads. Upload checkpoints use confirmed byte offsets and verify the stored chunk layout and source modification time before resuming.
+- Android compilation, phone tests and comparable before/after transfers are deferred to the combined validation run. Check voice quality and audio-session lifecycle, JPEG orientation and exported metadata, Wi-Fi/mobile transitions and file integrity on standard and Premium accounts. No APK build or signing is requested for this batch.
+
 ## v1.5 fourth roadmap batch
 
 - This branch builds on draft #139. Privacy Center links to account-specific last seen, online and exact read-time controls, notifications, sessions and Android app permissions alongside the existing chat lock and recents options. Story Stealth Mode requires Telegram Premium and explicit activation. Its active duration and cooldown use Telegram server state.
