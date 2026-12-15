@@ -98,6 +98,12 @@ jobs:
           javac -encoding UTF-8 -d "$tmpdir" overlay/java/NabdhSearchText.java tests/java/org/telegram/messenger/NabdhSearchTextTest.java
           java -cp "$tmpdir" org.telegram.messenger.NabdhSearchTextTest
 
+      - name: Test NabdhAI personal note grounding and ranking
+        run: |
+          tmpdir="$(mktemp -d)"
+          trap 'rm -rf "$tmpdir"' EXIT
+          javac -encoding UTF-8 -d "$tmpdir" overlay/java/NabdhAiNoteLogic.java tests/java/org/telegram/ui/Components/NabdhAiNoteLogicTest.java
+          java -cp "$tmpdir" org.telegram.ui.Components.NabdhAiNoteLogicTest
       - name: Test local reminder cadence
         shell: bash
         run: |
