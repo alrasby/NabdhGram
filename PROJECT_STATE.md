@@ -1,5 +1,11 @@
 # Project state — 2026-11-30
 
+## Chat reading translation for standard accounts
+
+- Add an explicit Translate visible messages action to regular eligible cloud chats. It sends at most 20 currently visible text message IDs to Telegram's documented manual batch-translation API and displays their translations in reading order. Each batch requires a user action.
+- Skip secret chats, protected/ephemeral/paid/sponsored/restricted messages, and data outside the current dialog. Respect Telegram's manual translation configuration. Do not alter native whole-chat live-translation eligibility, use alternative providers or persist results.
+- This is a separate follow-up on top of the two roadmap batches. It is not part of the pending 74229 device candidate. Live verification with a non-Premium account remains required.
+
 ## v1.5 second roadmap batch
 
 - Includes draft #136 at `53fa13ca4b61dc311fe9290f4fd4376ee9d44cca` on top of signed 13.4.6 / 74219. The first batch passed Foundation, pinned source and Android regression checks. This batch targets direct `74229` and Play `74231` for a later signed device-test candidate.

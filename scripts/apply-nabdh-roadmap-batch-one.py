@@ -20,10 +20,13 @@ anchor = "    private static final int NABDH_V1_MESSAGE_TOOLS = 11000;"
 source = replace_once(source, anchor, anchor + """
     private static final int NABDH_TRANSLATE_DRAFT = 11001;
     private static final int NABDH_QUICK_REPLIES = 11002;
-    private static final int NABDH_FORWARD_PRO = 11003;""")
+    private static final int NABDH_FORWARD_PRO = 11003;
+    private static final int NABDH_READ_TRANSLATION = 11004;""")
 anchor = "                } else if (id == translate) {"
 source = replace_once(source, anchor, """                } else if (id == NABDH_TRANSLATE_DRAFT) {
                     NabdhDraftTools.translate(ChatActivity.this);
+                } else if (id == NABDH_READ_TRANSLATION) {
+                    NabdhChatReadingTranslation.show(ChatActivity.this);
                 } else if (id == NABDH_QUICK_REPLIES) {
                     NabdhDraftTools.smartReplies(ChatActivity.this);
 """ + anchor)
@@ -32,6 +35,8 @@ source = replace_once(source, anchor, """            updateTranslateItemVisibili
             if (chatMode == MODE_DEFAULT && !isSecretChat()) {
                 headerItem.lazilyAddSubItem(NABDH_TRANSLATE_DRAFT, R.drawable.msg_translate,
                         NabdhStrings.get(context, R.string.NabdhDraftTranslate));
+                headerItem.lazilyAddSubItem(NABDH_READ_TRANSLATION, R.drawable.msg_translate,
+                        NabdhStrings.get(context, R.string.NabdhReadTranslation));
                 headerItem.lazilyAddSubItem(NABDH_QUICK_REPLIES, R.drawable.msg_msgbubble3,
                         NabdhStrings.get(context, R.string.NabdhQuickReplies));
             }
@@ -42,6 +47,8 @@ source = replace_once(source, anchor, anchor + """
                         boolean available = NabdhDraftTools.available(ChatActivity.this);
                         headerItem.setSubItemShown(NABDH_TRANSLATE_DRAFT, available);
                         headerItem.setSubItemShown(NABDH_QUICK_REPLIES, available);
+                        headerItem.setSubItemShown(NABDH_READ_TRANSLATION,
+                                NabdhChatReadingTranslation.available(ChatActivity.this));
                     }""")
 anchor = "            case NABDH_V1_MESSAGE_TOOLS:"
 source = replace_once(source, anchor, """            case NABDH_FORWARD_PRO: {
@@ -258,12 +265,20 @@ share.write_text(source)
 
 template = Path(__file__).resolve().parents[1] / "overlay/java/NabdhDraftTools.java"
 (ui / template.name).write_text(template.read_text())
+reader = template.with_name("NabdhChatReadingTranslation.java")
+(ui / reader.name).write_text(reader.read_text())
 
 strings = {
     "NabdhDraftTranslate": ("Translate draft", "ترجمة المسودة"),
     "NabdhDraftEmpty": ("Write a message first.", "اكتب رسالة أولًا."),
     "NabdhDraftDisclosure": ("Send this draft to Telegram to translate it into %1$s. You can review the translation before using it.",
                               "أرسل هذه المسودة إلى تيليجرام لترجمتها إلى %1$s. يمكنك مراجعة الترجمة قبل استخدامها."),
+    "NabdhReadTranslation": ("Translate visible messages", "ترجمة الرسائل الظاهرة"),
+    "NabdhReadTranslationConfirm": ("Translate %1$d visible messages into %2$s using Telegram. Scroll to another part of the chat to translate more.",
+                                    "ترجمة %1$d من الرسائل الظاهرة إلى %2$s عبر تيليجرام. مرّر إلى جزء آخر من المحادثة لترجمة المزيد."),
+    "NabdhReadTranslationEmpty": ("No eligible text messages are visible.", "لا توجد رسائل نصية قابلة للترجمة في الجزء الظاهر."),
+    "NabdhReadTranslationChanged": ("The visible messages changed. Open Translate again.", "تغيّرت الرسائل الظاهرة. افتح الترجمة مرة أخرى."),
+    "NabdhReadTranslationUnavailable": ("Translation unavailable", "الترجمة غير متاحة"),
     "NabdhDraftLanguage": ("Draft translation language", "لغة ترجمة المسودة"),
     "NabdhDraftTooLong": ("The translation exceeds the message limit.", "الترجمة تتجاوز طول الرسالة المسموح."),
     "NabdhDraftUse": ("Use in draft", "استخدام في المسودة"),
