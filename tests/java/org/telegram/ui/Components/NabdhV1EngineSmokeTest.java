@@ -70,7 +70,7 @@ public final class NabdhV1EngineSmokeTest {
         check(NabdhFileGuard.inspect("photo.png", "image/png", executable, false)
                 .contains("Executable header"), "ELF executable detected");
         check(NabdhFileGuard.inspect("photo.png", null, new byte[0], true)
-                .contains("نوع الملف لا يطابق"), "unknown signature not accepted as PNG");
+                .contains("النتيجة غير حاسمة"), "unknown signature is inconclusive");
         System.out.println("PASS: local Focus Lens, manual catch-up, Shield, scam/file signals, bounds");
     }
 }

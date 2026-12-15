@@ -116,10 +116,16 @@ public final class NabdhMessageTools {
                         AndroidUtilities.runOnUIThread(() -> NabdhReminderCenter.chooseTime(fragment, dialogId, source.getId()));
                     } else if (which == 4) {
                         String text = excerpt(context, source, 1600);
+                        boolean arabic = isArabic();
+                        List<String> destinations = linkDestinations(source);
+                        String caution = hasMisleadingLink(source)
+                                ? (arabic ? "⚠ اسم الموقع في النص يختلف عن وجهة الرابط.\n\n"
+                                          : "⚠ The site shown in the text differs from the link destination.\n\n")
+                                : "";
                         new AlertDialog.Builder(context, fragment.getResourceProvider())
                                 .setTitle(NabdhStrings.get(context, R.string.NabdhShieldTitle))
-                                .setMessage(NabdhV1Engine.shield(text, linkDestinations(source), isArabic()) + "\n\n"
-                                        + NabdhV1Engine.scam(text, isArabic()))
+                                .setMessage(caution + NabdhV1Engine.shield(text, destinations, arabic) + "\n\n"
+                                        + NabdhV1Engine.scam(text, arabic))
                                 .setPositiveButton(NabdhStrings.get(context, R.string.NabdhV1Close), null)
                                 .show();
                     } else {
@@ -140,6 +146,24 @@ public final class NabdhMessageTools {
             }
         }
         return destinations;
+    }
+
+    private static boolean hasMisleadingLink(MessageObject source) {
+        String text = source.messageOwner.message;
+        if (text == null || source.messageOwner.entities == null) return false;
+        int links = 0;
+        for (TLRPC.MessageEntity entity : source.messageOwner.entities) {
+            if (entity instanceof TLRPC.TL_messageEntityTextUrl link) {
+                if (++links > 32) break;
+                int start = entity.offset;
+                int length = entity.length;
+                if (start >= 0 && length > 0 && length <= 2048 && length <= text.length() - start
+                        && NabdhV1Engine.displayedDestinationMismatch(text.substring(start, start + length), link.url)) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     private static void composeLinkedNote(ChatActivity fragment, Context context,

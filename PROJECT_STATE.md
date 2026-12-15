@@ -1,5 +1,11 @@
 # Project state — 2026-11-30
 
+## v1.5 fourth roadmap batch
+
+- This branch builds on draft #139. Privacy Center links to account-specific last seen, online and exact read-time controls, notifications, sessions and Android app permissions alongside the existing chat lock and recents options. Story Stealth Mode requires Telegram Premium and explicit activation. Its active duration and cooldown use Telegram server state.
+- NabdhShield checks whether a visible URL in a message points to another host, flags disguised executable filenames and treats unsupported file headers as inconclusive. The file picker calculates and compares SHA-256 locally for files up to 32 MiB against a reference the user supplies. No remote reputation lookup is configured.
+- Phone acceptance needs two Telegram accounts for chat visibility and story tests, plus an Android device for notification previews, sessions, app permissions and pre-open warnings. Hold signed APK delivery per owner request.
+
 ## v1.5 third roadmap batch
 
 - Base is the merged work from batches one and two, `91f8761bce19e391f6f166a58fdf7bd05b879593`. The separate on-demand chat-translation follow-up stays in its draft.

@@ -4,7 +4,12 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.security.DigestInputStream;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.Arrays;
+import java.util.regex.Pattern;
 import java.util.Locale;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
@@ -16,6 +21,9 @@ import java.util.zip.ZipFile;
  */
 public final class NabdhFileGuard {
     private static final long MAX_ARCHIVE_BYTES = 16 * 1024 * 1024L;
+    private static final int MAX_HASH_BYTES = 32 * 1024 * 1024;
+    private static final Pattern MISLEADING_NAME = Pattern.compile(
+            "[\\u202a-\\u202e\\u2066-\\u2069]|\\.(pdf|docx?|xlsx?|png|jpe?g|gif|txt)\\.(apk|exe|bat|cmd|msi|scr)$");
     private static final String APK_MIME = "application/vnd.android.package-archive";
     private NabdhFileGuard() { }
 
@@ -56,8 +64,9 @@ public final class NabdhFileGuard {
 
     static boolean shouldWarn(String name, String mime, byte[] header) {
         String type = signature(header);
-        if ("UNKNOWN".equals(type)) return false;
         String lower = name == null ? "" : name.trim().toLowerCase(Locale.ROOT);
+        if (MISLEADING_NAME.matcher(lower).find()) return true;
+        if ("UNKNOWN".equals(type)) return false;
         String expected = declaredHeaderType(lower);
         return isExecutable(type) || (expected != null && !expected.equals(type))
                 || ("application/pdf".equalsIgnoreCase(mime) && !"PDF".equals(type))
@@ -99,6 +108,54 @@ public final class NabdhFileGuard {
         return Arrays.copyOf(header, count);
     }
 
+    public record LocalInspection(String report, String sha256) {}
+
+    public static LocalInspection inspectSelectedStream(String name, String mime, InputStream input,
+                                                        boolean arabic) throws IOException {
+        MessageDigest digest;
+        try {
+            digest = MessageDigest.getInstance("SHA-256");
+        } catch (NoSuchAlgorithmException unavailable) {
+            return new LocalInspection(inspect(name, mime, readHeader(input), arabic), null);
+        }
+        DigestInputStream hashing = new DigestInputStream(input, digest);
+        byte[] header = readHeader(hashing);
+        String report = inspect(name, mime, header, arabic);
+        byte[] buffer = new byte[8192];
+        int remaining = MAX_HASH_BYTES - header.length;
+        while (remaining > 0) {
+            int read = hashing.read(buffer, 0, Math.min(buffer.length, remaining));
+            if (read < 0) break;
+            if (read == 0) {
+                if (hashing.read() < 0) break;
+                read = 1;
+            }
+            remaining -= read;
+        }
+        if (remaining == 0 && input.read() >= 0) {
+            return new LocalInspection(report + (arabic
+                    ? "\n\nحساب بصمة SHA-256 متاح للملفات حتى 32 ميبيبايت."
+                    : "\n\nSHA-256 comparison is available for files up to 32 MiB."), null);
+        }
+        StringBuilder hex = new StringBuilder(64);
+        for (byte value : digest.digest()) {
+            hex.append(Character.forDigit((value & 0xff) >>> 4, 16));
+            hex.append(Character.forDigit(value & 0x0f, 16));
+        }
+        String sha256 = hex.toString();
+        return new LocalInspection(report + "\n\nSHA-256: " + '\u2066' + sha256 + '\u2069', sha256);
+    }
+
+    public static boolean isSha256(String value) {
+        return value != null && value.trim().matches("[0-9A-Fa-f]{64}");
+    }
+
+    public static boolean matchesSha256(String expected, String actual) {
+        return isSha256(expected) && isSha256(actual)
+                && MessageDigest.isEqual(expected.trim().toLowerCase(Locale.ROOT).getBytes(StandardCharsets.US_ASCII),
+                        actual.trim().toLowerCase(Locale.ROOT).getBytes(StandardCharsets.US_ASCII));
+    }
+
     private static boolean isAndroidArchive(File file) {
         if (file.length() > MAX_ARCHIVE_BYTES) return false;
         try (ZipFile archive = new ZipFile(file)) {
@@ -120,12 +177,13 @@ public final class NabdhFileGuard {
         String type = signature(header);
         boolean recognized = !"UNKNOWN".equals(type);
         String expected = declaredHeaderType(lower);
-        boolean mismatch = expected != null && !expected.equals(type);
+        boolean mismatch = recognized && expected != null && !expected.equals(type);
         boolean executable = isExecutable(type);
         boolean pdfMime = "application/pdf".equalsIgnoreCase(mime);
         boolean apkClaim = lower.endsWith(".apk") || APK_MIME.equalsIgnoreCase(mime);
-        boolean mimeMismatch = (pdfMime && !"PDF".equals(type))
-                || (APK_MIME.equalsIgnoreCase(mime) && !"ZIP".equals(type));
+        boolean mimeMismatch = recognized && ((pdfMime && !"PDF".equals(type))
+                || (APK_MIME.equalsIgnoreCase(mime) && !"ZIP".equals(type)));
+        boolean misleadingName = MISLEADING_NAME.matcher(lower).find();
         StringBuilder out = new StringBuilder();
         if (!recognized) {
             out.append(arabic
@@ -134,6 +192,9 @@ public final class NabdhFileGuard {
         } else {
             out.append(arabic ? "نوع بداية الملف: " : "File header: ").append(type).append('\n');
         }
+        if (misleadingName) out.append(arabic
+                ? "⚠ اسم الملف يحتوي على امتداد تنفيذي مزدوج أو محارف تغيّر اتجاه عرضه.\n"
+                : "⚠ The filename has a disguised executable extension or text-direction controls.\n");
         if (mismatch) out.append(arabic
                 ? "⚠ نوع الملف لا يطابق الامتداد الظاهر؛ تحقق قبل فتحه.\n"
                 : "⚠ File header does not match its displayed extension; verify before opening.\n");
@@ -149,7 +210,7 @@ public final class NabdhFileGuard {
             out.append(arabic
                     ? "تبدأ حزم APK بتوقيع ZIP أيضًا. لم يُفحص محتوى الحزمة أو توقيع تثبيتها.\n"
                     : "APK files also start with a ZIP header. The package contents and signing certificate were not checked.\n");
-        } else if (recognized && !mismatch && !executable && !mimeMismatch) {
+        } else if (recognized && !mismatch && !executable && !mimeMismatch && !misleadingName) {
             if (expected != null || pdfMime) {
                 out.append(arabic
                         ? "البداية تتوافق مع نوع الملف المُعلن.\n"

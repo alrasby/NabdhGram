@@ -628,11 +628,12 @@ jobs:
           python3 -m py_compile nabdhgram/scripts/apply-nabdh-appearance-pack.py
           python3 nabdhgram/scripts/apply-nabdh-appearance-pack.py Telegram-upstream
 
-      - name: Apply third v1.5 roadmap batch
+      - name: Apply third and fourth v1.5 roadmap batches
         shell: bash
         run: |
           set -euo pipefail
           python3 nabdhgram/scripts/apply-nabdh-roadmap-batch-three.py Telegram-upstream
+          python3 nabdhgram/scripts/apply-nabdh-roadmap-batch-four.py Telegram-upstream
 
       - name: Integrate real NabdhGram home, bubble, and Camera2 customization
         shell: bash
