@@ -126,7 +126,8 @@ verify("requested.startsWith(prefix + \"/\")" in cast and "castedFiles.entrySet(
        "Cast media must require a capability, avoid route enumeration and bound request work")
 for value in ("nabdhDestroyed = true;", "nabdhMetadataUpdate = null;",
               "cancelRunOnUIThread(nabdhMetadataUpdate)", "nabdhMetadataRetries <= 12",
-              "mediaSession.setActive(false);", "mediaSession.release();",
+              "mediaSession.setActive(false);", "mediaSession.setMetadata(null);",
+              "PlaybackStateCompat.STATE_STOPPED", "imageReceiver = null;",
               "audioManager.unregisterMediaButtonEventReceiver("):
     verify(value in player, "media service retention risk: " + value)
 verify(player.count("new Intent(NOTIFY_") >= 5 and

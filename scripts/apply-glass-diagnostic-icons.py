@@ -11,7 +11,6 @@ if len(sys.argv) != 2:
 
 root = Path(sys.argv[1]) / "TMessagesProj/src/main"
 java = root / "java/org/telegram/ui/SettingsActivity.java"
-source = java.read_text(encoding="utf-8")
 
 # Distinct white vector pictograms for each native gradient icon background.
 icons = {
@@ -39,23 +38,36 @@ for name, path_data in icons.items():
 </vector>
 ''', encoding="utf-8")
 
-replacements = {
-    '0, getString(R.string.RoundVideoSettings)))':
-        'R.drawable.nabdh_settings_video, getString(R.string.RoundVideoSettings)))',
-    '0, getString(R.string.AudioRecorderSettings)))':
-        'R.drawable.nabdh_settings_mic, getString(R.string.AudioRecorderSettings)))',
-    '0, getString(R.string.HeaderSettings)))':
-        'R.drawable.nabdh_settings_header, getString(R.string.HeaderSettings)))',
-    '0, getString(R.string.DebugSendLogs)))':
-        'R.drawable.nabdh_settings_logs, getString(R.string.DebugSendLogs)))',
-    '0, getString(R.string.DebugSendLastLogs)))':
-        'R.drawable.nabdh_settings_history, getString(R.string.DebugSendLastLogs)))',
-    '0, getString(R.string.DebugClearLogs)))':
-        'R.drawable.nabdh_settings_trash, getString(R.string.DebugClearLogs)))',
+debug_rows = {
+    "DebugSendLogs": "logs",
+    "DebugSendLastLogs": "history",
+    "DebugClearLogs": "trash",
 }
-for original, replacement in replacements.items():
+source = java.read_text(encoding="utf-8")
+for label, icon in debug_rows.items():
+    original = f"0, getString(R.string.{label})))"
     if source.count(original) != 1:
-        raise SystemExit("Diagnostic setting row anchor changed: " + original)
-    source = source.replace(original, replacement, 1)
+        raise SystemExit(f"Diagnostic setting row anchor changed: {label}")
+    source = source.replace(original, f"R.drawable.nabdh_settings_{icon}, getString(R.string.{label})))", 1)
+
+experimental = java.with_name("DebugSettingsActivity.java")
+debug_source = experimental.read_text(encoding="utf-8")
+experimental_rows = (
+    ("ID_ROUND_VIDEO_SETTINGS", "RoundVideoSettings", "video", "0xFFF45255", "0xFFDF3955"),
+    ("ID_AUDIO_RECORDER_SETTINGS", "AudioRecorderSettings", "mic", "0xFF55CA47", "0xFF27B434"),
+    ("ID_HEADER_SETTINGS", "HeaderSettings", "header", "0xFF3D8BEB", "0xFF2A6FD9"),
+)
+for row_id, label, icon, top, bottom in experimental_rows:
+    title = f"getString(R.string.{label})"
+    original = f"UItem.asButton({row_id}, {title})"
+    if debug_source.count(original) != 1:
+        raise SystemExit(f"Experimental setting row anchor changed: {label}")
+    replacement = (
+        f"SettingsActivity.SettingCell.Factory.of({row_id}, {top}, {bottom}, "
+        f"R.drawable.nabdh_settings_{icon}, {title})"
+    )
+    debug_source = debug_source.replace(original, replacement, 1)
+
 java.write_text(source, encoding="utf-8")
-print("Installed six native gradient-backed Experimental/Debug icons (including Header).")
+experimental.write_text(debug_source, encoding="utf-8")
+print("Installed six native gradient-backed Experimental/Debug icons.")

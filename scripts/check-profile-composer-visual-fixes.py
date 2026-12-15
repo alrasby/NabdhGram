@@ -22,13 +22,13 @@ profile = (ui / "ProfileActivity.java").read_text(encoding="utf-8")
 composer = (ui / "Components/ChatActivityEnterView.java").read_text(encoding="utf-8")
 
 check(about.count("rippleBackground = new android.graphics.drawable.RippleDrawable(") == 1
-      and "nabdhMask.setCornerRadius(org.telegram.messenger.AndroidUtilities.dp(20))" in about
+      and "mask.setCornerRadius(org.telegram.messenger.AndroidUtilities.dp(20))" in about
       and about.count("org.telegram.messenger.AndroidUtilities.dp(10)") >= 2
       and about.count("org.telegram.messenger.AndroidUtilities.dp(2)") >= 2,
       "profile biography ripple mask is not inset to rounded Glass card")
 check("if (container.getBackground() != null)" in about
       and "container.setBackground(rippleBackground);" in about
-      and "if (!nabdhProfileGlass && viewAlpha > 0)" in about,
+      and "fadePaint.setXfermode(DST_OUT);" in about,
       "profile link/expansion/shadow original behavior is not preserved")
 check(profile.count(".setRoundRadius(") >= 3
       and profile.count("NabdhGlassRowDecoration.isGlassCard(view)") >= 6

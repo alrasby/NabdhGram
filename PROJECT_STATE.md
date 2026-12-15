@@ -1,5 +1,10 @@
 # Project state — 2026-11-30
 
+## Telegram Android 13.4.6 direct APK upgrade
+
+- Baseline signed build #24 used Telegram 13.4.0 at `378037ad3c81fe838d8e16fbf3af0b4b58e9f0df`. Repin to upstream 13.4.6 / 7421 at `4a0740dc2a41e53bbb563eee9dafdcf3999bb8d7` for the next direct APK.
+- Signed package targets are direct `74219` and Play `74221`. Pinned overlay checks, Android runtime validation, signing and upgrade verification remain release gates.
+
 ## Google Play closed test with live sign-in — 2026-12-08
 
 - Signed candidate #23 (run 48021340456) remains the offline review demo (Play 73761). The next signed candidate defaults to the regular Telegram welcome and login (Play 73771, direct 73769). Its Play bundle excludes the demo entry, code and sample. An explicit signing input retains the option to build a future offline demo.

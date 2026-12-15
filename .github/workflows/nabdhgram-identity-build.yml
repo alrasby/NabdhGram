@@ -589,7 +589,7 @@ jobs:
           set -euo pipefail
           python3 nabdhgram/scripts/apply-nabdh-empty-state.py Telegram-upstream
 
-      - name: Remove white shadow from native profile biography Glass card
+      - name: Clip the native profile biography ripple to the Glass card
         shell: bash
         run: |
           set -euo pipefail

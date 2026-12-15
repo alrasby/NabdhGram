@@ -18,6 +18,7 @@ typefaces = (root / "TMessagesProj/src/main/java/org/telegram/messenger/AndroidU
 composer = (ui / "Components/ChatActivityEnterView.java").read_text(encoding="utf-8")
 contacts = (ui / "ContactsActivity.java").read_text(encoding="utf-8")
 native_settings = (ui / "SettingsActivity.java").read_text(encoding="utf-8")
+debug_settings = (ui / "DebugSettingsActivity.java").read_text(encoding="utf-8")
 profile = (ui / "ProfileActivity.java").read_text(encoding="utf-8")
 shared_config = (root / "TMessagesProj/src/main/java/org/telegram/messenger/SharedConfig.java").read_text(encoding="utf-8")
 universal = (ui / "Components/UniversalAdapter.java").read_text(encoding="utf-8")
@@ -224,16 +225,16 @@ checks = {
          "originalPx * uiPercent / 100f")
     ),
     "Experimental Header icon uses the same native RTL layout as its siblings":
-        'R.drawable.nabdh_settings_header, getString(R.string.HeaderSettings)))' in native_settings
-        and 'R.drawable.nabdh_settings_video, getString(R.string.RoundVideoSettings)))' in native_settings
-        and 'R.drawable.nabdh_settings_mic, getString(R.string.AudioRecorderSettings)))' in native_settings
+        'R.drawable.nabdh_settings_header, getString(R.string.HeaderSettings)))' in debug_settings
+        and 'R.drawable.nabdh_settings_video, getString(R.string.RoundVideoSettings)))' in debug_settings
+        and 'R.drawable.nabdh_settings_mic, getString(R.string.AudioRecorderSettings)))' in debug_settings
         and all('R.drawable.nabdh_settings_' + icon in native_settings
                 for icon in ("logs", "history", "trash"))
         and (root / "TMessagesProj/src/main/res/drawable/nabdh_settings_header.xml").is_file()
         and 'iconLayout.setVisibility(icon != 0 ? View.VISIBLE : View.GONE);' in native_settings
         and 'addView(iconLayout, LayoutHelper.createLinear(28, 28, Gravity.CENTER_VERTICAL | Gravity.RIGHT' in native_settings
-        and 'case 27: {' in native_settings
-        and 'presentFragment(new HeaderSettingsActivity());' in native_settings,
+        and 'case ID_HEADER_SETTINGS:' in debug_settings
+        and 'presentFragment(new HeaderSettingsActivity());' in debug_settings,
     "generated Settings footer opens Telegram native debug screen": 
         "versionView.setOnLongClickListener(v -> {" in native_settings
         and "presentFragment(new DebugSettingsActivity());" in native_settings
@@ -692,16 +693,15 @@ checks["Account root is opaque with adapter-owned rounded cards"] = (
     (ui / "UserInfoActivity.java").read_text(encoding="utf-8")
 )
 
-# The public AboutLinkCell manually draws its native gradient_bottom even
-# when its RecyclerView row has a rounded Glass background. Scope the fix
-# to ProfileActivity only; shared chat/link interactions stay unchanged.
+# Telegram masks the collapsed text with DST_OUT. Keep that fade on Glass
+# and scope the custom ripple to profile biographies.
 about = (ui / "Cells/AboutLinkCell.java").read_text(encoding="utf-8")
-checks["Profile bio never draws native white bottom shadow beneath Glass"] = (
-    "private boolean nabdhProfileGlass;" in about
-    and "public void nabdhSetProfileGlass(boolean enabled)" in about
-    and "if (!nabdhProfileGlass && viewAlpha > 0)" in about
-    and "aboutLinkCell.nabdhSetProfileGlass(true);" in profile
-    and "bottomShadow.setVisibility(enabled ? GONE : VISIBLE);" in about
+checks["Profile bio keeps its native text fade and rounded Glass ripple"] = (
+    "public void nabdhApplyProfileGlassRipple()" in about
+    and "aboutLinkCell.nabdhApplyProfileGlassRipple();" in profile
+    and "final float bottomAlpha = shouldExpand ? bottomShadow.getAlpha() : 0f;" in about
+    and "fadePaint.setXfermode(DST_OUT);" in about
+    and "bottomShadow.draw(canvas);" not in about
 )
 checks["Android 12 night and day startup styles share approved icon"] = all(
     '<item name="android:windowSplashScreenAnimatedIcon">@drawable/nabdhgram_launcher_foreground</item>' in

@@ -8,7 +8,7 @@ if len(sys.argv) != 2:
 
 root = Path(sys.argv[1])
 properties = (root / "gradle.properties").read_text(encoding="utf-8").splitlines()
-if properties.count("APP_VERSION_CODE=7371") != 1 or properties.count("APP_VERSION_NAME=13.4.0") != 1:
+if properties.count("APP_VERSION_CODE=7421") != 1 or properties.count("APP_VERSION_NAME=13.4.6") != 1:
     raise SystemExit("Pinned Telegram version changed; verify release version ordering")
 
 plugin = root / "buildSrc/src/main/kotlin/org/telegram/plugin/TelegramBuildAppPlugin.kt"
@@ -16,8 +16,8 @@ source = plugin.read_text(encoding="utf-8")
 old = 'val ABI_VERSION_CODES = mapOf("bundleAfat" to 1, "afat" to 9)'
 if source.count(old) != 1 or source.count("baseVersionCode * 10 + abiVersionCode") != 1:
     raise SystemExit("Pinned APK/Play variant version calculation changed")
-# Advance both distribution codes past signed build #23 (73759 / 73761).
-source = source.replace(old, 'val ABI_VERSION_CODES = mapOf("bundleAfat" to 61, "afat" to 59)', 1)
+# Keep the Play bundle newer than the direct APK for this Telegram base version.
+source = source.replace(old, 'val ABI_VERSION_CODES = mapOf("bundleAfat" to 11, "afat" to 9)', 1)
 source = source.replace('Last digit of the APK/AAB version code', 'Offset of the APK/AAB version code', 1)
 plugin.write_text(source, encoding="utf-8")
-print("PASS: next signed APK version code 73769; Play AAB version code 73771")
+print("PASS: next signed APK version code 74219; Play AAB version code 74221")
