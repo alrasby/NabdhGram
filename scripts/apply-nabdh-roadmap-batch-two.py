@@ -23,20 +23,6 @@ for name, folder in (("NabdhSearchText", "messenger"), ("NabdhSmartContacts", "u
                      ("NabdhDownloadFilters", "ui/Components")):
     (java / folder / f"{name}.java").write_text((templates / f"{name}.java").read_text())
 
-anchor = "    private static JSONArray readJson(Context context) throws Exception {"
-edit("ui/Components/NabdhWorkspace.java",
-     ("private static String encode(Context context, String plaintext)", "private static String encode(String plaintext)"),
-     ("encode(context, notes.toString())", "encode(notes.toString())"),
-     (anchor, """    public static synchronized String sealLocalRecord(String text) throws Exception {
-        return encode(text);
-    }
-
-    public static synchronized String openLocalRecord(String envelope) throws Exception {
-        return decode(envelope);
-    }
-
-""" + anchor))
-
 anchor = "                } else if (id == sort_button) {"
 menu = "        final SimpleActionBarMenu menu = simpleActionBar.createMenu();"
 edit("ui/ContactsActivity.java",
