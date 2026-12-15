@@ -244,6 +244,29 @@ public final class NabdhV1Engine {
         return out.toString().trim();
     }
 
+    static boolean displayedDestinationMismatch(CharSequence shown, String actual) {
+        String visibleHost = previewHost(shown == null ? null : shown.toString().trim());
+        String actualHost = previewHost(actual);
+        return visibleHost != null && actualHost != null && !visibleHost.equals(actualHost);
+    }
+
+    private static String previewHost(String value) {
+        if (value == null || value.length() > MAX_INPUT || !URL.matcher(value).matches()) return null;
+        if (value.regionMatches(true, 0, "www.", 0, 4)) value = "https://" + value;
+        try {
+            URI uri = URI.create(value);
+            String host = uri.getHost();
+            if (host != null && host.startsWith("[")) return host.toLowerCase(Locale.ROOT);
+            if (host == null) host = uri.getRawAuthority();
+            if (host == null) return null;
+            String ascii = IDN.toASCII(host, IDN.USE_STD3_ASCII_RULES).toLowerCase(Locale.ROOT);
+            if (ascii.endsWith(".")) ascii = ascii.substring(0, ascii.length() - 1);
+            return ascii.startsWith("www.") ? ascii.substring(4) : ascii;
+        } catch (IllegalArgumentException invalid) {
+            return null;
+        }
+    }
+
     /** Rank cached excerpts with visible follow-up signals ahead of routine chatter. */
     static int digestPriority(CharSequence text, boolean mentioned) {
         return digestPriority(text, mentioned, false);
