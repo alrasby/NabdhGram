@@ -2,6 +2,7 @@ package org.telegram.ui.Components;
 
 import android.content.ContentResolver;
 import android.content.res.AssetFileDescriptor;
+import android.media.MediaMetadataRetriever;
 import android.net.Uri;
 import android.os.CancellationSignal;
 import android.webkit.MimeTypeMap;
@@ -16,6 +17,8 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.ArrayList;
+import java.util.List;
 
 /** Imports one selected URI into app cache for Telegram's path-based media editor. */
 public final class NabdhScopedChatMedia {
@@ -28,6 +31,25 @@ public final class NabdhScopedChatMedia {
         importQueue.postRunnable(() -> {
             MediaController.PhotoEntry entry = read(uri, maxBytes, photos, videos, cancellation);
             AndroidUtilities.runOnUIThread(() -> callback.run(entry));
+        });
+    }
+
+    public static void loadBatch(List<Uri> uris, long maxBytes, boolean photos, boolean videos,
+                                 CancellationSignal cancellation,
+                                 Utilities.Callback<ArrayList<MediaController.PhotoEntry>> callback) {
+        importQueue.postRunnable(() -> {
+            ArrayList<MediaController.PhotoEntry> entries = new ArrayList<>(uris.size());
+            for (Uri uri : uris) {
+                MediaController.PhotoEntry entry = read(uri, maxBytes, photos, videos, cancellation);
+                if (entry == null) {
+                    discardAll(entries);
+                    AndroidUtilities.runOnUIThread(() -> callback.run(null));
+                    return;
+                }
+                entry.imageId = -1 - entries.size();
+                entries.add(entry);
+            }
+            AndroidUtilities.runOnUIThread(() -> callback.run(entries));
         });
     }
 
@@ -77,6 +99,19 @@ public final class NabdhScopedChatMedia {
                         0, 0, 0, staged.getAbsolutePath(), 0, video, 0, 0, size);
                 if (!video) {
                     entry.setOrientation(AndroidUtilities.getImageOrientation(entry.path));
+                } else {
+                    MediaMetadataRetriever metadata = new MediaMetadataRetriever();
+                    try {
+                        metadata.setDataSource(entry.path);
+                        String duration = metadata.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION);
+                        if (duration == null || Long.parseLong(duration) <= 0) {
+                            return null;
+                        }
+                        long millis = Long.parseLong(duration);
+                        entry.duration = (int) Math.min(Integer.MAX_VALUE, (millis - 1) / 1000 + 1);
+                    } finally {
+                        metadata.release();
+                    }
                 }
             }
             ready = true;
@@ -93,6 +128,14 @@ public final class NabdhScopedChatMedia {
     public static void discard(MediaController.PhotoEntry entry) {
         if (entry != null) {
             new File(entry.path).delete();
+        }
+    }
+
+    public static void discardAll(List<MediaController.PhotoEntry> entries) {
+        if (entries != null) {
+            for (MediaController.PhotoEntry entry : entries) {
+                discard(entry);
+            }
         }
     }
 }

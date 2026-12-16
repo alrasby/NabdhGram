@@ -1,5 +1,11 @@
 # Project state — 2026-11-30
 
+## Scoped selection for stories, profile video and chat albums
+
+- Stories open Android Photo Picker or Files for a photo/video from the camera screen and for an image inserted in the editor. The existing story editor, collage and drafts flows remain available. The profile gallery opens the same picker for an optional video and passes the staged file to Telegram's avatar editor.
+- Chat selection supports a mixed album of up to ten items, or one item when editing, posting a suggestion, or under the applicable slow-mode restriction. The editor displays the selected files before submission. A failed import clears the partial batch. Locked chats require the existing PIN before importing a pending selection. The viewer protects locked and secret chat previews. Sending rechecks chat permissions and the active account.
+- Source permission audit retains READ_MEDIA_IMAGES, READ_MEDIA_VIDEO and legacy READ_EXTERNAL_STORAGE through API 32. Remaining native album and document-gallery entry points still use MediaStore and request media access. The scoped picker routes themselves use selected URI access. Phone acceptance should cover denied permissions, mixed albums, secret and re-locked chats, account switching, story collage/drafts and video avatar trim/upload.
+
 ## v1.0 scoped chat photo and video selection
 
 - Regular and scheduled chats use Android Photo Picker or the system Files picker from the gallery's no-access screen and the external picker menu. Android grants one selected URI. The app stages it in private cache off the UI thread within the account's size limit, opens the native editor, and removes canceled or failed imports. Chat permissions and account identity are checked before sending.

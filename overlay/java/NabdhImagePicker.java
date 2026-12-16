@@ -1,6 +1,7 @@
 package org.telegram.ui.Components;
 
 import android.app.Activity;
+import android.content.ClipData;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.net.Uri;
@@ -16,11 +17,14 @@ import org.telegram.messenger.Utilities;
 import org.telegram.ui.ActionBar.BaseFragment;
 
 import java.util.UUID;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.concurrent.atomic.AtomicReference;
 
 /** Select one image through Android without requesting shared-library access. */
 public final class NabdhImagePicker {
     public static final int CHAT_MEDIA_REQUEST = 19845;
+    public static final int AVATAR_MEDIA_REQUEST = 19846;
 
     private NabdhImagePicker() {
     }
@@ -34,14 +38,24 @@ public final class NabdhImagePicker {
         return open(fragment.getParentActivity(), intent -> fragment.startActivityForResult(intent, requestCode));
     }
 
-    public static boolean openChatMedia(BaseFragment fragment, boolean photos, boolean videos) {
+    public static boolean openChatMedia(BaseFragment fragment, boolean photos, boolean videos, int maxItems) {
+        return openFragmentMedia(fragment, CHAT_MEDIA_REQUEST, photos, videos, maxItems);
+    }
+
+    public static boolean openFragmentMedia(BaseFragment fragment, int requestCode,
+                                            boolean photos, boolean videos, int maxItems) {
         String type = photos && videos ? null : photos ? "image/*" : "video/*";
         return open(fragment.getParentActivity(),
-                intent -> fragment.startActivityForResult(intent, CHAT_MEDIA_REQUEST), type);
+                intent -> fragment.startActivityForResult(intent, requestCode), type, maxItems);
     }
 
     /** Returns a single granted URI, scoped to the activity that launched the picker. */
     public static boolean openForResult(Activity activity, Utilities.Callback<Uri> callback) {
+        return openMediaForResult(activity, true, false, callback);
+    }
+
+    public static boolean openMediaForResult(Activity activity, boolean photos, boolean videos,
+                                             Utilities.Callback<Uri> callback) {
         if (activity == null || activity.isFinishing() || activity.isDestroyed()) {
             return true;
         }
@@ -61,7 +75,8 @@ public final class NabdhImagePicker {
                 }));
         boolean launched = false;
         try {
-            launched = open(activity, intent -> selection.get().launch(intent));
+            String type = photos && videos ? null : photos ? "image/*" : "video/*";
+            launched = open(activity, intent -> selection.get().launch(intent), type, 1);
             return launched;
         } finally {
             if (!launched) {
@@ -71,10 +86,32 @@ public final class NabdhImagePicker {
     }
 
     private static boolean open(Activity activity, Utilities.Callback<Intent> launch) {
-        return open(activity, launch, "image/*");
+        return open(activity, launch, "image/*", 1);
     }
 
-    private static boolean open(Activity activity, Utilities.Callback<Intent> launch, String type) {
+    public static ArrayList<Uri> selectedUris(Intent result, int limit) {
+        LinkedHashSet<Uri> unique = new LinkedHashSet<>();
+        if (result != null) {
+            if (result.getData() != null) {
+                unique.add(result.getData());
+            }
+            ClipData clip = result.getClipData();
+            if (clip != null) {
+                for (int index = 0; index < clip.getItemCount(); index++) {
+                    Uri uri = clip.getItemAt(index).getUri();
+                    if (uri != null) {
+                        unique.add(uri);
+                    }
+                    if (unique.size() > limit) {
+                        return null;
+                    }
+                }
+            }
+        }
+        return new ArrayList<>(unique);
+    }
+
+    private static boolean open(Activity activity, Utilities.Callback<Intent> launch, String type, int maxItems) {
         if (activity == null || activity.isFinishing() || activity.isDestroyed()) {
             return true;
         }
@@ -83,6 +120,10 @@ public final class NabdhImagePicker {
                 Intent picker = new Intent(MediaStore.ACTION_PICK_IMAGES);
                 if (type != null) {
                     picker.setType(type);
+                }
+                if (maxItems > 1) {
+                    picker.putExtra(MediaStore.EXTRA_PICK_IMAGES_MAX,
+                            Math.min(maxItems, MediaStore.getPickImagesMaxLimit()));
                 }
                 launch.run(picker);
                 return true;
@@ -95,6 +136,9 @@ public final class NabdhImagePicker {
                 .setType(type == null ? "*/*" : type);
         if (type == null) {
             documents.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"image/*", "video/*"});
+        }
+        if (maxItems > 1) {
+            documents.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
         }
         try {
             launch.run(documents);
