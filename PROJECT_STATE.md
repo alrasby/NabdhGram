@@ -1,5 +1,11 @@
 # Project state — 2026-11-30
 
+## v1.0 and v1.5 source follow-up
+
+- v1.0 routes the photo-only avatar gallery through Android Photo Picker or SAF and then the existing granted-URI crop flow. The combined photo/video picker remains native. Phone acceptance still needs a profile-photo selection on Android with broad access denied, then cancel, crop and save.
+- v1.5 adds Language and Voice → Offline translation for independently authored text. ML Kit 17.0.3 downloads the selected language models explicitly over Wi-Fi, translates with installed models and allows model removal. The tool neither reads chats nor stores entered text. The app keeps Telegram's translation endpoint for conversation content.
+- Verify on a phone after model setup: airplane-mode translation, direction and expected language output, model deletion and missing-model feedback. Live Telegram reviewer access, full gallery migration and the remaining v1.0/v1.5 device acceptance checks are still open. This follow-up runs source checks only.
+
 ## Chat translation and Smart View follow-up
 
 - Draft #138 includes the unified 74239 baseline. An explicit chat-header action selects source and target languages and displays translations in the conversation as eligible text comes into view. The Telegram endpoint receives existing message IDs and the target, while selecting a source filters locally by detected language. Leaving the screen or showing original text clears manual translations.

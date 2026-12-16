@@ -647,6 +647,7 @@ jobs:
           python3 nabdhgram/scripts/apply-nabdh-roadmap-batch-five.py Telegram-upstream
           python3 nabdhgram/scripts/apply-nabdh-roadmap-batch-six.py Telegram-upstream
           python3 nabdhgram/scripts/apply-nabdh-smart-view.py Telegram-upstream
+          python3 nabdhgram/scripts/apply-nabdh-offline-translation.py Telegram-upstream
 
       - name: Integrate real NabdhGram home, bubble, and Camera2 customization
         shell: bash
