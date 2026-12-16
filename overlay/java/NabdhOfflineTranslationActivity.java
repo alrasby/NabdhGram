@@ -52,6 +52,17 @@ public final class NabdhOfflineTranslationActivity extends BaseFragment {
     private Translator running;
     private boolean busy;
     private int operation;
+    private final boolean presetPair;
+
+    public NabdhOfflineTranslationActivity() {
+        this(null, null);
+    }
+
+    public NabdhOfflineTranslationActivity(String source, String target) {
+        this.source = source;
+        this.target = target;
+        presetPair = source != null && target != null;
+    }
 
     @Override
     public View createView(Context context) {
@@ -64,8 +75,8 @@ public final class NabdhOfflineTranslationActivity extends BaseFragment {
             }
         });
 
-        source = LocaleController.isRTL ? TranslateLanguage.ARABIC : TranslateLanguage.ENGLISH;
-        target = LocaleController.isRTL ? TranslateLanguage.ENGLISH : TranslateLanguage.ARABIC;
+        if (source == null) source = defaultSource();
+        if (target == null) target = defaultTarget(source);
         LinearLayout root = new LinearLayout(context);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setLayoutDirection(LocaleController.isRTL ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
@@ -73,9 +84,14 @@ public final class NabdhOfflineTranslationActivity extends BaseFragment {
         root.setPadding(padding, padding, padding, padding);
         root.addView(text(context, label(context, R.string.NabdhOfflineIntro)));
 
-        sourceButton = button(root, R.string.NabdhReadFrom, () -> chooseLanguage(true));
-        targetButton = button(root, R.string.NabdhReadTo, () -> chooseLanguage(false));
-        updateLanguages(context);
+        if (presetPair) {
+            root.addView(text(context, label(context, R.string.NabdhReadFrom) + " · " + languageName(source)));
+            root.addView(text(context, label(context, R.string.NabdhReadTo) + " · " + languageName(target)));
+        } else {
+            sourceButton = button(root, R.string.NabdhReadFrom, () -> chooseLanguage(true));
+            targetButton = button(root, R.string.NabdhReadTo, () -> chooseLanguage(false));
+            updateLanguages(context);
+        }
         downloadButton = button(root, R.string.NabdhOfflineDownload, this::confirmDownload);
         modelsButton = button(root, R.string.NabdhOfflineModels, this::showDownloadedModels);
 
@@ -140,14 +156,25 @@ public final class NabdhOfflineTranslationActivity extends BaseFragment {
         return NabdhStrings.get(context, resource);
     }
 
-    private Locale currentLocale() {
-        return LocaleController.getInstance().getCurrentLocale();
+    public static String defaultSource() {
+        return LocaleController.isRTL ? TranslateLanguage.ARABIC : TranslateLanguage.ENGLISH;
     }
 
-    private String languageName(String code) {
+    public static String defaultTarget(String source) {
+        return TranslateLanguage.ARABIC.equals(source) ? TranslateLanguage.ENGLISH : TranslateLanguage.ARABIC;
+    }
+
+    public static String languageName(String code) {
         Locale language = Locale.forLanguageTag(code);
-        Locale locale = currentLocale();
+        Locale locale = LocaleController.getInstance().getCurrentLocale();
         return language.getDisplayLanguage(locale == null ? Locale.getDefault() : locale);
+    }
+
+    public static ArrayList<String> languages() {
+        var result = new ArrayList<>(TranslateLanguage.getAllLanguages());
+        result.sort(Comparator.comparing(NabdhOfflineTranslationActivity::languageName,
+                java.text.Collator.getInstance(Locale.getDefault())));
+        return result;
     }
 
     private void updateLanguages(Context context) {
@@ -158,8 +185,7 @@ public final class NabdhOfflineTranslationActivity extends BaseFragment {
     private void chooseLanguage(boolean from) {
         Context context = getParentActivity();
         if (context == null || busy) return;
-        var languages = new ArrayList<>(TranslateLanguage.getAllLanguages());
-        languages.sort(Comparator.comparing(this::languageName, java.text.Collator.getInstance(Locale.getDefault())));
+        var languages = languages();
         CharSequence[] items = new CharSequence[languages.size()];
         for (int i = 0; i < items.length; i++) items[i] = languageName(languages.get(i));
         showDialog(new AlertDialog.Builder(context, getResourceProvider())
@@ -327,8 +353,8 @@ public final class NabdhOfflineTranslationActivity extends BaseFragment {
 
     private void setBusy(boolean value) {
         busy = value;
-        sourceButton.setEnabled(!value);
-        targetButton.setEnabled(!value);
+        if (sourceButton != null) sourceButton.setEnabled(!value);
+        if (targetButton != null) targetButton.setEnabled(!value);
         downloadButton.setEnabled(!value);
         translateButton.setEnabled(!value);
         modelsButton.setEnabled(!value);

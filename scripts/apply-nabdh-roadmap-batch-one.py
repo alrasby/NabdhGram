@@ -99,7 +99,7 @@ source = replace_once(source, anchor, anchor + """
         if (chatMode == MODE_DEFAULT && !isSecretChat()) {
             nabdhReadingMenu = menu.addItem(NABDH_READ_TRANSLATION, R.drawable.msg_translate);
             nabdhReadingMenu.setContentDescription(NabdhStrings.get(context, R.string.NabdhReadTitle));
-            nabdhReadingMenu.setVisibility(nabdhReading.available() ? View.VISIBLE : View.GONE);
+            nabdhReadingMenu.setVisibility(nabdhReading.canShow() ? View.VISIBLE : View.GONE);
         }""")
 anchor = "    public void onPause() {"
 source = replace_once(source, anchor, anchor + "\n        nabdhReading.clear();")
@@ -321,6 +321,13 @@ strings = {
     "NabdhReadTranslation": ("Translate as I scroll", "ترجمة أثناء التمرير"),
     "NabdhReadFollowing": ("Translate visible messages", "ترجمة الرسائل الظاهرة"),
     "NabdhReadTitle": ("Chat translation", "ترجمة المحادثة"),
+    "NabdhReadEngineTelegram": ("Telegram translation", "ترجمة تيليجرام"),
+    "NabdhReadEngineLocal": ("Local translation", "الترجمة المحلية"),
+    "NabdhReadOpenLocal": ("Translate personal text", "ترجمة نص شخصي"),
+    "NabdhReadLocalScope": ("Choose the languages, then enter personal text you authored independently of Telegram.",
+                            "اختر اللغتين ثم أدخل نصًا شخصيًا ألّفته بصورة مستقلة عن تيليجرام."),
+    "NabdhReadTelegramUnavailable": ("Telegram translation is unavailable for this account.",
+                                      "ترجمة تيليجرام غير متاحة لهذا الحساب."),
     "NabdhReadFrom": ("From language", "لغة المصدر"),
     "NabdhReadTo": ("To language", "الترجمة إلى"),
     "NabdhReadAuto": ("Detect automatically", "اكتشاف تلقائي"),

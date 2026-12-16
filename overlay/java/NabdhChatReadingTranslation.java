@@ -20,6 +20,7 @@ import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.Cells.ChatMessageCell;
 import org.telegram.ui.Components.NabdhChatLock;
 import org.telegram.ui.Components.NabdhMessageTools;
+import org.telegram.ui.Components.NabdhOfflineTranslationActivity;
 import org.telegram.ui.Components.RecyclerListView;
 import org.telegram.ui.Components.TranslateAlert2;
 
@@ -36,6 +37,9 @@ final class NabdhChatReadingTranslation {
     private final Map<MessageObject, Boolean> applied = new WeakHashMap<>();
     private String source;
     private String target;
+    private String localSource;
+    private String localTarget;
+    private boolean localEngine;
     private int generation;
     private int requestId;
     private AlertDialog progress;
@@ -46,40 +50,103 @@ final class NabdhChatReadingTranslation {
 
     private String label(int resource) { return NabdhStrings.get(chat.getContext(), resource); }
 
-    boolean available() {
+    boolean canShow() {
         return chat.getParentActivity() != null && chat.getChatMode() == ChatActivity.MODE_DEFAULT
                 && !chat.isInPreviewMode() && !chat.isSecretChat() && !chat.isPeerNoForwards()
-                && !NabdhChatLock.isLocked(chat.getContext(), chat.getCurrentAccount(), chat.getDialogId())
-                && MessagesController.getInstance(chat.getCurrentAccount()).isTranslationsManualEnabled();
+                && !NabdhChatLock.isLocked(chat.getContext(), chat.getCurrentAccount(), chat.getDialogId());
     }
 
-    private boolean visible() { return available() && !chat.isPaused() && chat.isLastFragment(); }
+    private boolean nativeEnabled() {
+        return MessagesController.getInstance(chat.getCurrentAccount()).isTranslationsManualEnabled();
+    }
+
+    private boolean chooserVisible() { return canShow() && !chat.isPaused() && chat.isLastFragment(); }
+
+    private boolean visible() { return chooserVisible() && egressAllowed(); }
+
+    private boolean egressAllowed() { return !localEngine && nativeEnabled(); }
 
     void show() {
-        if (!visible()) return;
+        if (!chooserVisible()) return;
         if (target == null) {
             target = TranslateAlert2.getToLanguage();
             if (TextUtils.isEmpty(TranslateAlert2.languageName(target))) target = "en";
+            localEngine = !nativeEnabled();
         }
+        if (localSource == null) localSource = NabdhOfflineTranslationActivity.defaultSource();
+        if (localTarget == null) localTarget = NabdhOfflineTranslationActivity.defaultTarget(localSource);
+
         CharSequence[] actions = {
-                label(R.string.NabdhReadFrom) + "  ·  " + (source == null
-                        ? label(R.string.NabdhReadAuto) : TranslateAlert2.languageName(source)),
-                label(R.string.NabdhReadTo) + "  ·  " + TranslateAlert2.languageName(target),
-                label(followScroll ? R.string.NabdhReadFollowing : R.string.NabdhReadTranslation),
-                label(R.string.NabdhReadOriginal)
+                (!localEngine ? "✓  " : "") + label(R.string.NabdhReadEngineTelegram),
+                (localEngine ? "✓  " : "") + label(R.string.NabdhReadEngineLocal),
+                label(R.string.NabdhReadFrom) + "  ·  " + (localEngine
+                        ? NabdhOfflineTranslationActivity.languageName(localSource)
+                        : source == null ? label(R.string.NabdhReadAuto) : TranslateAlert2.languageName(source)),
+                label(R.string.NabdhReadTo) + "  ·  " + (localEngine
+                        ? NabdhOfflineTranslationActivity.languageName(localTarget) : TranslateAlert2.languageName(target)),
+                label(localEngine ? R.string.NabdhReadOpenLocal
+                        : followScroll ? R.string.NabdhReadFollowing : R.string.NabdhReadTranslation),
+                localEngine || (!followScroll && results.isEmpty()) ? null : label(R.string.NabdhReadOriginal)
         };
+        if (actions[actions.length - 1] == null) actions = java.util.Arrays.copyOf(actions, actions.length - 1);
         chat.showDialog(dialog().setTitle(label(R.string.NabdhReadTitle))
-                .setMessage(label(R.string.NabdhReadExplain))
+                .setMessage(label(localEngine ? R.string.NabdhReadLocalScope : R.string.NabdhReadExplain))
                 .setItems(actions, (d, which) -> AndroidUtilities.runOnUIThread(() -> {
-                    if (!visible()) return;
-                    if (which < 2) choose(which == 0);
-                    else if (which == 2) {
-                        followScroll = true;
-                        translateVisible(true);
+                    if (!chooserVisible()) return;
+                    switch (which) {
+                        case 0, 1 -> {
+                            if (which == 0 && !nativeEnabled()) {
+                                message(R.string.NabdhReadTelegramUnavailable);
+                                return;
+                            }
+                            if (localEngine != (which == 1)) {
+                                clear();
+                                localEngine = which == 1;
+                            }
+                            show();
+                        }
+                        case 2, 3 -> {
+                            if (localEngine) chooseLocal(which == 2);
+                            else if (nativeEnabled()) choose(which == 2);
+                            else message(R.string.NabdhReadTelegramUnavailable);
+                        }
+                        case 4 -> {
+                            if (localEngine) openLocal();
+                            else if (nativeEnabled()) {
+                                followScroll = true;
+                                translateVisible(true);
+                            } else message(R.string.NabdhReadTelegramUnavailable);
+                        }
+                        case 5 -> clear();
                     }
-                    else clear();
                 }))
                 .setNegativeButton(label(R.string.NabdhV1Close), null).create());
+    }
+
+    private void chooseLocal(boolean from) {
+        ArrayList<String> languages = NabdhOfflineTranslationActivity.languages();
+        CharSequence[] names = new CharSequence[languages.size()];
+        for (int i = 0; i < names.length; i++) {
+            names[i] = NabdhOfflineTranslationActivity.languageName(languages.get(i));
+        }
+        chat.showDialog(dialog().setTitle(label(from ? R.string.NabdhReadFrom : R.string.NabdhReadTo))
+                .setItems(names, (d, which) -> AndroidUtilities.runOnUIThread(() -> {
+                    if (!chooserVisible() || !localEngine) return;
+                    if (from) localSource = languages.get(which);
+                    else localTarget = languages.get(which);
+                    show();
+                })).create());
+    }
+
+    private void openLocal() {
+        if (TextUtils.equals(localSource, localTarget)) {
+            message(R.string.NabdhReadSameLanguage);
+            return;
+        }
+        // Only the chosen language codes cross into the personal-text editor.
+        var editor = new NabdhOfflineTranslationActivity(localSource, localTarget);
+        editor.setCurrentAccount(chat.getCurrentAccount());
+        if (chat.showAsSheet(editor) == null) show();
     }
 
     private void choose(boolean from) {
@@ -271,7 +338,7 @@ final class NabdhChatReadingTranslation {
     }
 
     void bind(MessageObject item) {
-        Entry entry = item != null && !results.isEmpty() && eligible(item) && available() ? results.get(item.getId()) : null;
+        Entry entry = item != null && !results.isEmpty() && eligible(item) && canShow() && egressAllowed() ? results.get(item.getId()) : null;
         if (entry != null && entry.original().equals(item.messageOwner.message)) {
             applied.put(item, true);
             item.nabdhSetReadingTranslation(entry.translation());
@@ -323,7 +390,7 @@ final class NabdhChatReadingTranslation {
     }
 
     private void message(int resource) {
-        if (!visible()) return;
+        if (!chooserVisible()) return;
         chat.showDialog(dialog().setTitle(label(R.string.NabdhReadTitle)).setMessage(label(resource))
                 .setPositiveButton(label(R.string.NabdhV1Close), null).create());
     }

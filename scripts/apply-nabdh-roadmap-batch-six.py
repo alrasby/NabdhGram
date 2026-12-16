@@ -78,6 +78,11 @@ strings = {
     "NabdhPersonalEncoderReady": ("Encoder files verified and installed.", "تم التحقق من ملفات نموذج التضمين وتثبيتها."),
     "NabdhPersonalModelInvalid": ("Import failed. Check the file, publisher revision and free space.",
                                  "تعذر الاستيراد. تحقّق من الملف وإصدار الناشر والمساحة المتاحة."),
+    "NabdhPersonalEncoderRemove": ("Remove semantic search model", "حذف نموذج البحث الدلالي"),
+    "NabdhPersonalEncoderRemoveDetails": (
+        "Remove the downloaded search model from this device. Keyword search remains available. The encrypted index can be cleared from its own setting.",
+        "احذف نموذج البحث المنزّل من هذا الجهاز. يبقى البحث بالكلمات متاحًا. يمكنك مسح الفهرس المشفّر من إعداده المخصّص."),
+    "NabdhPersonalEncoderRemoved": ("Search model removed.", "حُذف نموذج البحث."),
     "NabdhPersonalBuildIndex": ("Build encrypted semantic index", "إنشاء فهرس دلالي مشفّر"),
     "NabdhPersonalIndexed": ("Semantic index saved on this device for this account.", "حُفظ الفهرس الدلالي على هذا الجهاز لهذا الحساب."),
     "NabdhPersonalReset": ("Clear local AI index", "مسح فهرس الذكاء المحلي"),

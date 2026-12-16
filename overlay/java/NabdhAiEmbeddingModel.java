@@ -66,7 +66,7 @@ public final class NabdhAiEmbeddingModel implements AutoCloseable {
         return true;
     }
 
-    public static void install(Context context, Uri uri, Asset asset) throws Exception {
+    public static synchronized void install(Context context, Uri uri, Asset asset) throws Exception {
         if (uri == null || !"content".equals(uri.getScheme())) throw new IOException("Document required");
         AtomicFile target = new AtomicFile(file(context, asset));
         FileOutputStream writer = target.startWrite();
@@ -79,6 +79,17 @@ public final class NabdhAiEmbeddingModel implements AutoCloseable {
         } finally {
             if (complete) target.finishWrite(writer);
             else target.failWrite(writer);
+        }
+    }
+
+    public static synchronized void remove(Context context) throws IOException {
+        for (Asset asset : Asset.values()) {
+            File file = file(context, asset);
+            new AtomicFile(file).delete();
+            if (file.exists() || new File(file.getPath() + ".new").exists()
+                    || new File(file.getPath() + ".bak").exists()) {
+                throw new IOException("Encoder asset could not be removed");
+            }
         }
     }
 

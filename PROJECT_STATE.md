@@ -1,5 +1,11 @@
 # Project state — 2026-11-30
 
+## Translation engine selection and remaining source acceptance
+
+- The chat-header translation control offers Telegram or local translation and separate language selectors for each. The local option opens a personal-text sheet with only the selected language codes. Telegram is the conversation-message translation provider.
+- v1.0 native passive previews suppress all four read acknowledgement calls in the locked-chat overlay, including the acknowledgement during pause. Explicit mark-as-read in Smart View remains available.
+- v1.5 adds explicit removal of the separately downloaded semantic-search model while keeping the separate encrypted-index reset. Verify model removal, keyword fallback and chat-engine switching on the next phone candidate.
+
 ## v1.0 and v1.5 source follow-up
 
 - v1.0 routes the photo-only avatar gallery through Android Photo Picker or SAF and then the existing granted-URI crop flow. The combined photo/video picker remains native. Phone acceptance still needs a profile-photo selection on Android with broad access denied, then cancel, crop and save.
