@@ -188,6 +188,7 @@ public final class DialogCellProbe extends Instrumentation {
         Intent opened;
         boolean missingPhotoPicker;
         boolean missingDocumentPicker;
+        boolean missingContentPicker;
 
         ApkSourceActivity(Context context) {
             attachBaseContext(context);
@@ -195,7 +196,8 @@ public final class DialogCellProbe extends Instrumentation {
 
         @Override public void startActivityForResult(Intent intent, int requestCode) {
             if ((missingPhotoPicker && android.provider.MediaStore.ACTION_PICK_IMAGES.equals(intent.getAction()))
-                    || (missingDocumentPicker && Intent.ACTION_OPEN_DOCUMENT.equals(intent.getAction()))) {
+                    || (missingDocumentPicker && Intent.ACTION_OPEN_DOCUMENT.equals(intent.getAction()))
+                    || (missingContentPicker && Intent.ACTION_GET_CONTENT.equals(intent.getAction()))) {
                 throw new android.content.ActivityNotFoundException();
             }
             if (opened != null) {
@@ -226,7 +228,18 @@ public final class DialogCellProbe extends Instrumentation {
         ApkSourceActivity legacy = new ApkSourceActivity(app);
         legacy.missingPhotoPicker = true;
         legacy.missingDocumentPicker = true;
-        if ((boolean) open.invoke(null, legacy, 11) || legacy.opened != null) {
+        if (!(boolean) open.invoke(null, legacy, 11) || legacy.opened == null
+                || !Intent.ACTION_GET_CONTENT.equals(legacy.opened.getAction())
+                || !"image/*".equals(legacy.opened.getType())
+                || !legacy.opened.hasCategory(Intent.CATEGORY_OPENABLE)) {
+            throw new AssertionError("Missing Photo Picker and DocumentsUI must fall back to image-only GET_CONTENT");
+        }
+
+        ApkSourceActivity unavailable = new ApkSourceActivity(app);
+        unavailable.missingPhotoPicker = true;
+        unavailable.missingDocumentPicker = true;
+        unavailable.missingContentPicker = true;
+        if ((boolean) open.invoke(null, unavailable, 11) || unavailable.opened != null) {
             throw new AssertionError("Missing Android pickers must leave the native fallback available");
         }
     }

@@ -4,6 +4,7 @@
 
 - The Smart View sheet and Telegram's native chat-preview menu share the scheduled-message entry and eligibility checks. Settings credits show the product version from release/product-version.txt alongside the pinned Telegram version.
 - Draft #138 integrates the pending translations, Smart View, and scoped media work. Target direct version is Telegram Android 13.4.6 (74249). Android validation, signing and physical-phone acceptance apply to their own revision. The NabdhTools roadmap records the owner-approved additions for 2.0 and 2.5.
+- Android run 49747951223 compiled the app and passed the renderer pixel and gesture checks. The emulator picker probe treated Photo Picker and DocumentsUI as the only system handlers. It now verifies the image-only GET_CONTENT fallback, then verifies the return to the native path when all three handlers are absent.
 
 ## Scoped gallery permissions
 
