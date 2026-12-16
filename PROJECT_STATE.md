@@ -1,5 +1,11 @@
 # Project state — 2026-11-30
 
+## v1.0 accessibility and v1.5 reminder lifecycle
+
+- v1.0 gives Smart View a TalkBack pane title, a chat-name heading and explicit button roles. The list accessibility command reports whether opening a preview succeeded.
+- v1.5 restores local reminder alarms after reboot and app updates, filters invalid stored alarm identities, and removes pending alarms and delivered reminder notifications when an account slot is cleared. The linked action still uses the saved account and chat.
+- Draft #138 keeps Telegram conversation translation in the bubbles, with source and target controls. The remaining phone checks cover TalkBack, reboot, signed upgrade, logout/account switching, and live translation. These changes have source checks only.
+
 ## Translation engine selection and remaining source acceptance
 
 - The chat-header translation control offers Telegram or local translation and separate language selectors for each. The local option opens a personal-text sheet with only the selected language codes. Telegram is the conversation-message translation provider.

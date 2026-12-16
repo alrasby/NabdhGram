@@ -111,6 +111,25 @@ public final class NabdhSwipeReminder extends BroadcastReceiver {
         }
     }
 
+    /** Remove both pending alarms and already delivered reminders before an account slot is reused. */
+    public static void clearAccount(Context context, int account) {
+        if (context == null || account < 0 || account >= UserConfig.MAX_ACCOUNT_COUNT) return;
+        String prefix = account + ":";
+        java.util.Set<Long> dialogs = new java.util.HashSet<>();
+        for (String stored : context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getAll().keySet()) {
+            if (!stored.startsWith(prefix)) continue;
+            int end = stored.indexOf(':', prefix.length());
+            String dialog = end == -1 ? stored.substring(prefix.length()) : stored.substring(prefix.length(), end);
+            try {
+                long id = Long.parseLong(dialog);
+                if (id != 0) dialogs.add(id);
+            } catch (NumberFormatException ignored) {
+                // An unrecognized preference does not identify an alarm.
+            }
+        }
+        for (long dialogId : dialogs) cancel(context, account, dialogId);
+    }
+
     private static void clear(Context context, String key) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
                 .remove(key).remove(key + ":owner").remove(key + ":message")
@@ -146,7 +165,8 @@ public final class NabdhSwipeReminder extends BroadcastReceiver {
         if (intent == null) {
             return;
         }
-        if (Intent.ACTION_BOOT_COMPLETED.equals(intent.getAction())) {
+        if (Intent.ACTION_BOOT_COMPLETED.equals(intent.getAction())
+                || Intent.ACTION_MY_PACKAGE_REPLACED.equals(intent.getAction())) {
             SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
             for (Map.Entry<String, ?> entry : prefs.getAll().entrySet()) {
                 try {
@@ -157,9 +177,12 @@ public final class NabdhSwipeReminder extends BroadcastReceiver {
                     int account = Integer.parseInt(parts[0]);
                     long dialogId = Long.parseLong(parts[1]);
                     long when = (Long) entry.getValue();
+                    if (account < 0 || account >= UserConfig.MAX_ACCOUNT_COUNT || dialogId == 0L || when <= 0L) {
+                        continue;
+                    }
                     arm(context, account, dialogId, Math.max(System.currentTimeMillis() + 2000L, when));
-                } catch (NumberFormatException ignored) {
-                    // Ignore legacy or malformed preferences without crashing boot.
+                } catch (NumberFormatException | SecurityException ignored) {
+                    // A malformed or unavailable alarm must not block the other reminders.
                 }
             }
             return;

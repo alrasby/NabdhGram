@@ -128,9 +128,15 @@ checks = {
         "30 * 60_000L" in dialogs and "2 * 60 * 60_000L" in dialogs
         and "Calendar.DAY_OF_YEAR" in dialogs and "DatePickerDialog" in dialogs
         and "NabdhSwipeReminder.cancel" in dialogs,
-    "reminder survives process restart and device reboot":
-        "ACTION_BOOT_COMPLETED" in receiver and "setAndAllowWhileIdle" in receiver
-        and "SharedPreferences" in receiver,
+    "reminder survives restart, reboot and signed upgrades":
+        "ACTION_BOOT_COMPLETED" in receiver and "ACTION_MY_PACKAGE_REPLACED" in receiver
+        and "setAndAllowWhileIdle" in receiver and "SharedPreferences" in receiver
+        and any(node.attrib.get(android + "name") == "android.intent.action.MY_PACKAGE_REPLACED"
+                for node in manifest.findall(".//receiver/intent-filter/action")),
+    "logout removes pending and delivered reminders":
+        "NabdhSwipeReminder.clearAccount(" in (ui.parent / "messenger/UserConfig.java").read_text()
+        and "for (long dialogId : dialogs) cancel(context, account, dialogId);" in receiver
+        and "notifications.cancel(identity(account, dialogId).toString(), 1)" in receiver,
     "reminder identifies account/chat including secret chat":
         'putExtra("currentAccount", account)' in receiver
         and 'setAction("com.tmessages.openchat")' in receiver
