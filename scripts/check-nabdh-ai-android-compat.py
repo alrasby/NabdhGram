@@ -22,6 +22,7 @@ expected = {
     "com.google.mlkit.vision.segmentation.subject",
     "com.google.mlkit.genai.prompt",
     "com.google.mlkit.genai.common",
+    "ai.onnxruntime",
 }
 if allowed != expected:
     raise SystemExit(f"FAIL: unexpected optional AI manifest override list: {allowed}")
@@ -36,6 +37,10 @@ if "Build.VERSION.SDK_INT < 26" not in nano or "Build.VERSION.SDK_INT < 28" not 
 if "genai-prompt:1.0.0-beta5" not in gradle or "tasks-genai:0.10.27" not in gradle:
     raise SystemExit("FAIL: expected pinned AI dependency missing")
 service = (ui / "java/org/telegram/ui/NabdhAiCoreService.java").read_text()
+if ('onnxruntime-android:1.22.0' not in gradle
+        or 'request.what == PERSONAL_NOTE || request.what == EMBED_NOTES' not in service
+        or '&& Build.VERSION.SDK_INT < 26' not in service):
+    raise SystemExit("FAIL: optional encoder or guard below Android 26 missing")
 if not all(token in nano for token in (
         "int status()", "FeatureStatus.DOWNLOADABLE", "FeatureStatus.UNAVAILABLE",
         "futures.download(new DownloadCallback()", "onDownloadFailed(GenAiException",

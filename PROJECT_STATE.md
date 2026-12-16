@@ -1,10 +1,38 @@
 # Project state — 2026-11-30
 
-## Chat reading translation for standard accounts
+## v1.5 seventh roadmap batch
 
-- Add an explicit Translate visible messages action to regular eligible cloud chats. It sends at most 20 currently visible text message IDs to Telegram's documented manual batch-translation API and displays their translations in reading order. Each batch requires a user action.
-- Skip secret chats, protected/ephemeral/paid/sponsored/restricted messages, and data outside the current dialog. Respect Telegram's manual translation configuration. Do not alter native whole-chat live-translation eligibility, use alternative providers or persist results.
-- This is a separate follow-up on top of the two roadmap batches. It is not part of the pending 74229 device candidate. Live verification with a non-Premium account remains required.
+- One direct phone-test candidate combines the batch-one/two main baseline and the stacked changes through batch six. The original batch drafts and unrelated translation and Play reviewer drafts remain independently reviewable.
+- Candidate version is Telegram Android 13.4.6 / direct 74239. The prior 74229 signing run stopped before APK upload. Compare same-emulator cold start and process memory against signed 74219, and verify upgrade, clean install, permissions, offline/reconnect, lifecycle and signature on the exact candidate.
+- The candidate workflow requires the approved main revision and the verified previous APK checksum. It produces the direct APK only. Real-device transfer, voice, multiple-account visibility and AI language/runtime acceptance still precede stable distribution.
+
+## v1.5 sixth roadmap batch
+
+- NabdhAI V1 adds account-owned personal notes and tasks in Message Workspace. Indexed notes require explicit independent authorship confirmation. Existing manual drafts and Telegram-linked notes never enter the personal index.
+- Notes use isolated local inference with a separate output-language setting, exact quotation checks for proposed tasks and decisions, and review before creating an undated, unassigned task. Summaries and rewrites are review-only.
+- Optional multilingual search uses the pinned Apache-2.0 DistilUSE v2 encoder with SHA-256-verified user imports and CPU ONNX Runtime in the AI process. The account-local AES-GCM index is invalidated on note changes, reset or logout. Keyword search is available without model setup.
+- Source validation and the host retrieval smoke evaluation are independent of the combined Android build. Device, offline inference, per-language generation quality, performance and signed-build acceptance remain open. See [NabdhAI V1 acceptance](docs/NABDH_AI_V1_ACCEPTANCE.md).
+
+## v1.5 fifth roadmap batch
+
+- Based on draft #140. Voice Clarity adds a voice-specific speed preset and an optional low-frequency cut on supported Android audio sessions, alongside the existing gain option.
+- Media Guardian adds a JPEG picker and shares a separate private cache copy re-encoded from oriented pixels. This removes embedded metadata while leaving original files untouched. Native cache and download management remain accessible. The tool accepts JPEG input up to 32 MiB and resizes the copy to fit 2048 pixels per side.
+- Network Intelligence preserves native Telegram transfer limits and prioritization. On slow links it leaves more download slots for requested files than background transfers, and reduces upload concurrency without restarting initialized uploads. Upload checkpoints use confirmed byte offsets and verify the stored chunk layout and source modification time before resuming.
+- Android compilation, phone tests and comparable before/after transfers are deferred to the combined validation run. Check voice quality and audio-session lifecycle, JPEG orientation and exported metadata, Wi-Fi/mobile transitions and file integrity on standard and Premium accounts. No APK build or signing is requested for this batch.
+
+## v1.5 fourth roadmap batch
+
+- This branch builds on draft #139. Privacy Center links to account-specific last seen, online and exact read-time controls, notifications, sessions and Android app permissions alongside the existing chat lock and recents options. Story Stealth Mode requires Telegram Premium and explicit activation. Its active duration and cooldown use Telegram server state.
+- NabdhShield checks whether a visible URL in a message points to another host, flags disguised executable filenames and treats unsupported file headers as inconclusive. The file picker calculates and compares SHA-256 locally for files up to 32 MiB against a reference the user supplies. No remote reputation lookup is configured.
+- Phone acceptance needs two Telegram accounts for chat visibility and story tests, plus an Android device for notification previews, sessions, app permissions and pre-open warnings. Hold signed APK delivery per owner request.
+
+## v1.5 third roadmap batch
+
+- Base is the merged work from batches one and two, `91f8761bce19e391f6f166a58fdf7bd05b879593`. The separate on-demand chat-translation follow-up stays in its draft.
+- Smart Reminders reuse the local alarm receiver and expose an account-specific center, recurring schedules, inexact snooze and links back to an eligible chat or message. Message tools offer actual dates and recurrence instead of a fixed one-hour reminder.
+- Focus Lens recognizes Arabic dates and file references and can turn an eligible source message into a linked task. Workspace stores per-entry checklists and deadline dates in the existing authenticated encrypted envelope.
+- Catch Me Up ranks cached mentions, replies and follow-ups, and each excerpt opens the exact accessible source message. Existing SQL bounds and privacy checks remain in force.
+- Device testing still covers permission changes, reboot and snooze delivery, workspace upgrade, and two-account source links. No signed candidate for batch three is included in the earlier 74229 signing run.
 
 ## v1.5 second roadmap batch
 
