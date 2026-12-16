@@ -46,11 +46,15 @@ measure() {
   adb shell dumpsys cpuinfo > "$out/$1-cpu.txt"
 }
 
-exercise() {
-  local label=$1
+resolve_launcher() {
   component=$(adb shell cmd package resolve-activity --brief \
     -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p "$package" | tr -d '\r' | tail -n 1)
   [[ "$component" == "$package/"* ]]
+}
+
+exercise() {
+  local label=$1
+  resolve_launcher
   local startup
   for startup in 1 2 3; do
     adb shell am force-stop "$package"
@@ -98,6 +102,7 @@ if [[ -f "$baseline" ]]; then
   snapshot baseline
   require_camera "$out/baseline-package.txt" true
   exercise baseline
+  adb shell am force-stop "$package"
   adb install -r "$apk" | tee "$out/upgrade-install.txt"
   snapshot upgraded
   [[ $(version upgraded) -gt $(version baseline) ]]
@@ -107,6 +112,13 @@ if [[ -f "$baseline" ]]; then
     [[ "$before" == "$after" ]]
   done
   require_camera "$out/upgraded-package.txt" true
+  resolve_launcher
+  launch upgraded
+  sleep 5
+  test -n "$(adb shell pidof "$package" | tr -d '\r')"
+  # Let the upgraded application start, then stop it before removing the package.
+  # PACKAGE_REPLACED can otherwise launch a receiver while uninstall is in flight.
+  adb shell am force-stop "$package"
   adb uninstall "$package" | tee "$out/emulator-reset.txt"
 fi
 
