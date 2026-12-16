@@ -55,6 +55,8 @@ edit(ui / "DialogsActivity.java",
 anchor = "    public boolean isPointInsideAvatar(float x, float y) {"
 stories = "        if (rightFragmentOpenedProgress == 0 && !isTopic && !isShareToStoryCell && storyParams.checkOnTouchEvent(event, this)) {"
 edit(ui / "Cells/DialogCell.java",
+     ("""            parentFragment.showChatPreview(this);
+            return true;""", """            return parentFragment.showChatPreview(this);"""),
      (anchor, """    public boolean nabdhAvatarCenter(float x, float y) {
         android.graphics.RectF bounds = storyParams.originalAvatarRect;
         float radius = Math.min(bounds.width(), bounds.height()) * .37f;

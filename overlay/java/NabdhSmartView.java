@@ -76,11 +76,13 @@ public final class NabdhSmartView {
         LinearLayout root = column();
         root.setPadding(dp(20), dp(8), dp(20), dp(16));
         root.setLayoutDirection(LocaleController.isRTL ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
+        androidx.core.view.ViewCompat.setAccessibilityPaneTitle(root, label(R.string.NabdhSmartViewTitle));
 
         LinearLayout heading = new LinearLayout(activity);
         heading.setGravity(Gravity.CENTER_VERTICAL);
         BackupImageView image = new BackupImageView(activity);
         image.setRoundRadius(dp(22));
+        image.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         MessagesController controller = MessagesController.getInstance(account);
         var peer = controller.getUserOrChat(dialogId);
         AvatarDrawable avatar = new AvatarDrawable();
@@ -92,6 +94,7 @@ public final class NabdhSmartView {
         title.setPaddingRelative(dp(12), 0, 0, 0);
         TextView name = text(DialogObject.getName(account, dialogId), 19, Theme.key_dialogTextBlack);
         name.setTypeface(AndroidUtilities.bold());
+        androidx.core.view.ViewCompat.setAccessibilityHeading(name, true);
         name.setSingleLine(true);
         name.setEllipsize(TextUtils.TruncateAt.END);
         title.addView(name);
@@ -296,6 +299,14 @@ public final class NabdhSmartView {
         view.setTypeface(AndroidUtilities.bold());
         view.setBackground(Theme.getRoundRectSelectorDrawable(dp(14), color(Theme.key_listSelector)));
         view.setFocusable(true);
+        view.setAccessibilityDelegate(new View.AccessibilityDelegate() {
+            @Override
+            public void onInitializeAccessibilityNodeInfo(View host,
+                    android.view.accessibility.AccessibilityNodeInfo info) {
+                super.onInitializeAccessibilityNodeInfo(host, info);
+                info.setClassName(android.widget.Button.class.getName());
+            }
+        });
         view.setOnClickListener(v -> {
             if (!current()) return;
             sheet.dismiss();
