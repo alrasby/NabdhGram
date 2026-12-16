@@ -1,5 +1,11 @@
 # Project state — 2026-11-30
 
+## Bilingual chat translation follow-up
+
+- The chat menu opens translation even when its header shortcut is hidden. The display preference is saved per account. During translation, the same bubble can show either the translation or the original followed by the translation. Both texts keep their formatting and link metadata. Switching display modes reuses existing results, and changing languages restarts active translation on visible messages.
+- The conversation still uses the native Telegram translation route. Physical-phone acceptance covers Arabic and English mixed with emoji and links, fast scrolling, changing languages and display modes, account switching, and protected chats.
+- Deliver future verified phone-test APKs through the owner's Google Drive using private sharing.
+
 ## v1.5 signed phone candidate
 
 - The Smart View sheet and Telegram's native chat-preview menu share the scheduled-message entry and eligibility checks. Settings credits show the product version from release/product-version.txt alongside the pinned Telegram version.
