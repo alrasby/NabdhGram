@@ -134,7 +134,7 @@ checks = {
         and any(node.attrib.get(android + "name") == "android.intent.action.MY_PACKAGE_REPLACED"
                 for node in manifest.findall(".//receiver/intent-filter/action")),
     "logout removes pending and delivered reminders":
-        "NabdhSwipeReminder.clearAccount(" in (ui.parent / "messenger/UserConfig.java").read_text()
+        "NabdhSwipeReminder.clearAccount(" in (root / "java/org/telegram/messenger/UserConfig.java").read_text(encoding="utf-8")
         and "for (long dialogId : dialogs) cancel(context, account, dialogId);" in receiver
         and "notifications.cancel(identity(account, dialogId).toString(), 1)" in receiver,
     "reminder identifies account/chat including secret chat":
