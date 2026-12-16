@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Route single-image wallpaper and QR selection through Android's pickers."""
+"""Route supported single-image flows through Android's pickers."""
 from pathlib import Path
 import sys
 
@@ -157,4 +157,41 @@ if "startCrop(null, data.getData());" not in source:
     raise SystemExit("Pinned avatar URI crop callback changed")
 avatar.write_text(source, encoding="utf-8")
 
-print("PASS: wallpaper and QR image pickers; no eager photo/video permission request on Android 13+")
+attachment = ui / "Components/ChatAttachAlertPhotoLayout.java"
+source = replace_once(attachment.read_text(encoding="utf-8"), """                } else {
+                    Intent photoPickerIntent = new Intent(Intent.ACTION_PICK);
+                    photoPickerIntent.setType("image/*");
+                    if (parentAlert.avatarPicker != 0) {
+                        parentAlert.baseFragment.startActivityForResult(photoPickerIntent, 14);
+                    } else {
+                        parentAlert.baseFragment.startActivityForResult(photoPickerIntent, 1);
+                    }
+                }
+                parentAlert.dismiss(true);""",
+"""                } else {
+                    int requestCode = parentAlert.avatarPicker != 0 ? 14 : 1;
+                    if (!NabdhImagePicker.open(parentAlert.baseFragment, requestCode)) {
+                        Intent photoPickerIntent = new Intent(Intent.ACTION_PICK);
+                        photoPickerIntent.setType("image/*");
+                        parentAlert.baseFragment.startActivityForResult(photoPickerIntent, requestCode);
+                    }
+                }
+                parentAlert.dismiss(true);""")
+attachment.write_text(source, encoding="utf-8")
+
+chat = ui / "ChatActivity.java"
+source = replace_once(chat.read_text(encoding="utf-8"), """                Uri uri = data.getData();
+                if (uri.toString().contains("video")) {""",
+"""                Uri uri = data.getData();
+                String mimeType = null;
+                try {
+                    mimeType = ApplicationLoader.applicationContext.getContentResolver().getType(uri);
+                } catch (RuntimeException error) {
+                    FileLog.e(error);
+                }
+                boolean isVideo = mimeType == null || mimeType.equals("application/octet-stream")
+                        ? uri.toString().contains("video") : mimeType.startsWith("video/");
+                if (isVideo) {""")
+chat.write_text(source, encoding="utf-8")
+
+print("PASS: scoped wallpaper, QR, avatar and photo-only attachment pickers; no eager Android 13+ media permission")

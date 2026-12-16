@@ -13,6 +13,7 @@ import androidx.fragment.app.FragmentActivity;
 
 import org.telegram.messenger.FileLog;
 import org.telegram.messenger.Utilities;
+import org.telegram.ui.ActionBar.BaseFragment;
 
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
@@ -25,6 +26,10 @@ public final class NabdhImagePicker {
     /** Returns false only when neither system picker is available. */
     public static boolean open(Activity activity, int requestCode) {
         return open(activity, intent -> activity.startActivityForResult(intent, requestCode));
+    }
+
+    public static boolean open(BaseFragment fragment, int requestCode) {
+        return open(fragment.getParentActivity(), intent -> fragment.startActivityForResult(intent, requestCode));
     }
 
     /** Returns a single granted URI, scoped to the activity that launched the picker. */
