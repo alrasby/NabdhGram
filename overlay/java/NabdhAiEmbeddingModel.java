@@ -150,7 +150,7 @@ public final class NabdhAiEmbeddingModel implements AutoCloseable {
         }
     }
 
-    public float[] embed(String text) throws Exception {
+    public float[] embed(String text, OrtSession.RunOptions options) throws Exception {
         long[] tokens = NabdhAiNoteLogic.wordPieces(text, vocabulary);
         long[] mask = new long[tokens.length];
         java.util.Arrays.fill(mask, 1L);
@@ -160,7 +160,7 @@ public final class NabdhAiEmbeddingModel implements AutoCloseable {
             Map<String, OnnxTensor> inputs = new HashMap<>();
             inputs.put("input_ids", ids);
             inputs.put("attention_mask", attention);
-            try (OrtSession.Result inference = model.run(inputs)) {
+            try (OrtSession.Result inference = model.run(inputs, options)) {
                 float[][] steps = ((float[][][]) inference.get(0).getValue())[0];
                 if (steps.length != tokens.length) throw new IOException("Unexpected encoder shape");
                 for (float[] step : steps) {

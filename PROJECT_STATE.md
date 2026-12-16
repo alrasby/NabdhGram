@@ -1,5 +1,11 @@
 # Project state — 2026-11-30
 
+## v1.0 scoped attachments and v1.5 semantic search cancellation
+
+- v1.0 opens Android Photo Picker or SAF from the photo-only attachment menu. The existing fragment callback receives the selected URI. Chat attachment handling checks the provider MIME type before falling back to Telegram's legacy URI heuristic. Test selecting and canceling with media permissions denied, including an image provider URI and a scheduled photo. Mixed media, video and the in-app galleries still need a separate migration and permission review.
+- v1.5 gives each semantic embedding batch its own ONNX Runtime cancellation options. Cancel or service shutdown can terminate active inference without returning a partial index. On a phone, cancel a running batch, then confirm the next search works, the existing index remains readable, and account switching cannot surface canceled results.
+- Draft #138 runs source checks only. The pending acceptance also includes two-account testing, representative phone performance and Google Play reviewer access.
+
 ## v1.0 accessibility and v1.5 reminder lifecycle
 
 - v1.0 gives Smart View a TalkBack pane title, a chat-name heading and explicit button roles. The list accessibility command reports whether opening a preview succeeded.
