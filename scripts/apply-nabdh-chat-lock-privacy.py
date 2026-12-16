@@ -222,11 +222,15 @@ calls = [
   "getMessagesController().markDialogAsRead(dialog_id, minMessageId[0], minMessageId[0], maxDate[0], false, threadId, 0, true, scheduledRead);",
   "getMessagesController().markDialogAsRead(dialog_id, messageObject.getId(), messageObject.getId(), messageObject.messageOwner.date, false, 0, 0, true, 0);",
 ]
+s = once(s, "    public void onPause() {", """    public void onPause() {
+        final boolean nabdhWasPreviewOnPause = isInPreviewMode();""", "remember passive preview before pause")
 for index, call in enumerate(calls):
-    s = once(s, call, "if (" + read_guard + ") {\n            " + call + "\n        }", "read confirmation " + str(index+1))
-# The final native read acknowledgement on pause runs BEFORE revocation.
-# Returning from background must not silently reuse an old PIN authorization.
-pause_ack = ("if (" + read_guard + ") {\n            " +
+    not_preview = "!nabdhWasPreviewOnPause" if index == 0 else "!isInPreviewMode()"
+    guard = not_preview + " && (" + read_guard + ")"
+    s = once(s, call, "if (" + guard + ") {\n            " + call + "\n        }", "read confirmation " + str(index+1))
+# The final native read acknowledgement on pause runs before PIN revocation;
+# capture preview mode before the native pause lifecycle can change it.
+pause_ack = ("if (!nabdhWasPreviewOnPause && (" + read_guard + ")) {\n            " +
              "getMessagesController().markDialogAsReadNow(dialog_id, replyId);" +
              "\n        }")
 s = once(s, pause_ack,

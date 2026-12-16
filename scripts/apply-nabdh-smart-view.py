@@ -1,0 +1,121 @@
+#!/usr/bin/env python3
+"""Restore avatar and long-press Smart View on the pinned dialogs list."""
+from pathlib import Path
+import sys
+from xml.sax.saxutils import escape
+
+root = Path(sys.argv[1]) / "TMessagesProj/src/main"
+ui = root / "java/org/telegram/ui"
+
+
+def edit(path, *changes):
+    source = path.read_text(encoding="utf-8")
+    for anchor, replacement in changes:
+        if source.count(anchor) != 1:
+            raise SystemExit(f"{path.name}: Smart View anchor changed: {anchor[:95]}")
+        source = source.replace(anchor, replacement, 1)
+    path.write_text(source, encoding="utf-8")
+
+
+anchor = "    public boolean showChatPreview(DialogCell cell) {"
+long_press = """        if (!actionBar.isActionModeShowed() && !AndroidUtilities.isTablet() && !onlySelect && view instanceof DialogCell && !getMessagesController().isForum(((DialogCell) view).getDialogId()) && !rightSlidingDialogContainer.hasFragment()) {
+            DialogCell cell = (DialogCell) view;
+            if (cell.isPointInsideAvatar(x, y)) {
+                return showChatPreview(cell);
+            }
+        }"""
+click = """                if (clickSelectsDialog()) {
+                    onItemLongClick(viewPage.listView, view, position, 0, 0, viewPage.dialogsType, viewPage.dialogsAdapter);"""
+delete_item = """        if (!isCommunityCell) {
+            ActionBarMenuSubItem deleteItem = new ActionBarMenuSubItem(getParentActivity(), false, true);"""
+edit(ui / "DialogsActivity.java",
+     (long_press, """        if (view instanceof DialogCell cell && nabdhShowSmartView(cell)) return true;"""),
+     (click, """                if (view instanceof DialogCell cell && cell.nabdhAvatarCenter(x, y)
+                        && nabdhShowSmartView(cell)) return;
+""" + click),
+     (delete_item, """        if (!isCommunityCell && org.telegram.ui.Components.NabdhSmartView.canSchedule(this, dialogId)) {
+            ActionBarMenuSubItem scheduledItem = new ActionBarMenuSubItem(getParentActivity(), false, false);
+            scheduledItem.setTextAndIcon(LocaleController.getString(R.string.NabdhSmartViewSchedule), R.drawable.msg_calendar2);
+            scheduledItem.setMinimumWidth(160);
+            final int previewAccount = getCurrentAccount();
+            scheduledItem.setOnClickListener(view -> {
+                finishPreviewFragment();
+                AndroidUtilities.runOnUIThread(() -> {
+                    if (getCurrentAccount() == previewAccount && isLastFragment()) {
+                        org.telegram.ui.Components.NabdhSmartView.openChat(this, dialogId, true);
+                    }
+                }, 350);
+            });
+            previewMenu[0].addView(scheduledItem);
+        }
+
+""" + delete_item),
+     (anchor, """    public boolean nabdhCanShowSmartView(DialogCell cell) {
+        long id = cell.getDialogId();
+        return getParentActivity() != null && isLastFragment() && searchString == null
+                && !onlySelect && !actionBar.isActionModeShowed() && !clickSelectsDialog()
+                && !cell.isDialogFolder() && !cell.isDialogCommunity() && !cell.isBlocked()
+                && id != 0 && !DialogObject.isEncryptedDialog(id)
+                && (rightSlidingDialogContainer == null || !rightSlidingDialogContainer.hasFragment())
+                && getMessagesController().dialogs_dict.get(id) != null;
+    }
+
+    private boolean nabdhShowSmartView(DialogCell cell) {
+        if (!nabdhCanShowSmartView(cell)) return false;
+        long id = cell.getDialogId();
+        return org.telegram.ui.Components.NabdhSmartView.show(this, id, () -> {
+            if (cell.getDialogId() == id && nabdhCanShowSmartView(cell)) showOrUpdateActionMode(id, cell);
+        }, cell.getHasUnread() ? () -> markAsRead(id) : null);
+    }
+
+""" + anchor + """
+        if (nabdhShowSmartView(cell)) return true;"""))
+
+anchor = "    public boolean isPointInsideAvatar(float x, float y) {"
+stories = "        if (rightFragmentOpenedProgress == 0 && !isTopic && !isShareToStoryCell && storyParams.checkOnTouchEvent(event, this)) {"
+edit(ui / "Cells/DialogCell.java",
+     ("""            parentFragment.showChatPreview(this);
+            return true;""", """            return parentFragment.showChatPreview(this);"""),
+     (anchor, """    public boolean nabdhAvatarCenter(float x, float y) {
+        android.graphics.RectF bounds = storyParams.originalAvatarRect;
+        float radius = Math.min(bounds.width(), bounds.height()) * .37f;
+        float dx = x - bounds.centerX();
+        float dy = y - bounds.centerY();
+        return dx * dx + dy * dy < radius * radius;
+    }
+
+""" + anchor),
+     (stories, """        boolean smartViewCenterDown = event.getActionMasked() == MotionEvent.ACTION_DOWN
+                && parentFragment != null && nabdhAvatarCenter(event.getX(), event.getY())
+                && parentFragment.nabdhCanShowSmartView(this);
+        if (!smartViewCenterDown && rightFragmentOpenedProgress == 0 && !isTopic && !isShareToStoryCell
+                && storyParams.checkOnTouchEvent(event, this)) {"""))
+
+template = Path(__file__).resolve().parents[1] / "overlay/java/NabdhSmartView.java"
+(ui / "Components" / template.name).write_bytes(template.read_bytes())
+
+strings = {
+    "NabdhSmartViewTitle": ("Smart View", "المعاينة الذكية"),
+    "NabdhSmartViewCached": ("Recent messages on this device", "أحدث الرسائل المحفوظة على هذا الجهاز"),
+    "NabdhSmartViewEmpty": ("There are no recent text messages on this device.", "لا توجد رسائل نصية حديثة محفوظة على هذا الجهاز."),
+    "NabdhSmartViewProtected": ("This chat is locked.", "هذه المحادثة مقفلة."),
+    "NabdhSmartViewUnavailable": ("Preview is unavailable for this chat.", "المعاينة غير متاحة لهذه المحادثة."),
+    "NabdhSmartViewOpen": ("Open chat", "فتح المحادثة"),
+    "NabdhSmartViewSchedule": ("Scheduled messages", "الرسائل المجدولة"),
+    "NabdhSmartViewSelect": ("Select", "تحديد"),
+    "NabdhSmartViewRead": ("Mark as read", "تحديد كمقروء"),
+    "NabdhSmartViewLock": ("Lock chat", "قفل المحادثة"),
+    "NabdhSmartViewUnlock": ("Remove chat lock", "إلغاء قفل المحادثة"),
+    "NabdhSmartViewPin": ("Chat lock PIN", "رمز قفل المحادثات"),
+    "NabdhSmartViewConfirm": ("Confirm", "تأكيد"),
+    "NabdhSmartViewLocked": ("Chat locked.", "قُفلت المحادثة."),
+    "NabdhSmartViewUnlocked": ("Chat lock removed.", "أُلغي قفل المحادثة."),
+    "NabdhSmartViewInvalidPin": ("Incorrect PIN or temporarily locked.", "الرمز غير صحيح أو أن إدخاله مقيد مؤقتًا."),
+    "NabdhSmartViewLockFailed": ("Could not save the chat lock.", "تعذّر حفظ قفل المحادثة."),
+}
+for idx, locale in enumerate(("values", "values-ar")):
+    rows = "\n".join(f'    <string name="{name}">{escape(labels[idx])}</string>'
+                     for name, labels in strings.items())
+    (root / "res" / locale / "nabdh_smart_view.xml").write_text(
+        '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n' + rows + "\n</resources>\n", encoding="utf-8")
+print("PASS: Smart View avatar and long-press routes")

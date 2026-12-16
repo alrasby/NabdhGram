@@ -10,6 +10,8 @@ import android.os.IBinder;
 import android.os.Looper;
 import android.os.Message;
 import android.os.Messenger;
+import ai.onnxruntime.OrtException;
+import ai.onnxruntime.OrtSession;
 import com.google.mlkit.genai.common.FeatureStatus;
 import org.telegram.ui.Components.NabdhAiEmbeddingModel;
 import org.telegram.ui.Components.NabdhAiGemmaProvider;
@@ -32,6 +34,8 @@ public final class NabdhAiCoreService extends Service {
     public static final String NANO_DIAGNOSTIC = "nano_diagnostic";
     private final ExecutorService serial = Executors.newSingleThreadExecutor();
     private final AtomicBoolean busy = new AtomicBoolean(false);
+    private final Object embeddingCancellation = new Object();
+    private OrtSession.RunOptions embeddingRun;
     private volatile Thread worker;
     private volatile boolean cancelled;
     private IBinder activeClient;
@@ -40,9 +44,7 @@ public final class NabdhAiCoreService extends Service {
         @Override public void handleMessage(Message request) {
             if (request.what == CANCEL) {
                 if (request.replyTo != null && request.replyTo.getBinder().equals(activeClient)) {
-                    cancelled = true;
-                    Thread running = worker;
-                    if (running != null) running.interrupt();
+                    cancelActiveRequest();
                 }
                 return;
             }
@@ -170,6 +172,7 @@ public final class NabdhAiCoreService extends Service {
                         try {
                             output = NabdhAiNanoProvider.infer(prompt);
                         } catch (Exception | LinkageError nanoFailed) {
+                            if (cancelled) return;
                             // AICore may be reported ready but then fail. Only
                             // attempt Gemma after Nano releases its model.
                             if (!NabdhAiGemmaProvider.available(NabdhAiCoreService.this))
@@ -180,7 +183,7 @@ public final class NabdhAiCoreService extends Service {
                     } else {
                         output = NabdhAiGemmaProvider.infer(NabdhAiCoreService.this, prompt);
                     }
-                    send(response, output, selected, "");
+                    if (!cancelled) send(response, output, selected, "");
                 } catch (Throwable failure) {
                     // No user input or full exception trace enters Telegram logs.
                     if (!cancelled) send(response, "", "none", "Local inference failed; original Telegram remains available");
@@ -192,6 +195,22 @@ public final class NabdhAiCoreService extends Service {
             });
         }
     });
+
+    private void cancelActiveRequest() {
+        cancelled = true;
+        synchronized (embeddingCancellation) {
+            if (embeddingRun != null) {
+                try {
+                    embeddingRun.setTerminate(true);
+                } catch (OrtException ignored) {
+                    // Still interrupt the worker and discard any partial result.
+                }
+            }
+        }
+        Thread running = worker;
+        if (running != null) running.interrupt();
+    }
+
     private void embed(Messenger recipient, java.util.List<String> input) throws Exception {
         if (input == null || input.isEmpty() || input.size() > 40) {
             send(recipient, "", "none", "INVALID_NOTE");
@@ -204,11 +223,22 @@ public final class NabdhAiCoreService extends Service {
             }
         }
         float[] vector = new float[input.size() * NabdhAiNoteLogic.DIMENSIONS];
-        try (NabdhAiEmbeddingModel model = new NabdhAiEmbeddingModel(this)) {
-            for (int i = 0; i < input.size(); i++) {
+        try (NabdhAiEmbeddingModel model = new NabdhAiEmbeddingModel(this);
+             OrtSession.RunOptions options = new OrtSession.RunOptions()) {
+            synchronized (embeddingCancellation) {
                 if (cancelled) return;
-                float[] embedding = model.embed(input.get(i));
-                System.arraycopy(embedding, 0, vector, i * embedding.length, embedding.length);
+                embeddingRun = options;
+            }
+            try {
+                for (int i = 0; i < input.size(); i++) {
+                    if (cancelled) return;
+                    float[] embedding = model.embed(input.get(i), options);
+                    System.arraycopy(embedding, 0, vector, i * embedding.length, embedding.length);
+                }
+            } finally {
+                synchronized (embeddingCancellation) {
+                    embeddingRun = null;
+                }
             }
         }
         if (cancelled) return;
@@ -241,6 +271,7 @@ public final class NabdhAiCoreService extends Service {
     }
     @Override public IBinder onBind(Intent intent) { return incoming.getBinder(); }
     @Override public void onDestroy() {
+        cancelActiveRequest();
         serial.shutdownNow();
         super.onDestroy();
     }

@@ -1,0 +1,397 @@
+package org.telegram.ui;
+
+import android.text.TextUtils;
+import android.view.View;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.WeakHashMap;
+
+import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.LanguageDetector;
+import org.telegram.messenger.MessageObject;
+import org.telegram.messenger.MessagesController;
+import org.telegram.messenger.R;
+import org.telegram.messenger.TranslateController;
+import org.telegram.tgnet.ConnectionsManager;
+import org.telegram.tgnet.TLRPC;
+import org.telegram.ui.ActionBar.AlertDialog;
+import org.telegram.ui.Cells.ChatMessageCell;
+import org.telegram.ui.Components.NabdhChatLock;
+import org.telegram.ui.Components.NabdhMessageTools;
+import org.telegram.ui.Components.NabdhOfflineTranslationActivity;
+import org.telegram.ui.Components.RecyclerListView;
+import org.telegram.ui.Components.TranslateAlert2;
+
+/** Foreground translations stay in this ChatActivity and are never written to storage. */
+final class NabdhChatReadingTranslation {
+    private static final int MAX_MESSAGES = 20;
+    private static final int MAX_RESULTS = 120;
+    private record Entry(String original, TLRPC.TL_textWithEntities translation) {}
+
+    private final ChatActivity chat;
+    private final Map<Integer, Entry> results = new LinkedHashMap<>();
+    private final Map<Integer, String> attempted = new LinkedHashMap<>();
+    private final Runnable nextVisible = () -> translateVisible(false);
+    private final Map<MessageObject, Boolean> applied = new WeakHashMap<>();
+    private String source;
+    private String target;
+    private String localSource;
+    private String localTarget;
+    private boolean localEngine;
+    private int generation;
+    private int requestId;
+    private AlertDialog progress;
+    private boolean followScroll;
+    private boolean activeBatch;
+
+    NabdhChatReadingTranslation(ChatActivity chat) { this.chat = chat; }
+
+    private String label(int resource) { return NabdhStrings.get(chat.getContext(), resource); }
+
+    boolean canShow() {
+        return chat.getParentActivity() != null && chat.getChatMode() == ChatActivity.MODE_DEFAULT
+                && !chat.isInPreviewMode() && !chat.isSecretChat() && !chat.isPeerNoForwards()
+                && !NabdhChatLock.isLocked(chat.getContext(), chat.getCurrentAccount(), chat.getDialogId());
+    }
+
+    private boolean nativeEnabled() {
+        return MessagesController.getInstance(chat.getCurrentAccount()).isTranslationsManualEnabled();
+    }
+
+    private boolean chooserVisible() { return canShow() && !chat.isPaused() && chat.isLastFragment(); }
+
+    private boolean visible() { return chooserVisible() && egressAllowed(); }
+
+    private boolean egressAllowed() { return !localEngine && nativeEnabled(); }
+
+    void show() {
+        if (!chooserVisible()) return;
+        if (target == null) {
+            target = TranslateAlert2.getToLanguage();
+            if (TextUtils.isEmpty(TranslateAlert2.languageName(target))) target = "en";
+            localEngine = !nativeEnabled();
+        }
+        if (localSource == null) localSource = NabdhOfflineTranslationActivity.defaultSource();
+        if (localTarget == null) localTarget = NabdhOfflineTranslationActivity.defaultTarget(localSource);
+
+        CharSequence[] actions = {
+                (!localEngine ? "✓  " : "") + label(R.string.NabdhReadEngineTelegram),
+                (localEngine ? "✓  " : "") + label(R.string.NabdhReadEngineLocal),
+                label(R.string.NabdhReadFrom) + "  ·  " + (localEngine
+                        ? NabdhOfflineTranslationActivity.languageName(localSource)
+                        : source == null ? label(R.string.NabdhReadAuto) : TranslateAlert2.languageName(source)),
+                label(R.string.NabdhReadTo) + "  ·  " + (localEngine
+                        ? NabdhOfflineTranslationActivity.languageName(localTarget) : TranslateAlert2.languageName(target)),
+                label(localEngine ? R.string.NabdhReadOpenLocal
+                        : followScroll ? R.string.NabdhReadFollowing : R.string.NabdhReadTranslation),
+                localEngine || (!followScroll && results.isEmpty()) ? null : label(R.string.NabdhReadOriginal)
+        };
+        if (actions[actions.length - 1] == null) actions = java.util.Arrays.copyOf(actions, actions.length - 1);
+        chat.showDialog(dialog().setTitle(label(R.string.NabdhReadTitle))
+                .setMessage(label(localEngine ? R.string.NabdhReadLocalScope : R.string.NabdhReadExplain))
+                .setItems(actions, (d, which) -> AndroidUtilities.runOnUIThread(() -> {
+                    if (!chooserVisible()) return;
+                    switch (which) {
+                        case 0, 1 -> {
+                            if (which == 0 && !nativeEnabled()) {
+                                message(R.string.NabdhReadTelegramUnavailable);
+                                return;
+                            }
+                            if (localEngine != (which == 1)) {
+                                clear();
+                                localEngine = which == 1;
+                            }
+                            show();
+                        }
+                        case 2, 3 -> {
+                            if (localEngine) chooseLocal(which == 2);
+                            else if (nativeEnabled()) choose(which == 2);
+                            else message(R.string.NabdhReadTelegramUnavailable);
+                        }
+                        case 4 -> {
+                            if (localEngine) openLocal();
+                            else if (nativeEnabled()) {
+                                followScroll = true;
+                                translateVisible(true);
+                            } else message(R.string.NabdhReadTelegramUnavailable);
+                        }
+                        case 5 -> clear();
+                    }
+                }))
+                .setNegativeButton(label(R.string.NabdhV1Close), null).create());
+    }
+
+    private void chooseLocal(boolean from) {
+        ArrayList<String> languages = NabdhOfflineTranslationActivity.languages();
+        CharSequence[] names = new CharSequence[languages.size()];
+        for (int i = 0; i < names.length; i++) {
+            names[i] = NabdhOfflineTranslationActivity.languageName(languages.get(i));
+        }
+        chat.showDialog(dialog().setTitle(label(from ? R.string.NabdhReadFrom : R.string.NabdhReadTo))
+                .setItems(names, (d, which) -> AndroidUtilities.runOnUIThread(() -> {
+                    if (!chooserVisible() || !localEngine) return;
+                    if (from) localSource = languages.get(which);
+                    else localTarget = languages.get(which);
+                    show();
+                })).create());
+    }
+
+    private void openLocal() {
+        if (TextUtils.equals(localSource, localTarget)) {
+            message(R.string.NabdhReadSameLanguage);
+            return;
+        }
+        // Only the chosen language codes cross into the personal-text editor.
+        var editor = new NabdhOfflineTranslationActivity(localSource, localTarget);
+        editor.setCurrentAccount(chat.getCurrentAccount());
+        if (chat.showAsSheet(editor) == null) show();
+    }
+
+    private void choose(boolean from) {
+        if (from && !LanguageDetector.hasSupport()) {
+            message(R.string.NabdhReadDetectorUnavailable);
+            return;
+        }
+        ArrayList<TranslateController.Language> languages = TranslateController.getLanguages();
+        int offset = from ? 1 : 0;
+        CharSequence[] choices = new CharSequence[languages.size() + offset];
+        if (from) choices[0] = label(R.string.NabdhReadAuto);
+        for (int i = 0; i < languages.size(); i++) choices[i + offset] = languages.get(i).displayName;
+        chat.showDialog(dialog().setTitle(label(from ? R.string.NabdhReadFrom : R.string.NabdhReadTo))
+                .setItems(choices, (d, which) -> AndroidUtilities.runOnUIThread(() -> {
+                    if (!visible()) return;
+                    clear();
+                    String selected = which < offset ? null : languages.get(which - offset).code;
+                    if (from) source = selected;
+                    else target = selected;
+                    show();
+                })).create());
+    }
+
+    private boolean eligible(MessageObject message) {
+        return message != null && message.messageOwner != null && message.getId() > 0
+                && message.currentAccount == chat.getCurrentAccount() && message.getDialogId() == chat.getDialogId()
+                && message.isSent() && message.type == MessageObject.TYPE_TEXT
+                && NabdhMessageTools.canUse(chat, message)
+                && !NabdhMessageTools.hasTextSpoiler(message.messageOwner)
+                && message.messageOwner.action == null && !TextUtils.isEmpty(message.messageOwner.message);
+    }
+
+    private Map<Integer, MessageObject> visibleMessages() {
+        Map<Integer, MessageObject> items = new LinkedHashMap<>();
+        RecyclerListView list = chat.getChatListView();
+        if (list == null) return items;
+        for (int i = 0; i < list.getChildCount() && items.size() < MAX_MESSAGES; i++) {
+            View view = list.getChildAt(i);
+            if (view instanceof ChatMessageCell cell && view.isShown()
+                    && view.getBottom() > list.getPaddingTop()
+                    && view.getTop() < list.getHeight() - list.getPaddingBottom()) {
+                MessageObject message = cell.getMessageObject();
+                if (eligible(message)) items.put(message.getId(), message);
+            }
+        }
+        return items;
+    }
+
+    void onScrollIdle() {
+        if (!followScroll || activeBatch) return;
+        AndroidUtilities.cancelRunOnUIThread(nextVisible);
+        AndroidUtilities.runOnUIThread(nextVisible, 650);
+    }
+
+    private void translateVisible(boolean explicit) {
+        if (!visible() || !followScroll || activeBatch) return;
+        RecyclerListView list = chat.getChatListView();
+        if (!explicit && (list == null || list.getScrollState() != RecyclerListView.SCROLL_STATE_IDLE)) return;
+        var messages = visibleMessages();
+        if (messages.isEmpty()) {
+            if (explicit) message(R.string.NabdhReadTranslationEmpty);
+            return;
+        }
+        if (source != null && sameLanguage(source, target)) {
+            followScroll = false;
+            message(R.string.NabdhReadSameLanguage);
+            return;
+        }
+        messages.entrySet().removeIf(entry -> TextUtils.equals(attempted.get(entry.getKey()),
+                entry.getValue().messageOwner.message));
+        if (messages.isEmpty()) return;
+        int token = ++generation;
+        activeBatch = true;
+        if (explicit) {
+            progress = new AlertDialog(chat.getParentActivity(), AlertDialog.ALERT_TYPE_SPINNER, chat.getResourceProvider());
+            if (chat.showDialog(progress, ignored -> {
+                if (token == generation) {
+                    followScroll = false;
+                    cancelRequest();
+                }
+            }) == null) {
+                progress = null;
+                cancelRequest();
+                return;
+            }
+        }
+        if (source == null) {
+            request(token, messages);
+        } else {
+            detect(token, new ArrayList<>(messages.values()), new LinkedHashMap<>(), 0);
+        }
+    }
+
+    private void rememberAttempt(int id, String original) {
+        attempted.put(id, original);
+        while (attempted.size() > MAX_RESULTS) {
+            int oldest = attempted.keySet().iterator().next();
+            attempted.remove(oldest);
+            results.remove(oldest);
+        }
+    }
+
+    private void detect(int token, ArrayList<MessageObject> pending, Map<Integer, MessageObject> matches, int index) {
+        if (!running(token)) return;
+        if (index == pending.size()) {
+            request(token, matches);
+            return;
+        }
+        MessageObject item = pending.get(index);
+        String original = item.messageOwner.message;
+        LanguageDetector.detectLanguage(original, lang -> AndroidUtilities.runOnUIThread(() -> {
+            if (!running(token)) return;
+            if (original.equals(item.messageOwner.message)) {
+                if (sameLanguage(source, lang)) matches.put(item.getId(), item);
+                else rememberAttempt(item.getId(), original);
+            }
+            detect(token, pending, matches, index + 1);
+        }), error -> AndroidUtilities.runOnUIThread(() -> {
+            if (running(token)) rememberAttempt(item.getId(), original);
+            detect(token, pending, matches, index + 1);
+        }));
+    }
+
+    private static boolean sameLanguage(String a, String b) {
+        return b != null && TranslateController.normalizeLanguage(a).split("[-_]", 2)[0]
+                .equalsIgnoreCase(TranslateController.normalizeLanguage(b).split("[-_]", 2)[0]);
+    }
+
+    private boolean running(int token) {
+        return token == generation && activeBatch && visible();
+    }
+
+    private void request(int token, Map<Integer, MessageObject> messages) {
+        if (!running(token)) return;
+        if (messages.isEmpty()) {
+            boolean explicit = progress != null;
+            finish();
+            if (explicit) message(R.string.NabdhReadNoSource);
+            onScrollIdle();
+            return;
+        }
+        Map<Integer, MessageObject> current = visibleMessages();
+        LinkedHashMap<Integer, String> originals = new LinkedHashMap<>();
+        messages.forEach((id, item) -> {
+            if (current.get(id) == item) originals.put(id, item.messageOwner.message);
+        });
+        if (originals.isEmpty()) {
+            boolean explicit = progress != null;
+            finish();
+            if (explicit) message(R.string.NabdhReadTranslationChanged);
+            onScrollIdle();
+            return;
+        }
+        int account = chat.getCurrentAccount();
+        TLRPC.InputPeer peer = MessagesController.getInstance(account).getInputPeer(chat.getDialogId());
+        if (peer == null || peer instanceof TLRPC.TL_inputPeerEmpty) {
+            finish();
+            return;
+        }
+        TLRPC.TL_messages_translateText req = new TLRPC.TL_messages_translateText();
+        req.flags = 1;
+        req.peer = peer;
+        req.id.addAll(originals.keySet());
+        req.to_lang = TranslateController.normalizeLanguage(target);
+        requestId = ConnectionsManager.getInstance(account).sendRequest(req, (response, error) ->
+                AndroidUtilities.runOnUIThread(() -> {
+                    if (token != generation) return;
+                    requestId = 0;
+                    boolean mayApply = running(token);
+                    finish();
+                    if (!mayApply) return;
+                    if (!(response instanceof TLRPC.TL_messages_translateResult result)
+                            || result.result.size() != originals.size()) {
+                        followScroll = false;
+                        message(R.string.TranslationFailedAlert2);
+                        return;
+                    }
+                    int i = 0;
+                    for (var entry : originals.entrySet()) {
+                        TLRPC.TL_textWithEntities text = result.result.get(i++);
+                        rememberAttempt(entry.getKey(), entry.getValue());
+                        if (text != null && !TextUtils.isEmpty(text.text)) {
+                            results.put(entry.getKey(), new Entry(entry.getValue(), text));
+                        }
+                    }
+                    refresh();
+                    onScrollIdle();
+                }));
+    }
+
+    void bind(MessageObject item) {
+        Entry entry = item != null && !results.isEmpty() && eligible(item) && canShow() && egressAllowed() ? results.get(item.getId()) : null;
+        if (entry != null && entry.original().equals(item.messageOwner.message)) {
+            applied.put(item, true);
+            item.nabdhSetReadingTranslation(entry.translation());
+        } else if (item != null && applied.remove(item) != null) {
+            item.nabdhSetReadingTranslation(null);
+        }
+    }
+
+    private void refresh() {
+        if (chat.getChatListView() == null) return;
+        RecyclerListView list = chat.getChatListView();
+        for (int i = 0; i < list.getChildCount(); i++) {
+            if (list.getChildAt(i) instanceof ChatMessageCell cell) bind(cell.getMessageObject());
+        }
+        chat.updateVisibleRows();
+    }
+
+    void clear() {
+        followScroll = false;
+        AndroidUtilities.cancelRunOnUIThread(nextVisible);
+        finish();
+        results.clear();
+        attempted.clear();
+        for (MessageObject item : new ArrayList<>(applied.keySet())) item.nabdhSetReadingTranslation(null);
+        applied.clear();
+        refresh();
+    }
+
+    private void cancelRequest() {
+        generation++;
+        activeBatch = false;
+        if (requestId != 0) {
+            ConnectionsManager.getInstance(chat.getCurrentAccount()).cancelRequest(requestId, true);
+            requestId = 0;
+        }
+    }
+
+    private void finish() {
+        cancelRequest();
+        if (progress != null) {
+            AlertDialog active = progress;
+            progress = null;
+            active.dismiss();
+        }
+    }
+
+    private AlertDialog.Builder dialog() {
+        return new AlertDialog.Builder(chat.getParentActivity(), chat.getResourceProvider());
+    }
+
+    private void message(int resource) {
+        if (!chooserVisible()) return;
+        chat.showDialog(dialog().setTitle(label(R.string.NabdhReadTitle)).setMessage(label(resource))
+                .setPositiveButton(label(R.string.NabdhV1Close), null).create());
+    }
+}

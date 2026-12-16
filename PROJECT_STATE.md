@@ -1,5 +1,58 @@
 # Project state — 2026-11-30
 
+## v1.5 signed phone candidate
+
+- The Smart View sheet and Telegram's native chat-preview menu share the scheduled-message entry and eligibility checks. Settings credits show the product version from release/product-version.txt alongside the pinned Telegram version.
+- Draft #138 integrates the pending translations, Smart View, and scoped media work. Target direct version is Telegram Android 13.4.6 (74249). Android validation, signing and physical-phone acceptance apply to their own revision. The NabdhTools roadmap records the owner-approved additions for 2.0 and 2.5.
+- Android run 49747951223 compiled the app and passed the renderer pixel and gesture checks. The emulator picker probe treated Photo Picker and DocumentsUI as the only system handlers. It now verifies the image-only GET_CONTENT fallback, then verifies the return to the native path when all three handlers are absent.
+
+## Scoped gallery permissions
+
+- The Files tab opens without photo/video permission. Its Gallery row opens the system picker, preserves selected media file names, and sends them as documents after review. Specialized attachment delegates keep their native review path with only the selected items. The story album offers the system picker alongside drafts and app-owned media.
+- The pinned application source manifest no longer declares READ_MEDIA_IMAGES or READ_MEDIA_VIDEO. The direct and Play merged-manifest verifiers reject either permission. READ_EXTERNAL_STORAGE remains capped at Android API 32 for legacy storage and audio paths, and READ_MEDIA_AUDIO and CAMERA remain independent. Legacy folder migration no longer prompts for modern photo/video access.
+- Source checks cover the permission declarations and scoped picker paths. Device acceptance should exercise a clean install and an upgrade with old grants, media sent as files, picker cancellation, rejected chat capabilities, profile video, story albums, and older Android Files providers. No packaged bundle or APK was produced in this pass.
+
+## Scoped selection for stories, profile video and chat albums
+
+- Stories open Android Photo Picker or Files for a photo/video from the camera screen and for an image inserted in the editor. The existing story editor, collage and drafts flows remain available. The profile gallery opens the same picker for an optional video and passes the staged file to Telegram's avatar editor.
+- Chat selection supports a mixed album of up to ten items, or one item when editing, posting a suggestion, or under the applicable slow-mode restriction. The editor displays the selected files before submission. A failed import clears the partial batch. Locked chats require the existing PIN before importing a pending selection. The viewer protects locked and secret chat previews. Sending rechecks chat permissions and the active account.
+- Source permission audit retains READ_MEDIA_IMAGES, READ_MEDIA_VIDEO and legacy READ_EXTERNAL_STORAGE through API 32. Remaining native album and document-gallery entry points still use MediaStore and request media access. The scoped picker routes themselves use selected URI access. Phone acceptance should cover denied permissions, mixed albums, secret and re-locked chats, account switching, story collage/drafts and video avatar trim/upload.
+
+## v1.0 scoped chat photo and video selection
+
+- Regular and scheduled chats use Android Photo Picker or the system Files picker from the gallery's no-access screen and the external picker menu. Android grants one selected URI. The app stages it in private cache off the UI thread within the account's size limit, opens the native editor, and removes canceled or failed imports. Chat permissions and account identity are checked before sending.
+- Phone acceptance should cover denied gallery permissions, camera access, cloud/local photo and video providers, a rotated image, canceling the picker and preview, scheduling, and switching accounts or leaving the chat during import. Existing locked/secret chat, profile video, Stories, and in-app multi-select modes still use native gallery paths. Broad manifest permission removal remains pending.
+
+## v1.0 scoped attachments and v1.5 semantic search cancellation
+
+- v1.0 opens Android Photo Picker or SAF from the photo-only attachment menu. The existing fragment callback receives the selected URI. Chat attachment handling checks the provider MIME type before falling back to Telegram's legacy URI heuristic. Test selecting and canceling with media permissions denied, including an image provider URI and a scheduled photo. Mixed media, video and the in-app galleries still need a separate migration and permission review.
+- v1.5 gives each semantic embedding batch its own ONNX Runtime cancellation options. Cancel or service shutdown can terminate active inference without returning a partial index. On a phone, cancel a running batch, then confirm the next search works, the existing index remains readable, and account switching cannot surface canceled results.
+- Draft #138 runs source checks only. The pending acceptance also includes two-account testing, representative phone performance and Google Play reviewer access.
+
+## v1.0 accessibility and v1.5 reminder lifecycle
+
+- v1.0 gives Smart View a TalkBack pane title, a chat-name heading and explicit button roles. The list accessibility command reports whether opening a preview succeeded.
+- v1.5 restores local reminder alarms after reboot and app updates, filters invalid stored alarm identities, and removes pending alarms and delivered reminder notifications when an account slot is cleared. The linked action still uses the saved account and chat.
+- Draft #138 keeps Telegram conversation translation in the bubbles, with source and target controls. The remaining phone checks cover TalkBack, reboot, signed upgrade, logout/account switching, and live translation. These changes have source checks only.
+
+## Translation engine selection and remaining source acceptance
+
+- The chat-header translation control offers Telegram or local translation and separate language selectors for each. The local option opens a personal-text sheet with only the selected language codes. Telegram is the conversation-message translation provider.
+- v1.0 native passive previews suppress all four read acknowledgement calls in the locked-chat overlay, including the acknowledgement during pause. Explicit mark-as-read in Smart View remains available.
+- v1.5 adds explicit removal of the separately downloaded semantic-search model while keeping the separate encrypted-index reset. Verify model removal, keyword fallback and chat-engine switching on the next phone candidate.
+
+## v1.0 and v1.5 source follow-up
+
+- v1.0 routes the photo-only avatar gallery through Android Photo Picker or SAF and then the existing granted-URI crop flow. The combined photo/video picker remains native. Phone acceptance still needs a profile-photo selection on Android with broad access denied, then cancel, crop and save.
+- v1.5 adds Language and Voice → Offline translation for independently authored text. ML Kit 17.0.3 downloads the selected language models explicitly over Wi-Fi, translates with installed models and allows model removal. The tool neither reads chats nor stores entered text. The app keeps Telegram's translation endpoint for conversation content.
+- Verify on a phone after model setup: airplane-mode translation, direction and expected language output, model deletion and missing-model feedback. Live Telegram reviewer access, full gallery migration and the remaining v1.0/v1.5 device acceptance checks are still open. This follow-up runs source checks only.
+
+## Chat translation and Smart View follow-up
+
+- Draft #138 includes the unified 74239 baseline. An explicit chat-header action selects source and target languages and displays translations in the conversation as eligible text comes into view. The Telegram endpoint receives existing message IDs and the target, while selecting a source filters locally by detected language. Leaving the screen or showing original text clears manual translations.
+- Smart View opens from the avatar centre or a long press. It uses cached text without marking it read, preserves story-ring gestures, and offers direct scheduled messages where native scheduling is eligible. Lock changes require the existing PIN. Locked, protected and spoiler content remain hidden in the preview.
+- Source-only validation is required. Live translation, story and chat gestures, unread acknowledgements, PIN flows and scheduled messaging need phone tests when the owner resumes APK builds.
+
 ## v1.5 seventh roadmap batch
 
 - One direct phone-test candidate combines the batch-one/two main baseline and the stacked changes through batch six. The original batch drafts and unrelated translation and Play reviewer drafts remain independently reviewable.

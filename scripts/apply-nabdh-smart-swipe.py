@@ -663,6 +663,7 @@ manifest = once(manifest, "</application>",
               android:exported="false">
         <intent-filter>
             <action android:name="android.intent.action.BOOT_COMPLETED" />
+            <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
         </intent-filter>
     </receiver>
 </application>""", "nonexported reminder receiver")
@@ -677,4 +678,11 @@ reminder_asset = Path(__file__).resolve().parents[1] / "TMessagesProj/src/main/j
 if not reminder_asset.is_file():
     raise SystemExit("Missing approved local reminder receiver")
 (ui / "NabdhSwipeReminder.java").write_bytes(reminder_asset.read_bytes())
+user_config = ui.parent / "messenger/UserConfig.java"
+config = user_config.read_text(encoding="utf-8")
+anchor = "    public void clearConfig() {"
+config = once(config, anchor, anchor + """
+        org.telegram.ui.NabdhSwipeReminder.clearAccount(
+                ApplicationLoader.applicationContext, currentAccount);""", "clear reminders at account logout")
+user_config.write_text(config, encoding="utf-8")
 print("Smart Swipe V1.1 installed with independent right gesture and real inline buttons.")

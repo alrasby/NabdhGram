@@ -72,6 +72,7 @@ public final class NabdhAiNotesActivity extends BaseFragment {
             button(R.string.NabdhPersonalEngine, () -> context.startActivity(new Intent(context, NabdhAiActivity.class)));
             button(R.string.NabdhPersonalLanguage, this::chooseLanguage);
             button(R.string.NabdhPersonalEncoder, this::setupEncoder);
+            button(R.string.NabdhPersonalEncoderRemove, this::confirmRemoveEncoder);
             button(R.string.NabdhPersonalBuildIndex, this::buildIndex);
             button(R.string.NabdhPersonalSemantic, () -> searchPrompt(true));
             button(R.string.NabdhPersonalReset, () -> dialog()
@@ -319,6 +320,33 @@ public final class NabdhAiNotesActivity extends BaseFragment {
                 }).setNegativeButton(text(R.string.NabdhV1Close), null).create());
     }
 
+    private void confirmRemoveEncoder() {
+        Activity activity = getParentActivity();
+        if (activity == null || importing || active != null) return;
+        showDialog(dialog().setTitle(text(R.string.NabdhPersonalEncoderRemove))
+                .setMessage(text(R.string.NabdhPersonalEncoderRemoveDetails))
+                .setNegativeButton(text(R.string.NabdhV1Cancel), null)
+                .setPositiveButton(text(R.string.NabdhPersonalEncoderRemove), (dialog, which) -> {
+                    if (importing || active != null) return;
+                    importing = true;
+                    state(R.string.NabdhPersonalWorking);
+                    DispatchQueuePoolBackground.execute(() -> {
+                        int result;
+                        try {
+                            NabdhAiEmbeddingModel.remove(activity.getApplicationContext());
+                            result = R.string.NabdhPersonalEncoderRemoved;
+                        } catch (Exception failure) {
+                            result = R.string.NabdhPersonalUnavailable;
+                        }
+                        int message = result;
+                        AndroidUtilities.runOnUIThread(() -> {
+                            importing = false;
+                            if (getParentActivity() == activity) state(message);
+                        });
+                    });
+                }).create());
+    }
+
     @Override public void onActivityResultFragment(int requestCode, int resultCode, Intent data) {
         super.onActivityResultFragment(requestCode, resultCode, data);
         int ordinal = requestCode - MODEL_PICKER;
@@ -360,6 +388,10 @@ public final class NabdhAiNotesActivity extends BaseFragment {
         }
         request(NabdhAiCoreService.EMBED_NOTES, embedPayload(texts(snapshot)), response -> {
             try {
+                if (!NabdhAiEmbeddingModel.installed(activity)) {
+                    state(R.string.NabdhPersonalNeedModel);
+                    return;
+                }
                 NabdhAiNoteIndex.save(activity, getCurrentAccount(), owner(), snapshot,
                         response.getFloatArray(NabdhAiCoreService.VECTOR));
                 state(R.string.NabdhPersonalIndexed);

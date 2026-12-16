@@ -16,13 +16,28 @@ from verify_play_mode import PLAY_REVIEW, demo_enabled
 
 ANDROID = "{http://schemas.android.com/apk/res/android}"
 REVIEW_SAMPLE = "base/assets/nabdh-review-sample.zip"
+PHOTO_VIDEO_PERMISSIONS = {
+    "android.permission.READ_MEDIA_IMAGES",
+    "android.permission.READ_MEDIA_VIDEO",
+}
 RESTRICTED_PERMISSIONS = {
     "android.permission." + name for name in (
         "REQUEST_INSTALL_PACKAGES", "READ_CALL_LOG", "MANAGE_EXTERNAL_STORAGE",
         "READ_SMS", "RECEIVE_SMS", "SEND_SMS", "QUERY_ALL_PACKAGES",
         "BIND_ACCESSIBILITY_SERVICE",
     )
-}
+} | PHOTO_VIDEO_PERMISSIONS
+
+
+def declared_permissions(manifest):
+    return {node.get(ANDROID + "name") for node in manifest
+            if node.tag == "uses-permission" or node.tag.startswith("uses-permission-sdk-")}
+
+
+def check_scoped_media_permissions(manifest):
+    broad = PHOTO_VIDEO_PERMISSIONS & declared_permissions(manifest)
+    if broad:
+        raise ValueError("Broad photo/video permissions: " + ", ".join(sorted(broad)))
 
 
 def check_minimum_sdk(manifest, minimum):
@@ -50,17 +65,9 @@ def check_merged_manifest(path):
         raise ValueError("Play manifest must target the approved Android API 36")
     if app is None or app.get(ANDROID + "debuggable") == "true":
         raise ValueError("Expected a non-debuggable Play application")
-    declared = {node.get(ANDROID + "name") for node in manifest
-                if node.tag == "uses-permission" or node.tag.startswith("uses-permission-sdk-")}
-    restricted = RESTRICTED_PERMISSIONS & declared
+    restricted = RESTRICTED_PERMISSIONS & declared_permissions(manifest)
     if restricted:
         raise ValueError("Restricted Play permissions: " + ", ".join(sorted(restricted)))
-    photo_permissions = declared & {
-        "android.permission.READ_MEDIA_IMAGES", "android.permission.READ_MEDIA_VIDEO",
-    }
-    if photo_permissions:
-        print("Play approval still requires a media access declaration: "
-              + ", ".join(sorted(photo_permissions)))
     print("PASS: merged Play package, minimum API 24, target API 36 and restricted permissions")
 
 def fingerprint(text):
@@ -117,7 +124,8 @@ def main():
                 direct = ET.parse(path).getroot()
                 check_minimum_sdk(direct, 24)
                 check_review_entry(direct, demo=False)
-                print("PASS: merged direct APK requires minimum API 24")
+                check_scoped_media_permissions(direct)
+                print("PASS: merged direct APK requires minimum API 24 and scoped photo/video access")
             else:
                 check_merged_manifest(path)
         except (OSError, ValueError, ET.ParseError) as error:
@@ -137,6 +145,20 @@ def main():
             raise AssertionError("Play API 23 manifest was accepted")
         manifest.find("uses-sdk").set(ANDROID + "minSdkVersion", "24")
         check_minimum_sdk(manifest, 24)
+        ET.SubElement(manifest, "uses-permission", {
+            ANDROID + "name": "android.permission.READ_EXTERNAL_STORAGE",
+            ANDROID + "maxSdkVersion": "32",
+        })
+        check_scoped_media_permissions(manifest)
+        for permission in PHOTO_VIDEO_PERMISSIONS:
+            element = ET.SubElement(manifest, "uses-permission-sdk-23", {ANDROID + "name": permission})
+            try:
+                check_scoped_media_permissions(manifest)
+            except ValueError:
+                pass
+            else:
+                raise AssertionError("Broad gallery permission accepted: " + permission)
+            manifest.remove(element)
         check_review_entry(manifest, demo=False)
         app = ET.SubElement(manifest, "application")
         ET.SubElement(app, "meta-data", {ANDROID + "name": PLAY_REVIEW, ANDROID + "value": "true"})
@@ -153,7 +175,7 @@ def main():
                 raise AssertionError("Malformed certificate digest was accepted")
             except ValueError:
                 pass
-        print("PASS: Play AAB fingerprint and variant minimum API guards")
+        print("PASS: Play AAB fingerprint, minimum API, and scoped photo/video permission guards")
         return
     if len(sys.argv) != 2:
         raise SystemExit("Usage: verify-release-aab.py signed.aab | {--merged-manifest,--direct-manifest} AndroidManifest.xml | --self-test")

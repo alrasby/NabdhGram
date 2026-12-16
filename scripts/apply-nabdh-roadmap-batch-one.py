@@ -20,10 +20,15 @@ anchor = "    private static final int NABDH_V1_MESSAGE_TOOLS = 11000;"
 source = replace_once(source, anchor, anchor + """
     private static final int NABDH_TRANSLATE_DRAFT = 11001;
     private static final int NABDH_QUICK_REPLIES = 11002;
-    private static final int NABDH_FORWARD_PRO = 11003;""")
+    private static final int NABDH_FORWARD_PRO = 11003;
+    private static final int NABDH_READ_TRANSLATION = 11004;
+    private final NabdhChatReadingTranslation nabdhReading = new NabdhChatReadingTranslation(this);
+    private ActionBarMenuItem nabdhReadingMenu;""")
 anchor = "                } else if (id == translate) {"
 source = replace_once(source, anchor, """                } else if (id == NABDH_TRANSLATE_DRAFT) {
                     NabdhDraftTools.translate(ChatActivity.this);
+                } else if (id == NABDH_READ_TRANSLATION) {
+                    nabdhReading.show();
                 } else if (id == NABDH_QUICK_REPLIES) {
                     NabdhDraftTools.smartReplies(ChatActivity.this);
 """ + anchor)
@@ -89,7 +94,54 @@ source = replace_once(source, anchor, """                    options.add(OPTION_
                         icons.add(R.drawable.msg_forward);
                     }
                 }""")
+anchor = "        ActionBarMenu menu = actionBar.createMenu();"
+source = replace_once(source, anchor, anchor + """
+        if (chatMode == MODE_DEFAULT && !isSecretChat()) {
+            nabdhReadingMenu = menu.addItem(NABDH_READ_TRANSLATION, R.drawable.msg_translate);
+            nabdhReadingMenu.setContentDescription(NabdhStrings.get(context, R.string.NabdhReadTitle));
+            nabdhReadingMenu.setVisibility(nabdhReading.canShow() ? View.VISIBLE : View.GONE);
+        }""")
+anchor = "    public void onPause() {"
+source = replace_once(source, anchor, anchor + "\n        nabdhReading.clear();")
+anchor = "                    final ChatMessageCell messageCell = (ChatMessageCell) view;\n                    MessageObject.GroupedMessages groupedMessages = getValidGroupedMessage(message);"
+source = replace_once(source, anchor, "                    nabdhReading.bind(message);\n" + anchor)
+anchor = "            public void onScrollStateChanged(RecyclerView recyclerView, int newState) {\n                if (newState == RecyclerView.SCROLL_STATE_IDLE) {"
+source = replace_once(source, anchor, anchor + "\n                    nabdhReading.onScrollIdle();")
 chat.write_text(source)
+
+message_object = root / "java/org/telegram/messenger/MessageObject.java"
+model = message_object.read_text()
+anchor = "    public boolean updateTranslation(boolean force) {"
+model = replace_once(model, anchor, """    private TLRPC.TL_textWithEntities nabdhReadingTranslation;
+    private String nabdhReadingOriginal;
+
+    public void nabdhSetReadingTranslation(TLRPC.TL_textWithEntities value) {
+        if (nabdhReadingTranslation == value || messageOwner == null) return;
+        nabdhReadingTranslation = value;
+        nabdhReadingOriginal = value == null ? null : messageOwner.message;
+        forceUpdate = true;
+        if (value == null) updateTranslation(true);
+        else {
+            translated = false;
+            summarized = false;
+            applyNewText(value.text);
+        }
+    }
+
+""" + anchor + """
+        if (nabdhReadingTranslation != null) {
+            if (messageOwner != null && TextUtils.equals(nabdhReadingOriginal, messageOwner.message)) return false;
+            nabdhReadingTranslation = null;
+            nabdhReadingOriginal = null;
+            force = true;
+        }""")
+anchor = "    public ArrayList<TLRPC.MessageEntity> getEntities() {"
+model = replace_once(model, anchor, anchor + """
+        if (nabdhReadingTranslation != null && messageOwner != null
+                && TextUtils.equals(nabdhReadingOriginal, messageOwner.message)) {
+            return nabdhReadingTranslation.entities;
+        }""")
+message_object.write_text(model)
 
 share = ui / "Components/ShareAlert.java"
 source = share.read_text()
@@ -258,12 +310,35 @@ share.write_text(source)
 
 template = Path(__file__).resolve().parents[1] / "overlay/java/NabdhDraftTools.java"
 (ui / template.name).write_text(template.read_text())
+reader = template.with_name("NabdhChatReadingTranslation.java")
+(ui / reader.name).write_text(reader.read_text())
 
 strings = {
     "NabdhDraftTranslate": ("Translate draft", "ترجمة المسودة"),
     "NabdhDraftEmpty": ("Write a message first.", "اكتب رسالة أولًا."),
     "NabdhDraftDisclosure": ("Send this draft to Telegram to translate it into %1$s. You can review the translation before using it.",
                               "أرسل هذه المسودة إلى تيليجرام لترجمتها إلى %1$s. يمكنك مراجعة الترجمة قبل استخدامها."),
+    "NabdhReadTranslation": ("Translate as I scroll", "ترجمة أثناء التمرير"),
+    "NabdhReadFollowing": ("Translate visible messages", "ترجمة الرسائل الظاهرة"),
+    "NabdhReadTitle": ("Chat translation", "ترجمة المحادثة"),
+    "NabdhReadEngineTelegram": ("Telegram translation", "ترجمة تيليجرام"),
+    "NabdhReadEngineLocal": ("Local translation", "الترجمة المحلية"),
+    "NabdhReadOpenLocal": ("Translate personal text", "ترجمة نص شخصي"),
+    "NabdhReadLocalScope": ("Choose the languages, then enter personal text you authored independently of Telegram.",
+                            "اختر اللغتين ثم أدخل نصًا شخصيًا ألّفته بصورة مستقلة عن تيليجرام."),
+    "NabdhReadTelegramUnavailable": ("Telegram translation is unavailable for this account.",
+                                      "ترجمة تيليجرام غير متاحة لهذا الحساب."),
+    "NabdhReadFrom": ("From language", "لغة المصدر"),
+    "NabdhReadTo": ("To language", "الترجمة إلى"),
+    "NabdhReadAuto": ("Detect automatically", "اكتشاف تلقائي"),
+    "NabdhReadExplain": ("While enabled, Telegram translates text as it comes into view and shows it in the chat. The source choice filters messages by detected language.",
+                         "عند التفعيل يترجم تيليجرام النص عند ظهوره أثناء التمرير ويعرضه في المحادثة. يحدد اختيار لغة المصدر الرسائل حسب اللغة المكتشفة."),
+    "NabdhReadOriginal": ("Show original text", "عرض النص الأصلي"),
+    "NabdhReadNoSource": ("No visible messages match the selected source language.", "لا توجد رسائل ظاهرة تطابق لغة المصدر المختارة."),
+    "NabdhReadSameLanguage": ("Choose a different target language.", "اختر لغة هدف مختلفة."),
+    "NabdhReadDetectorUnavailable": ("Language filtering is unavailable on this device. Automatic detection by Telegram is available.", "تصفية لغة المصدر غير متاحة على هذا الجهاز. يمكنك استخدام الكشف التلقائي من تيليجرام."),
+    "NabdhReadTranslationEmpty": ("No eligible text messages are visible.", "لا توجد رسائل نصية قابلة للترجمة في الجزء الظاهر."),
+    "NabdhReadTranslationChanged": ("The visible messages changed. Open Translate again.", "تغيّرت الرسائل الظاهرة. افتح الترجمة مرة أخرى."),
     "NabdhDraftLanguage": ("Draft translation language", "لغة ترجمة المسودة"),
     "NabdhDraftTooLong": ("The translation exceeds the message limit.", "الترجمة تتجاوز طول الرسالة المسموح."),
     "NabdhDraftUse": ("Use in draft", "استخدام في المسودة"),
