@@ -2,7 +2,7 @@
 
 ## Translator settings and channel visibility
 
-- Language opens the Translator page for engine selection, the chat translation bar, bilingual display and Telegram's excluded-language picker. The chat bar remains visible in eligible conversations and channels, and can switch back to the original directly. Inline translation now includes eligible photo, video, audio and document captions. Language exclusions are enforced locally before requesting native translations.
+- Language opens the Translator page for engine selection, the chat translation bar, bilingual display and Telegram's excluded-language picker. Eligible conversations and channels reuse the native translation bar with its centered icon and trailing options. The original language is shown when known. Inline translation includes eligible photo, video, audio and document captions. Language exclusions are enforced locally before requesting native translations.
 - The Telegram route uses existing message IDs. The on-device engine is available for personal text. Protected chat and message restrictions still apply. Verify normal and protected channels on a physical device, including scrolling through captions and changing the excluded languages.
 
 ## Phone candidate with dictation and maps

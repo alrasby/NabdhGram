@@ -23,8 +23,7 @@ source = replace_once(source, anchor, anchor + """
     private static final int NABDH_FORWARD_PRO = 11003;
     private static final int NABDH_READ_TRANSLATION = 11004;
     private final NabdhChatReadingTranslation nabdhReading = new NabdhChatReadingTranslation(this);
-    private LinearLayout nabdhReadingBar;
-    private TextView nabdhReadingToggle;
+    private TranslateButton nabdhReadingBar;
 
     void nabdhUpdateReadingShortcut() {
         if (contentView != null && getContext() != null) updateTopPanel(false);
@@ -34,25 +33,14 @@ source = replace_once(source, anchor, anchor + """
         if (nabdhReadingBar != null || topPanelLayout == null) return;
         Context context = getContext();
         if (context == null) return;
-        nabdhReadingBar = new LinearLayout(context);
-        nabdhReadingBar.setGravity(Gravity.CENTER_VERTICAL);
-        nabdhReadingToggle = new TextView(context);
-        nabdhReadingToggle.setGravity(Gravity.CENTER);
-        nabdhReadingToggle.setTextSize(15);
-        nabdhReadingToggle.setSingleLine(true);
-        nabdhReadingToggle.setEllipsize(TextUtils.TruncateAt.END);
-        ThemeBind.textColor(nabdhReadingToggle, Theme.key_chat_topPanelTitle, getResourceProvider());
-        nabdhReadingToggle.setOnClickListener(v -> nabdhReading.toggleTelegram());
-        nabdhReadingBar.addView(nabdhReadingToggle, new LinearLayout.LayoutParams(0, -1, 1));
-
-        ImageView options = new ImageView(context);
-        options.setImageResource(R.drawable.ic_ab_other);
-        options.setScaleType(ImageView.ScaleType.CENTER);
-        ThemeBind.colorFilter(options, Theme.key_chat_topPanelTitle, getResourceProvider(), PorterDuff.Mode.MULTIPLY);
-        options.setContentDescription(NabdhStrings.get(context, R.string.NabdhReadTitle));
-        options.setOnClickListener(v -> nabdhReading.show());
-        nabdhReadingBar.addView(options, new LinearLayout.LayoutParams(dp(48), -1));
-        topPanelLayout.addView(nabdhReadingBar, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 40));
+        nabdhReadingBar = new TranslateButton(context, this, themeDelegate) {
+            @Override protected void onButtonClick() { nabdhReading.toggleTelegram(); }
+            @Override protected void onMenuClick() { nabdhReading.show(); }
+            @Override protected void onCloseClick() { nabdhReading.show(); }
+            @Override public void updateText() { setNabdhReadingLabel(nabdhReading.barLabel()); }
+        };
+        topPanelLayout.addView(nabdhReadingBar,
+                LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 36, Gravity.LEFT | Gravity.BOTTOM));
         topPanelLayout.setPriority(nabdhReadingBar, 12);
         topPanelLayout.setDebugName(nabdhReadingBar, "Nabdh translation");
     }
@@ -131,9 +119,7 @@ source = replace_once(source, anchor, """                    options.add(OPTION_
                     }
                 }""")
 anchor = "        translateButton = null;"
-source = replace_once(source, anchor, anchor + """
-        nabdhReadingBar = null;
-        nabdhReadingToggle = null;""")
+source = replace_once(source, anchor, anchor + "\n        nabdhReadingBar = null;")
 anchor = "    public void updateTopPanel(boolean animated) {"
 source = replace_once(source, anchor, anchor + """
         if (nabdhReading.shortcutVisible() || nabdhReading.isFollowing() && nabdhReading.canShow()) {
@@ -144,10 +130,7 @@ source = replace_once(source, anchor, """        boolean showNabdhReading = nabd
                 || nabdhReading.isFollowing() && nabdhReading.canShow();
         if (showNabdhReading) {
             createNabdhReadingBar();
-            if (nabdhReadingToggle != null) {
-                nabdhReadingToggle.setText(NabdhStrings.get(getContext(), nabdhReading.isFollowing()
-                        ? R.string.NabdhReadOriginal : R.string.NabdhReadTitle));
-            }
+            if (nabdhReadingBar != null) nabdhReadingBar.updateText();
         }
 """ + anchor)
 anchor = "            topPanelLayout.setViewVisible(translateButton, showTranslate, animated);"
@@ -162,6 +145,19 @@ source = replace_once(source, anchor, "                    nabdhReading.bind(mes
 anchor = "            public void onScrollStateChanged(RecyclerView recyclerView, int newState) {\n                if (newState == RecyclerView.SCROLL_STATE_IDLE) {"
 source = replace_once(source, anchor, anchor + "\n                    nabdhReading.onScrollIdle();")
 chat.write_text(source)
+
+translate_button = ui / "Components/TranslateButton.java"
+button_source = translate_button.read_text()
+anchor = "    public void updateText() {"
+button_source = replace_once(button_source, anchor, """    protected void setNabdhReadingLabel(CharSequence label) {
+        textView.setText(TextUtils.concat(translateIcon, " ", label));
+        textView.setContentDescription(label);
+        menuView.setImageResource(R.drawable.msg_mini_customize);
+        menuView.setContentDescription(org.telegram.ui.NabdhStrings.get(getContext(), R.string.NabdhTranslatorTitle));
+    }
+
+""" + anchor)
+translate_button.write_text(button_source)
 
 message_object = root / "java/org/telegram/messenger/MessageObject.java"
 model = message_object.read_text()

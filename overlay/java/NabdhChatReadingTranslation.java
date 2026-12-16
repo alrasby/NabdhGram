@@ -11,6 +11,7 @@ import java.util.WeakHashMap;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.LanguageDetector;
+import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.R;
@@ -76,6 +77,22 @@ final class NabdhChatReadingTranslation {
     }
 
     boolean isFollowing() { return followScroll; }
+
+    CharSequence barLabel() {
+        if (followScroll) {
+            String original = source != null ? source : MessagesController.getInstance(chat.getCurrentAccount())
+                    .getTranslateController().getDialogDetectedLanguage(chat.getDialogId());
+            String language = original == null ? null : TranslateAlert2.languageName(original);
+            return TextUtils.isEmpty(language) ? LocaleController.getString(R.string.ShowOriginalButton)
+                    : LocaleController.formatString(R.string.ShowOriginalButtonLanguage, language);
+        }
+        String destination = target != null ? target : TranslateAlert2.getToLanguage();
+        boolean[] accusative = new boolean[1];
+        String language = destination == null ? null : TranslateAlert2.languageName(destination, accusative);
+        return TextUtils.isEmpty(language) ? label(R.string.NabdhReadTitle)
+                : LocaleController.formatString(accusative[0] ? R.string.TranslateToButton
+                        : R.string.TranslateToButtonOther, language);
+    }
 
     private boolean visible() { return chooserVisible() && egressAllowed(); }
 
