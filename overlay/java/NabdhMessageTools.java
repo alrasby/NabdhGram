@@ -56,6 +56,15 @@ public final class NabdhMessageTools {
                 && !NabdhChatLock.isLocked(context, fragment.getCurrentAccount(), dialogId);
     }
 
+    public static boolean hasTextSpoiler(TLRPC.Message message) {
+        if (message.entities != null) {
+            for (TLRPC.MessageEntity entity : message.entities) {
+                if (entity instanceof TLRPC.TL_messageEntitySpoiler) return true;
+            }
+        }
+        return false;
+    }
+
     public static boolean canUse(BaseFragment fragment, MessageObject message) {
         return message != null && message.messageOwner != null && message.getId() > 0
                 && !message.isRestrictedMessage && !message.isSponsored() && !message.isEphemeral() && !message.isExpiredStory()

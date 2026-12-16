@@ -1,5 +1,11 @@
 # Project state — 2026-11-30
 
+## Chat translation and Smart View follow-up
+
+- Draft #138 includes the unified 74239 baseline. An explicit chat-header action selects source and target languages and displays translations in the conversation as eligible text comes into view. The Telegram endpoint receives existing message IDs and the target, while selecting a source filters locally by detected language. Leaving the screen or showing original text clears manual translations.
+- Smart View opens from the avatar centre or a long press. It uses cached text without marking it read, preserves story-ring gestures, and offers direct scheduled messages where native scheduling is eligible. Lock changes require the existing PIN. Locked, protected and spoiler content remain hidden in the preview.
+- Source-only validation is required. Live translation, story and chat gestures, unread acknowledgements, PIN flows and scheduled messaging need phone tests when the owner resumes APK builds.
+
 ## v1.5 seventh roadmap batch
 
 - One direct phone-test candidate combines the batch-one/two main baseline and the stacked changes through batch six. The original batch drafts and unrelated translation and Play reviewer drafts remain independently reviewable.
