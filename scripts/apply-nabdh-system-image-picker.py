@@ -144,4 +144,17 @@ source = replace_once(dialogs.read_text(encoding="utf-8"), """        if (Build.
         if (Build.VERSION.SDK_INT < 33 && (Build.VERSION.SDK_INT <= 28 || BuildVars.NO_SCOPED_STORAGE)
                 && activity.checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {""")
 dialogs.write_text(source, encoding="utf-8")
+# Photo-only avatar selection can reuse ImageUpdater's existing URI crop route.
+# Keep the combined attachment/video chooser and its native editor.
+avatar = ui / "Components/ImageUpdater.java"
+source = avatar.read_text(encoding="utf-8")
+anchor = "    public void openGallery() {\n        if (parentFragment == null) {\n            return;\n        }\n        final Activity activity = parentFragment.getParentActivity();\n"
+source = insert_after(source, anchor, """        if (!canSelectVideo && NabdhImagePicker.open(activity, 14)) {
+            return;
+        }
+""")
+if "startCrop(null, data.getData());" not in source:
+    raise SystemExit("Pinned avatar URI crop callback changed")
+avatar.write_text(source, encoding="utf-8")
+
 print("PASS: wallpaper and QR image pickers; no eager photo/video permission request on Android 13+")
