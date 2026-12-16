@@ -145,7 +145,10 @@ public class NabdhGramSettingsActivity extends BaseFragment {
     version_code = re.findall(r"(?m)^APP_VERSION_CODE=([0-9]+)$", gradle_props)
     if len(version_name) != 1 or len(version_code) != 1:
         raise SystemExit("Official Telegram version metadata missing or ambiguous")
-    branded_credits = ("NabdhGram - Based on Telegram v"
+    product_version = (Path(__file__).resolve().parents[1] / "release/product-version.txt").read_text(encoding="utf-8").strip()
+    if not re.fullmatch(r"[0-9]+\.[0-9]+(?:\.[0-9]+)?", product_version):
+        raise SystemExit("Invalid NabdhGram product version")
+    branded_credits = (f"NabdhGram v{product_version} - Based on Telegram v"
                        + version_name[0] + " (" + version_code[0]
                        + ")\\nDesigned by @alrasby")
 

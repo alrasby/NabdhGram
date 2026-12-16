@@ -1,5 +1,10 @@
 # Project state — 2026-11-30
 
+## v1.5 signed phone candidate
+
+- The Smart View sheet and Telegram's native chat-preview menu share the scheduled-message entry and eligibility checks. Settings credits show the product version from release/product-version.txt alongside the pinned Telegram version.
+- Draft #138 integrates the pending translations, Smart View, and scoped media work. Target direct version is Telegram Android 13.4.6 (74249). Android validation, signing and physical-phone acceptance apply to their own revision. The NabdhTools roadmap records the owner-approved additions for 2.0 and 2.5.
+
 ## Scoped gallery permissions
 
 - The Files tab opens without photo/video permission. Its Gallery row opens the system picker, preserves selected media file names, and sends them as documents after review. Specialized attachment delegates keep their native review path with only the selected items. The story album offers the system picker alongside drafts and app-owned media.

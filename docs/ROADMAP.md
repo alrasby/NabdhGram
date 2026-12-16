@@ -175,10 +175,15 @@ The release gate also requires verified model redistribution rights, isolated op
 - Merge, split, reorder PDF pages; combine images into PDF.
 - Resize/compress/convert images and remove sensitive metadata before sharing.
 - Contextual actions within media/document menus; process on-device where practical.
+- Preview Word (.docx), Excel (.xlsx), and PowerPoint (.pptx) files. Let users open a separate copy in an installed Office-compatible editor and share the edited copy. Check representative documents, spreadsheets, and presentations before advertising format support.
+- Generate searchable PDFs from scanned pages and permanently redact selected text or images in the exported copy. Verify that removed content is absent from text extraction and embedded objects.
+- Extract text from a selected video frame. Transcribe spoken Arabic and English with timestamps and export text or SRT, subject to language accuracy, device performance, and permission to process the input. Keep the initial scope to explicitly selected, independently supplied or otherwise authorized media.
 
 ## v2.5 — Professional productivity and media tools (future)
 - More capable video editing and joining, audio editing/combining, advanced file management.
 - Unified File Finder across permitted locally available content and chats.
+- Add in-app Office editing in stages: Word text, Excel cell values and supported formulas, then PowerPoint slide text. Verify formatting, formulas, and slide layout after saving and reopening. Keep original documents available.
+- Search on-screen text across authorized video clips if frame sampling meets device performance and accuracy targets.
 - Additional document/asset workflows chosen from real user demand.
 
 ## v3.0 — Next generation (exploratory)

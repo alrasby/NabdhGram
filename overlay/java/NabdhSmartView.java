@@ -220,7 +220,12 @@ public final class NabdhSmartView {
     }
 
     private boolean canSchedule() {
-        MessagesController controller = MessagesController.getInstance(account);
+        return canSchedule(parent, dialogId);
+    }
+
+    public static boolean canSchedule(DialogsActivity parent, long dialogId) {
+        if (dialogId == 0 || DialogObject.isEncryptedDialog(dialogId)) return false;
+        MessagesController controller = parent.getMessagesController();
         if (controller.isForum(dialogId) || controller.isMonoForum(dialogId)
                 || controller.getSendPaidMessagesStars(dialogId) > 0) return false;
         if (dialogId > 0) {
@@ -233,13 +238,18 @@ public final class NabdhSmartView {
     }
 
     private void navigate(boolean scheduled) {
-        if (!current() || scheduled && !canSchedule()) return;
+        if (!current()) return;
+        openChat(parent, dialogId, scheduled);
+    }
+
+    public static void openChat(DialogsActivity parent, long dialogId, boolean scheduled) {
+        if (parent.getParentActivity() == null || parent.isFinished || scheduled && !canSchedule(parent, dialogId)) return;
         Bundle args = new Bundle();
         args.putLong(dialogId > 0 ? "user_id" : "chat_id", Math.abs(dialogId));
-        if (!MessagesController.getInstance(account).checkCanOpenChat(args, parent)) return;
+        if (!parent.getMessagesController().checkCanOpenChat(args, parent)) return;
         if (scheduled) args.putInt("chatMode", ChatActivity.MODE_SCHEDULED);
         ChatActivity page = new ChatActivity(args);
-        page.setCurrentAccount(account);
+        page.setCurrentAccount(parent.getCurrentAccount());
         parent.presentFragment(page);
     }
 

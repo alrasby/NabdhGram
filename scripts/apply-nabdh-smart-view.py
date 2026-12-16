@@ -26,11 +26,30 @@ long_press = """        if (!actionBar.isActionModeShowed() && !AndroidUtilities
         }"""
 click = """                if (clickSelectsDialog()) {
                     onItemLongClick(viewPage.listView, view, position, 0, 0, viewPage.dialogsType, viewPage.dialogsAdapter);"""
+delete_item = """        if (!isCommunityCell) {
+            ActionBarMenuSubItem deleteItem = new ActionBarMenuSubItem(getParentActivity(), false, true);"""
 edit(ui / "DialogsActivity.java",
      (long_press, """        if (view instanceof DialogCell cell && nabdhShowSmartView(cell)) return true;"""),
      (click, """                if (view instanceof DialogCell cell && cell.nabdhAvatarCenter(x, y)
                         && nabdhShowSmartView(cell)) return;
 """ + click),
+     (delete_item, """        if (!isCommunityCell && org.telegram.ui.Components.NabdhSmartView.canSchedule(this, dialogId)) {
+            ActionBarMenuSubItem scheduledItem = new ActionBarMenuSubItem(getParentActivity(), false, false);
+            scheduledItem.setTextAndIcon(LocaleController.getString(R.string.NabdhSmartViewSchedule), R.drawable.msg_calendar2);
+            scheduledItem.setMinimumWidth(160);
+            final int previewAccount = getCurrentAccount();
+            scheduledItem.setOnClickListener(view -> {
+                finishPreviewFragment();
+                AndroidUtilities.runOnUIThread(() -> {
+                    if (getCurrentAccount() == previewAccount && isLastFragment()) {
+                        org.telegram.ui.Components.NabdhSmartView.openChat(this, dialogId, true);
+                    }
+                }, 350);
+            });
+            previewMenu[0].addView(scheduledItem);
+        }
+
+""" + delete_item),
      (anchor, """    public boolean nabdhCanShowSmartView(DialogCell cell) {
         long id = cell.getDialogId();
         return getParentActivity() != null && isLastFragment() && searchString == null
