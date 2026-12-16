@@ -10,6 +10,8 @@ import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.os.Bundle;
 import android.os.SystemClock;
+import android.text.Spanned;
+import android.text.style.ImageSpan;
 import android.util.Log;
 import android.view.MotionEvent;
 import android.view.View;
@@ -53,6 +55,7 @@ public final class DialogCellProbe extends Instrumentation {
                     exerciseProxySurface();
                     exerciseApkAttachment();
                     exerciseProductivityLocale();
+                    exerciseTranslationSurface();
                     exerciseCastAccess();
                 }
             } catch (Throwable error) {
@@ -69,7 +72,7 @@ public final class DialogCellProbe extends Instrumentation {
         }
         if (failure[0] == null) {
             String success = phase == null
-                    ? "DIALOG_CELL_PASS: 500 gesture cycles, 500 render cycles, tray dispatch, native local action transitions, localized productivity tools and settings card insets, encrypted Workspace, full centered title with status badge, proxy surface, APK installer intent, offline WebView and Camera2 capture"
+                    ? "DIALOG_CELL_PASS: 500 gesture cycles, 500 render cycles, tray dispatch, native local action transitions, localized productivity tools and settings card insets, encrypted Workspace, full centered title with status badge, proxy surface, APK installer intent, native translation bar and photo/video captions, offline WebView and Camera2 capture"
                     : "THEME_RESTART_PASS: " + phase;
             result.putString("stream", "\n" + success + "\n");
             finish(Activity.RESULT_OK, result);
@@ -77,6 +80,88 @@ public final class DialogCellProbe extends Instrumentation {
             result.putString("stream", "\nDIALOG_CELL_FAIL: " + Log.getStackTraceString(failure[0]));
             finish(Activity.RESULT_CANCELED, result);
         }
+    }
+
+    private void exerciseTranslationSurface() throws Exception {
+        Context context = getTargetContext();
+        ClassLoader loader = context.getClassLoader();
+        Class<?> buttonType = loader.loadClass("org.telegram.ui.Components.TranslateButton");
+        View bar = (View) buttonType.getConstructor(Context.class, int.class, long.class,
+                loader.loadClass("org.telegram.ui.ActionBar.BaseFragment"),
+                loader.loadClass("org.telegram.ui.ActionBar.Theme$ResourcesProvider"))
+                .newInstance(context, 0, -123L, null, null);
+        Method setLabel = buttonType.getDeclaredMethod("setNabdhReadingLabel", CharSequence.class);
+        setLabel.setAccessible(true);
+        String originalAction = "Show Original (Russian)";
+        setLabel.invoke(bar, originalAction);
+        ViewGroup row = (ViewGroup) bar;
+        View labelView = row.getChildAt(0);
+        CharSequence label = (CharSequence) labelView.getClass().getMethod("getText").invoke(labelView);
+        if (!(label instanceof Spanned) || !label.toString().endsWith(originalAction)
+                || ((Spanned) label).getSpans(0, label.length(), ImageSpan.class).length != 1
+                || !(row.getChildAt(1) instanceof ImageView) || !row.getChildAt(1).isClickable()) {
+            throw new AssertionError("Native translation bar lost its icon, text or options");
+        }
+        int width = View.MeasureSpec.makeMeasureSpec(360, View.MeasureSpec.EXACTLY);
+        int height = View.MeasureSpec.makeMeasureSpec(48, View.MeasureSpec.EXACTLY);
+        bar.measure(width, height);
+        bar.layout(0, 0, bar.getMeasuredWidth(), bar.getMeasuredHeight());
+        if (row.getChildAt(1).getRight() <= labelView.getRight()) {
+            throw new AssertionError("Translation options must sit on the trailing edge");
+        }
+
+        Class<?> model = loader.loadClass("org.telegram.messenger.MessageObject");
+        Class<?> messageType = loader.loadClass("org.telegram.tgnet.TLRPC$Message");
+        Class<?> translationType = loader.loadClass("org.telegram.tgnet.TLRPC$TL_textWithEntities");
+        Method setTranslation = model.getMethod("nabdhSetReadingTranslation", translationType, boolean.class);
+        for (boolean video : new boolean[]{false, true}) {
+            Object message = newTl(loader, "TL_message");
+            Object peer = newTl(loader, "TL_peerChannel");
+            peer.getClass().getField("channel_id").setLong(peer, 123L);
+            messageType.getField("peer_id").set(message, peer);
+            messageType.getField("id").setInt(message, 42);
+            String original = "Исходный текст";
+            messageType.getField("message").set(message, original);
+            Object media = newTl(loader, video ? "TL_messageMediaDocument" : "TL_messageMediaPhoto");
+            if (video) {
+                Object document = newTl(loader, "TL_document");
+                document.getClass().getField("mime_type").set(document, "video/mp4");
+                @SuppressWarnings("unchecked")
+                java.util.List<Object> attributes = (java.util.List<Object>) document.getClass().getField("attributes").get(document);
+                attributes.add(newTl(loader, "TL_documentAttributeVideo"));
+                media.getClass().getField("document").set(media, document);
+            } else {
+                media.getClass().getField("photo").set(media, newTl(loader, "TL_photo"));
+            }
+            messageType.getField("media").set(message, media);
+            Object object = model.getConstructor(int.class, messageType, boolean.class, boolean.class)
+                    .newInstance(0, message, false, false);
+            int type = model.getField(video ? "TYPE_VIDEO" : "TYPE_PHOTO").getInt(null);
+            if (model.getField("type").getInt(object) != type) {
+                throw new AssertionError("Unexpected type for channel media fixture: " + type);
+            }
+            Field caption = model.getField("caption");
+            Object translation = newTl(loader, "TL_textWithEntities");
+            translationType.getField("text").set(translation, "Translated caption");
+            setTranslation.invoke(object, translation, false);
+            if (!"Translated caption".contentEquals((CharSequence) caption.get(object))) {
+                throw new AssertionError("Translated channel caption missing for type " + type);
+            }
+            setTranslation.invoke(object, translation, true);
+            if (!(original + "\n\nTranslated caption").contentEquals((CharSequence) caption.get(object))) {
+                throw new AssertionError("Bilingual channel caption missing for type " + type);
+            }
+            setTranslation.invoke(object, null, false);
+            if (!original.contentEquals((CharSequence) caption.get(object))
+                    || !original.equals(messageType.getField("message").get(message))) {
+                throw new AssertionError("Channel caption did not restore the unchanged original");
+            }
+        }
+        Log.i("NabdhTranslationProbe", "TRANSLATION_SURFACE_PASS: native bar and photo/video captions");
+    }
+
+    private static Object newTl(ClassLoader loader, String name) throws Exception {
+        return loader.loadClass("org.telegram.tgnet.TLRPC$" + name).getConstructor().newInstance();
     }
 
     private void exerciseCastAccess() throws Exception {

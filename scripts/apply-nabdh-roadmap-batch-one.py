@@ -23,13 +23,28 @@ source = replace_once(source, anchor, anchor + """
     private static final int NABDH_FORWARD_PRO = 11003;
     private static final int NABDH_READ_TRANSLATION = 11004;
     private final NabdhChatReadingTranslation nabdhReading = new NabdhChatReadingTranslation(this);
-    private ActionBarMenuItem nabdhReadingMenu;
+    private TranslateButton nabdhReadingBar;
 
     void nabdhUpdateReadingShortcut() {
-        if (nabdhReadingMenu != null) {
-            nabdhReadingMenu.setVisibility(nabdhReading.shortcutVisible() ? View.VISIBLE : View.GONE);
-        }
-    }""")
+        if (contentView != null && getContext() != null) updateTopPanel(false);
+    }
+
+    private void createNabdhReadingBar() {
+        if (nabdhReadingBar != null || topPanelLayout == null) return;
+        Context context = getContext();
+        if (context == null) return;
+        nabdhReadingBar = new TranslateButton(context, this, themeDelegate) {
+            @Override protected void onButtonClick() { nabdhReading.toggleTelegram(); }
+            @Override protected void onMenuClick() { nabdhReading.show(); }
+            @Override protected void onCloseClick() { nabdhReading.show(); }
+            @Override public void updateText() { setNabdhReadingLabel(nabdhReading.barLabel()); }
+        };
+        topPanelLayout.addView(nabdhReadingBar,
+                LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 36, Gravity.LEFT | Gravity.BOTTOM));
+        topPanelLayout.setPriority(nabdhReadingBar, 12);
+        topPanelLayout.setDebugName(nabdhReadingBar, "Nabdh translation");
+    }
+""")
 anchor = "                } else if (id == translate) {"
 source = replace_once(source, anchor, """                } else if (id == NABDH_TRANSLATE_DRAFT) {
                     NabdhDraftTools.translate(ChatActivity.this);
@@ -103,13 +118,26 @@ source = replace_once(source, anchor, """                    options.add(OPTION_
                         icons.add(R.drawable.msg_forward);
                     }
                 }""")
-anchor = "        ActionBarMenu menu = actionBar.createMenu();"
+anchor = "        translateButton = null;"
+source = replace_once(source, anchor, anchor + "\n        nabdhReadingBar = null;")
+anchor = "    public void updateTopPanel(boolean animated) {"
 source = replace_once(source, anchor, anchor + """
-        if (chatMode == MODE_DEFAULT && !isSecretChat()) {
-            nabdhReadingMenu = menu.addItem(NABDH_READ_TRANSLATION, R.drawable.msg_translate);
-            nabdhReadingMenu.setContentDescription(NabdhStrings.get(context, R.string.NabdhReadTitle));
-            nabdhUpdateReadingShortcut();
+        if (nabdhReading.shortcutVisible() || nabdhReading.isFollowing() && nabdhReading.canShow()) {
+            createTopPanel();
         }""")
+anchor = "        if (showTranslate) {\n            createTranslateButton();"
+source = replace_once(source, anchor, """        boolean showNabdhReading = nabdhReading.shortcutVisible()
+                || nabdhReading.isFollowing() && nabdhReading.canShow();
+        if (showNabdhReading) {
+            createNabdhReadingBar();
+            if (nabdhReadingBar != null) nabdhReadingBar.updateText();
+        }
+""" + anchor)
+anchor = "            topPanelLayout.setViewVisible(translateButton, showTranslate, animated);"
+source = replace_once(source, anchor, """            topPanelLayout.setViewVisible(nabdhReadingBar, showNabdhReading, animated);
+            topPanelLayout.setViewVisible(translateButton, showTranslate && !showNabdhReading, animated);""")
+anchor = "    public void onResume() {\n        super.onResume();"
+source = replace_once(source, anchor, anchor + "\n        nabdhReading.onResume();")
 anchor = "    public void onPause() {"
 source = replace_once(source, anchor, anchor + "\n        nabdhReading.clear();")
 anchor = "                    final ChatMessageCell messageCell = (ChatMessageCell) view;\n                    MessageObject.GroupedMessages groupedMessages = getValidGroupedMessage(message);"
@@ -117,6 +145,19 @@ source = replace_once(source, anchor, "                    nabdhReading.bind(mes
 anchor = "            public void onScrollStateChanged(RecyclerView recyclerView, int newState) {\n                if (newState == RecyclerView.SCROLL_STATE_IDLE) {"
 source = replace_once(source, anchor, anchor + "\n                    nabdhReading.onScrollIdle();")
 chat.write_text(source)
+
+translate_button = ui / "Components/TranslateButton.java"
+button_source = translate_button.read_text()
+anchor = "    public void updateText() {"
+button_source = replace_once(button_source, anchor, """    protected void setNabdhReadingLabel(CharSequence label) {
+        textView.setText(TextUtils.concat(translateIcon, " ", label));
+        textView.setContentDescription(label);
+        menuView.setImageResource(R.drawable.msg_mini_customize);
+        menuView.setContentDescription(org.telegram.ui.NabdhStrings.get(getContext(), R.string.NabdhTranslatorTitle));
+    }
+
+""" + anchor)
+translate_button.write_text(button_source)
 
 message_object = root / "java/org/telegram/messenger/MessageObject.java"
 model = message_object.read_text()
@@ -136,11 +177,18 @@ model = replace_once(model, anchor, """    private TLRPC.TL_textWithEntities nab
         nabdhReadingDisplay = value == null || !showOriginal ? value
                 : NabdhBilingualMessage.combine(nabdhReadingOriginal, messageOwner.entities, value);
         forceUpdate = true;
-        if (value == null) updateTranslation(true);
-        else {
+        if (value == null) {
+            caption = null;
+            updateTranslation(true);
+        } else {
             translated = false;
             summarized = false;
-            applyNewText(nabdhReadingDisplay.text);
+            if (type == TYPE_TEXT) {
+                applyNewText(nabdhReadingDisplay.text);
+            } else {
+                caption = null;
+                generateCaption();
+            }
         }
     }
 
@@ -150,8 +198,15 @@ model = replace_once(model, anchor, """    private TLRPC.TL_textWithEntities nab
             nabdhReadingTranslation = null;
             nabdhReadingDisplay = null;
             nabdhReadingOriginal = null;
+            caption = null;
             force = true;
         }""")
+anchor = "        if (!isMediaEmpty() && !(getMedia(messageOwner) instanceof TLRPC.TL_messageMediaGame) && !TextUtils.isEmpty(text)) {"
+model = replace_once(model, anchor, """        if (nabdhReadingDisplay != null && TextUtils.equals(nabdhReadingOriginal, messageOwner.message)) {
+            text = nabdhReadingDisplay.text;
+            entities = nabdhReadingDisplay.entities;
+        }
+""" + anchor)
 anchor = "    public ArrayList<TLRPC.MessageEntity> getEntities() {"
 model = replace_once(model, anchor, anchor + """
         if (nabdhReadingTranslation != null && messageOwner != null
@@ -331,6 +386,28 @@ reader = template.with_name("NabdhChatReadingTranslation.java")
 (ui / reader.name).write_text(reader.read_text())
 display = template.with_name("NabdhBilingualMessage.java")
 (message_object.parent / display.name).write_text(display.read_text())
+settings = template.with_name("NabdhTranslationSettingsActivity.java")
+(ui / settings.name).write_text(settings.read_text())
+language_settings = ui / "LanguageSelectActivity.java"
+language_source = language_settings.read_text()
+anchor = "        listView.setOnItemClickListener((view, position) -> {"
+language_source = replace_once(language_source, anchor, anchor + """
+            if (position == 0 && listView.getAdapter() == listAdapter) {
+                NabdhTranslationSettingsActivity settings = new NabdhTranslationSettingsActivity();
+                settings.setCurrentAccount(currentAccount);
+                presentFragment(settings);
+                return;
+            }""")
+language_source = replace_once(language_source, "                int count = 0;", "                int count = 1;")
+anchor = "            final int position = i;\n            if (search) {\n                return VIEW_TYPE_LANGUAGE;\n            } else {"
+language_source = replace_once(language_source, anchor, anchor + """
+                if (i-- == 0) return VIEW_TYPE_SETTINGS_2;""")
+language_source = replace_once(language_source, "header.setText(position == 0 &&", "header.setText(position == 1 &&")
+anchor = "                    settingsCell.updateRTL();\n//                    if (translationModels != null) {"
+language_source = replace_once(language_source, anchor, """                    settingsCell.updateRTL();
+                    settingsCell.setText(NabdhStrings.get(mContext, R.string.NabdhTranslatorTitle), false);
+//                    if (translationModels != null) {""")
+language_settings.write_text(language_source)
 
 strings = {
     "NabdhDraftTranslate": ("Translate draft", "ترجمة المسودة"),
@@ -340,6 +417,12 @@ strings = {
     "NabdhReadTranslation": ("Translate as I scroll", "ترجمة أثناء التمرير"),
     "NabdhReadFollowing": ("Translate visible messages", "ترجمة الرسائل الظاهرة"),
     "NabdhReadTitle": ("Chat translation", "ترجمة المحادثة"),
+    "NabdhTranslatorTitle": ("Translator", "المترجم"),
+    "NabdhTranslatorEngine": ("Default engine", "محرك الترجمة الافتراضي"),
+    "NabdhTranslatorLocalPersonal": ("On-device for personal text", "على الجهاز للنص الشخصي"),
+    "NabdhTranslatorShortcut": ("Show translation bar in chats", "إظهار شريط الترجمة في المحادثات"),
+    "NabdhTranslatorDescription": ("Telegram translates eligible messages and captions inside the chat. On-device translation is available in the personal text editor.",
+                                   "يترجم تيليجرام الرسائل والتعليقات المؤهلة داخل المحادثة. تتوفر الترجمة على الجهاز في محرر النص الشخصي."),
     "NabdhReadEngineTelegram": ("Telegram translation", "ترجمة تيليجرام"),
     "NabdhReadEngineLocal": ("Local translation", "الترجمة المحلية"),
     "NabdhReadOpenLocal": ("Translate personal text", "ترجمة نص شخصي"),

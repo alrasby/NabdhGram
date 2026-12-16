@@ -648,6 +648,7 @@ jobs:
           python3 nabdhgram/scripts/apply-nabdh-roadmap-batch-six.py Telegram-upstream
           python3 nabdhgram/scripts/apply-nabdh-smart-view.py Telegram-upstream
           python3 nabdhgram/scripts/apply-nabdh-offline-translation.py Telegram-upstream
+          python3 nabdhgram/scripts/apply-nabdh-maps-speech.py Telegram-upstream
 
       - name: Integrate real NabdhGram home, bubble, and Camera2 customization
         shell: bash
@@ -1181,6 +1182,13 @@ jobs:
           script: |
             bash nabdhgram/scripts/run-card-android-gate.sh Telegram-upstream ${{ env.DIALOG_CELL_VALIDATION == 'true' && 'Telegram-upstream/TMessagesProj_App/build/outputs/apk/afat/debug/app.apk' || '' }} ${{ env.PLAY_REVIEW_VALIDATION == 'true' && 'Telegram-upstream/TMessagesProj_App/build/outputs/apk/bundleAfat/debug/app.apk' || '' }}
             ${{ inputs.release_mode && 'bash nabdhgram/scripts/run-signed-android-smoke.sh Telegram-upstream/TMessagesProj_App/build/outputs/apk/afat/release/app.apk' || 'true' }}
+      - name: Record tested source tree for owner signing
+        if: ${{ success() && github.event_name == 'pull_request' && !inputs.source_preflight_only && env.DIALOG_CELL_VALIDATION == 'true' && steps.card_android_gate.outcome == 'success' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C nabdhgram rev-parse HEAD)" = "$GITHUB_SHA"
+          git -C nabdhgram rev-parse 'HEAD^{tree}' > card-android-evidence/validated-source-tree.txt
       - name: Upload Android card regression evidence
         if: ${{ always() && !inputs.source_preflight_only }}
         uses: actions/upload-artifact@v4

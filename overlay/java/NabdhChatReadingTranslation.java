@@ -6,10 +6,12 @@ import android.view.View;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Set;
 import java.util.WeakHashMap;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.LanguageDetector;
+import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.R;
@@ -28,8 +30,6 @@ import org.telegram.ui.Components.TranslateAlert2;
 final class NabdhChatReadingTranslation {
     private static final int MAX_MESSAGES = 20;
     private static final int MAX_RESULTS = 120;
-    private static final String DISPLAY_ORIGINAL = "nabdh_chat_translate_show_original";
-    private static final String SHOW_SHORTCUT = "nabdh_chat_translate_show_shortcut";
     private record Entry(String original, TLRPC.TL_textWithEntities translation) {}
 
     private final ChatActivity chat;
@@ -66,23 +66,69 @@ final class NabdhChatReadingTranslation {
     private boolean chooserVisible() { return canShow() && !chat.isPaused() && chat.isLastFragment(); }
 
     boolean shortcutVisible() {
-        return canShow() && MessagesController.getMainSettings(chat.getCurrentAccount())
-                .getBoolean(SHOW_SHORTCUT, true);
+        return canShow() && nativeEnabled() && shortcutEnabled()
+                && !MessagesController.getMainSettings(chat.getCurrentAccount())
+                    .getBoolean(NabdhTranslationSettingsActivity.LOCAL_ENGINE, false);
+    }
+
+    private boolean shortcutEnabled() {
+        return MessagesController.getMainSettings(chat.getCurrentAccount())
+                .getBoolean(NabdhTranslationSettingsActivity.SHOW_SHORTCUT, true);
+    }
+
+    boolean isFollowing() { return followScroll; }
+
+    CharSequence barLabel() {
+        if (followScroll) {
+            String original = source != null ? source : MessagesController.getInstance(chat.getCurrentAccount())
+                    .getTranslateController().getDialogDetectedLanguage(chat.getDialogId());
+            String language = original == null ? null : TranslateAlert2.languageName(original);
+            return TextUtils.isEmpty(language) ? LocaleController.getString(R.string.ShowOriginalButton)
+                    : LocaleController.formatString(R.string.ShowOriginalButtonLanguage, language);
+        }
+        String destination = target != null ? target : TranslateAlert2.getToLanguage();
+        boolean[] accusative = new boolean[1];
+        String language = destination == null ? null : TranslateAlert2.languageName(destination, accusative);
+        return TextUtils.isEmpty(language) ? label(R.string.NabdhReadTitle)
+                : LocaleController.formatString(accusative[0] ? R.string.TranslateToButton
+                        : R.string.TranslateToButtonOther, language);
     }
 
     private boolean visible() { return chooserVisible() && egressAllowed(); }
 
     private boolean egressAllowed() { return !localEngine && nativeEnabled(); }
 
-    void show() {
-        if (!chooserVisible()) return;
+    private void initPreferences() {
         if (target == null) {
             target = TranslateAlert2.getToLanguage();
             if (TextUtils.isEmpty(TranslateAlert2.languageName(target))) target = "en";
-            localEngine = !nativeEnabled();
-            showOriginal = MessagesController.getMainSettings(chat.getCurrentAccount())
-                    .getBoolean(DISPLAY_ORIGINAL, false);
         }
+        var preferences = MessagesController.getMainSettings(chat.getCurrentAccount());
+        localEngine = !nativeEnabled() || preferences.getBoolean(NabdhTranslationSettingsActivity.LOCAL_ENGINE, false);
+        showOriginal = preferences.getBoolean(NabdhTranslationSettingsActivity.DISPLAY_ORIGINAL, false);
+    }
+
+    void onResume() {
+        initPreferences();
+        chat.nabdhUpdateReadingShortcut();
+    }
+
+    void toggleTelegram() {
+        if (!chooserVisible() || !nativeEnabled()) return;
+        if (followScroll) {
+            clear();
+            return;
+        }
+        initPreferences();
+        localEngine = false;
+        followScroll = true;
+        chat.nabdhUpdateReadingShortcut();
+        translateVisible(true);
+    }
+
+    void show() {
+        if (!chooserVisible()) return;
+        if (target == null) initPreferences();
         if (localSource == null) localSource = NabdhOfflineTranslationActivity.defaultSource();
         if (localTarget == null) localTarget = NabdhOfflineTranslationActivity.defaultTarget(localSource);
 
@@ -96,7 +142,7 @@ final class NabdhChatReadingTranslation {
                         ? NabdhOfflineTranslationActivity.languageName(localTarget) : TranslateAlert2.languageName(target)),
                 label(localEngine ? R.string.NabdhReadOpenLocal
                         : followScroll ? R.string.NabdhReadFollowing : R.string.NabdhReadTranslation),
-                label(shortcutVisible() ? R.string.NabdhReadHideShortcut : R.string.NabdhReadShowShortcut),
+                label(shortcutEnabled() ? R.string.NabdhReadHideShortcut : R.string.NabdhReadShowShortcut),
                 localEngine ? null : label(showOriginal ? R.string.NabdhReadDisplayBoth : R.string.NabdhReadDisplayTranslation),
                 localEngine || (!followScroll && results.isEmpty()) ? null : label(R.string.NabdhReadOriginal)
         };
@@ -115,6 +161,9 @@ final class NabdhChatReadingTranslation {
                             if (localEngine != (which == 1)) {
                                 clear();
                                 localEngine = which == 1;
+                                MessagesController.getMainSettings(chat.getCurrentAccount()).edit()
+                                        .putBoolean(NabdhTranslationSettingsActivity.LOCAL_ENGINE, localEngine).apply();
+                                chat.nabdhUpdateReadingShortcut();
                             }
                             show();
                         }
@@ -126,14 +175,14 @@ final class NabdhChatReadingTranslation {
                         case 4 -> {
                             if (localEngine) openLocal();
                             else if (nativeEnabled()) {
-                                followScroll = true;
-                                translateVisible(true);
+                                if (followScroll) translateVisible(true);
+                                else toggleTelegram();
                             } else message(R.string.NabdhReadTelegramUnavailable);
                         }
                         case 5 -> {
-                            boolean visible = !shortcutVisible();
+                            boolean visible = !shortcutEnabled();
                             MessagesController.getMainSettings(chat.getCurrentAccount()).edit()
-                                    .putBoolean(SHOW_SHORTCUT, visible).apply();
+                                    .putBoolean(NabdhTranslationSettingsActivity.SHOW_SHORTCUT, visible).apply();
                             chat.nabdhUpdateReadingShortcut();
                             show();
                         }
@@ -154,7 +203,7 @@ final class NabdhChatReadingTranslation {
                     if (!chooserVisible() || localEngine) return;
                     showOriginal = which == 1;
                     MessagesController.getMainSettings(chat.getCurrentAccount()).edit()
-                            .putBoolean(DISPLAY_ORIGINAL, showOriginal).apply();
+                            .putBoolean(NabdhTranslationSettingsActivity.DISPLAY_ORIGINAL, showOriginal).apply();
                     refresh();
                 })).create());
     }
@@ -206,6 +255,7 @@ final class NabdhChatReadingTranslation {
                     else target = selected;
                     if (resumeTranslation) {
                         followScroll = true;
+                        chat.nabdhUpdateReadingShortcut();
                         translateVisible(true);
                     } else {
                         show();
@@ -216,10 +266,16 @@ final class NabdhChatReadingTranslation {
     private boolean eligible(MessageObject message) {
         return message != null && message.messageOwner != null && message.getId() > 0
                 && message.currentAccount == chat.getCurrentAccount() && message.getDialogId() == chat.getDialogId()
-                && message.isSent() && message.type == MessageObject.TYPE_TEXT
+                && message.isSent() && (message.type == MessageObject.TYPE_TEXT || isCaption(message))
                 && NabdhMessageTools.canUse(chat, message)
                 && !NabdhMessageTools.hasTextSpoiler(message.messageOwner)
                 && message.messageOwner.action == null && !TextUtils.isEmpty(message.messageOwner.message);
+    }
+
+    private boolean isCaption(MessageObject message) {
+        return message.caption != null && (message.type == MessageObject.TYPE_PHOTO
+                || message.type == MessageObject.TYPE_VIDEO || message.type == MessageObject.TYPE_FILE
+                || message.type == MessageObject.TYPE_MUSIC);
     }
 
     private Map<Integer, MessageObject> visibleMessages() {
@@ -255,6 +311,7 @@ final class NabdhChatReadingTranslation {
         }
         if (source != null && sameLanguage(source, target)) {
             followScroll = false;
+            chat.nabdhUpdateReadingShortcut();
             message(R.string.NabdhReadSameLanguage);
             return;
         }
@@ -269,17 +326,21 @@ final class NabdhChatReadingTranslation {
                 if (token == generation) {
                     followScroll = false;
                     cancelRequest();
+                    chat.nabdhUpdateReadingShortcut();
                 }
             }) == null) {
                 progress = null;
+                followScroll = false;
                 cancelRequest();
+                chat.nabdhUpdateReadingShortcut();
                 return;
             }
         }
-        if (source == null) {
+        Set<String> excluded = Set.copyOf(RestrictedLanguagesSelectActivity.getRestrictedLanguages());
+        if (source == null && excluded.isEmpty()) {
             request(token, messages);
         } else {
-            detect(token, new ArrayList<>(messages.values()), new LinkedHashMap<>(), 0);
+            detect(token, new ArrayList<>(messages.values()), new LinkedHashMap<>(), excluded, 0);
         }
     }
 
@@ -292,7 +353,8 @@ final class NabdhChatReadingTranslation {
         }
     }
 
-    private void detect(int token, ArrayList<MessageObject> pending, Map<Integer, MessageObject> matches, int index) {
+    private void detect(int token, ArrayList<MessageObject> pending, Map<Integer, MessageObject> matches,
+                        Set<String> excluded, int index) {
         if (!running(token)) return;
         if (index == pending.size()) {
             request(token, matches);
@@ -303,13 +365,18 @@ final class NabdhChatReadingTranslation {
         LanguageDetector.detectLanguage(original, lang -> AndroidUtilities.runOnUIThread(() -> {
             if (!running(token)) return;
             if (original.equals(item.messageOwner.message)) {
-                if (sameLanguage(source, lang)) matches.put(item.getId(), item);
-                else rememberAttempt(item.getId(), original);
+                boolean excludedOrUnknown = lang == null || "und".equals(lang)
+                        || excluded.stream().anyMatch(code -> sameLanguage(code, lang));
+                if (!excludedOrUnknown && !sameLanguage(target, lang) && (source == null || sameLanguage(source, lang))) {
+                    matches.put(item.getId(), item);
+                } else {
+                    rememberAttempt(item.getId(), original);
+                }
             }
-            detect(token, pending, matches, index + 1);
+            detect(token, pending, matches, excluded, index + 1);
         }), error -> AndroidUtilities.runOnUIThread(() -> {
             if (running(token)) rememberAttempt(item.getId(), original);
-            detect(token, pending, matches, index + 1);
+            detect(token, pending, matches, excluded, index + 1);
         }));
     }
 
@@ -364,6 +431,7 @@ final class NabdhChatReadingTranslation {
                     if (!(response instanceof TLRPC.TL_messages_translateResult result)
                             || result.result.size() != originals.size()) {
                         followScroll = false;
+                        chat.nabdhUpdateReadingShortcut();
                         message(R.string.TranslationFailedAlert2);
                         return;
                     }
@@ -408,6 +476,7 @@ final class NabdhChatReadingTranslation {
         for (MessageObject item : new ArrayList<>(applied.keySet())) item.nabdhSetReadingTranslation(null, false);
         applied.clear();
         refresh();
+        chat.nabdhUpdateReadingShortcut();
     }
 
     private void cancelRequest() {
