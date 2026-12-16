@@ -1,5 +1,12 @@
 # Project state — 2026-11-30
 
+## Phone candidate with dictation and maps
+
+- Language and Voice opens Telegram's existing speech-model and dictation settings. Native model availability and device support still apply. Test Arabic and English models, airplane-mode dictation and review in the composer before sending.
+- Eligible static shared locations can open an interactive MapLibre view using OpenFreeMap. A separate per-account preference controls regular-message previews. Secret-chat previews retain their independent policy. Check map gestures, the pin, provider selection and no-preview behavior on a phone.
+- Direct signing can reuse a successful main-target Android pull-request run only if the evidence records the identical Git tree and contains the renderer and theme checks. The signed candidate still runs its own emulator clean-install and upgrade checks before upload.
+- Telegram-sourced chat translation continues through Telegram. Local translation of personal text remains available, and processing chat content with other engines requires separately established permissions. Telegram passkeys require a relying-party association for the production app signing identity. Reviewer access remains a separate Play Console requirement.
+
 ## Bilingual chat translation follow-up
 
 - The chat menu opens translation even when its header shortcut is hidden. The display preference is saved per account. During translation, the same bubble can show either the translation or the original followed by the translation. Both texts keep their formatting and link metadata. Switching display modes reuses existing results, and changing languages restarts active translation on visible messages.
