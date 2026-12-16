@@ -1,5 +1,11 @@
 # Project state — 2026-11-30
 
+## Scoped gallery permissions
+
+- The Files tab opens without photo/video permission. Its Gallery row opens the system picker, preserves selected media file names, and sends them as documents after review. Specialized attachment delegates keep their native review path with only the selected items. The story album offers the system picker alongside drafts and app-owned media.
+- The pinned application source manifest no longer declares READ_MEDIA_IMAGES or READ_MEDIA_VIDEO. The direct and Play merged-manifest verifiers reject either permission. READ_EXTERNAL_STORAGE remains capped at Android API 32 for legacy storage and audio paths, and READ_MEDIA_AUDIO and CAMERA remain independent. Legacy folder migration no longer prompts for modern photo/video access.
+- Source checks cover the permission declarations and scoped picker paths. Device acceptance should exercise a clean install and an upgrade with old grants, media sent as files, picker cancellation, rejected chat capabilities, profile video, story albums, and older Android Files providers. No packaged bundle or APK was produced in this pass.
+
 ## Scoped selection for stories, profile video and chat albums
 
 - Stories open Android Photo Picker or Files for a photo/video from the camera screen and for an image inserted in the editor. The existing story editor, collage and drafts flows remain available. The profile gallery opens the same picker for an optional video and passes the staged file to Telegram's avatar editor.

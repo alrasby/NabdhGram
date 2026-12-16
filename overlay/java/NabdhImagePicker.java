@@ -25,6 +25,7 @@ import java.util.concurrent.atomic.AtomicReference;
 public final class NabdhImagePicker {
     public static final int CHAT_MEDIA_REQUEST = 19845;
     public static final int AVATAR_MEDIA_REQUEST = 19846;
+    public static final int CHAT_MEDIA_DOCUMENT_REQUEST = 19847;
 
     private NabdhImagePicker() {
     }
@@ -56,6 +57,12 @@ public final class NabdhImagePicker {
 
     public static boolean openMediaForResult(Activity activity, boolean photos, boolean videos,
                                              Utilities.Callback<Uri> callback) {
+        return openSelectionForResult(activity, photos, videos, 1,
+                selected -> callback.run(selected == null || selected.isEmpty() ? null : selected.get(0)));
+    }
+
+    public static boolean openSelectionForResult(Activity activity, boolean photos, boolean videos, int maxItems,
+                                                  Utilities.Callback<ArrayList<Uri>> callback) {
         if (activity == null || activity.isFinishing() || activity.isDestroyed()) {
             return true;
         }
@@ -69,14 +76,13 @@ public final class NabdhImagePicker {
                 new ActivityResultContracts.StartActivityForResult(),
                 result -> {
                     selection.getAndSet(null).unregister();
-                    Uri uri = result.getResultCode() == Activity.RESULT_OK && result.getData() != null
-                            ? result.getData().getData() : null;
-                    callback.run(uri);
+                    callback.run(result.getResultCode() == Activity.RESULT_OK
+                            ? selectedUris(result.getData(), maxItems) : new ArrayList<>());
                 }));
         boolean launched = false;
         try {
             String type = photos && videos ? null : photos ? "image/*" : "video/*";
-            launched = open(activity, intent -> selection.get().launch(intent), type, 1);
+            launched = open(activity, intent -> selection.get().launch(intent), type, maxItems);
             return launched;
         } finally {
             if (!launched) {
@@ -139,6 +145,12 @@ public final class NabdhImagePicker {
         }
         if (maxItems > 1) {
             documents.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+        }
+        try {
+            launch.run(documents);
+            return true;
+        } catch (ActivityNotFoundException ignored) {
+            documents.setAction(Intent.ACTION_GET_CONTENT);
         }
         try {
             launch.run(documents);

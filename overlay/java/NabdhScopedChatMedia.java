@@ -10,6 +10,7 @@ import android.webkit.MimeTypeMap;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.DispatchQueue;
+import org.telegram.messenger.FileLoader;
 import org.telegram.messenger.MediaController;
 import org.telegram.messenger.Utilities;
 
@@ -17,30 +18,33 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 
 /** Imports one selected URI into app cache for Telegram's path-based media editor. */
 public final class NabdhScopedChatMedia {
     private static final DispatchQueue importQueue = new DispatchQueue("nabdhChatMediaImport");
+    private static final String DOCUMENT_DIRECTORY_PREFIX = "nabdh-document-";
 
     private NabdhScopedChatMedia() { }
 
     public static void load(Uri uri, long maxBytes, boolean photos, boolean videos,
                             CancellationSignal cancellation, Utilities.Callback<MediaController.PhotoEntry> callback) {
         importQueue.postRunnable(() -> {
-            MediaController.PhotoEntry entry = read(uri, maxBytes, photos, videos, cancellation);
+            MediaController.PhotoEntry entry = read(uri, maxBytes, photos, videos, false, cancellation);
             AndroidUtilities.runOnUIThread(() -> callback.run(entry));
         });
     }
 
-    public static void loadBatch(List<Uri> uris, long maxBytes, boolean photos, boolean videos,
+    public static void loadBatch(List<Uri> uris, long maxBytes, boolean photos, boolean videos, boolean preserveName,
                                  CancellationSignal cancellation,
                                  Utilities.Callback<ArrayList<MediaController.PhotoEntry>> callback) {
         importQueue.postRunnable(() -> {
             ArrayList<MediaController.PhotoEntry> entries = new ArrayList<>(uris.size());
             for (Uri uri : uris) {
-                MediaController.PhotoEntry entry = read(uri, maxBytes, photos, videos, cancellation);
+                MediaController.PhotoEntry entry = read(uri, maxBytes, photos, videos, preserveName, cancellation);
                 if (entry == null) {
                     discardAll(entries);
                     AndroidUtilities.runOnUIThread(() -> callback.run(null));
@@ -53,7 +57,7 @@ public final class NabdhScopedChatMedia {
         });
     }
 
-    private static MediaController.PhotoEntry read(Uri uri, long maxBytes, boolean photos, boolean videos,
+    private static MediaController.PhotoEntry read(Uri uri, long maxBytes, boolean photos, boolean videos, boolean preserveName,
                                                   CancellationSignal cancellation) {
         File staged = null;
         boolean ready = false;
@@ -76,8 +80,8 @@ public final class NabdhScopedChatMedia {
                     return null;
                 }
                 String extension = MimeTypeMap.getSingleton().getExtensionFromMimeType(mime);
-                staged = File.createTempFile("nabdh-attachment-", extension == null ? ".tmp" : "." + extension,
-                        ApplicationLoader.applicationContext.getCacheDir());
+                String suffix = extension == null ? ".tmp" : "." + extension;
+                staged = createStagedFile(uri, suffix, preserveName);
                 long size = 0;
                 try (InputStream input = source.createInputStream(); FileOutputStream output = new FileOutputStream(staged)) {
                     byte[] buffer = new byte[64 * 1024];
@@ -120,14 +124,36 @@ public final class NabdhScopedChatMedia {
             return null;
         } finally {
             if (!ready && staged != null) {
-                staged.delete();
+                deleteStagedFile(staged);
             }
         }
     }
 
     public static void discard(MediaController.PhotoEntry entry) {
         if (entry != null) {
-            new File(entry.path).delete();
+            deleteStagedFile(new File(entry.path));
+        }
+    }
+
+    private static File createStagedFile(Uri uri, String suffix, boolean preserveName) throws IOException {
+        File cache = ApplicationLoader.applicationContext.getCacheDir();
+        if (!preserveName) return File.createTempFile("nabdh-attachment-", suffix, cache);
+        String name = FileLoader.fixFileName(MediaController.getFileName(uri));
+        if (name == null || name.isEmpty() || name.equals(".") || name.equals("..") || name.indexOf(0) >= 0
+                || name.getBytes(StandardCharsets.UTF_8).length > 240) {
+            name = "attachment" + suffix;
+        }
+        File directory = new File(cache, DOCUMENT_DIRECTORY_PREFIX + UUID.randomUUID());
+        if (!directory.mkdir()) throw new IOException("Cannot create media staging directory");
+        return new File(directory, name);
+    }
+
+    private static void deleteStagedFile(File file) {
+        file.delete();
+        File parent = file.getParentFile();
+        if (parent != null && parent.getName().startsWith(DOCUMENT_DIRECTORY_PREFIX)
+                && ApplicationLoader.applicationContext.getCacheDir().equals(parent.getParentFile())) {
+            parent.delete();
         }
     }
 

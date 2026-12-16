@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Route supported single-image flows through Android's pickers."""
+"""Route media selection through Android pickers and native Telegram editors."""
 from pathlib import Path
 import sys
 
@@ -28,6 +28,14 @@ def replace_once(source, old, new):
     if source.count(old) != 1:
         raise SystemExit("Pinned image picker anchor changed: " + old.strip())
     return source.replace(old, new, 1)
+
+
+def replace_between(source, first, following, replacement):
+    if source.count(first) != 1:
+        raise SystemExit("Pinned image picker anchor changed: " + first.strip())
+    start = source.index(first)
+    end = source.index(following, start + len(first))
+    return source[:start] + replacement + source[end:]
 
 
 wallpaper = ui / "Components/WallpaperUpdater.java"
@@ -354,6 +362,7 @@ source = replace_once(chat.read_text(encoding="utf-8"), """                Uri u
 source = insert_after(source, """    private String startVideoEdit;
 """, """    private android.os.CancellationSignal nabdhMediaImport;
     private ArrayList<Uri> nabdhPendingMediaSelection;
+    private boolean nabdhPendingMediaAsDocuments;
     private boolean nabdhScopedPreviewOpen;
 """)
 source = insert_after(source, """    public void onFragmentDestroy() {
@@ -375,8 +384,10 @@ source = insert_after(source, """    public void onPause() {
         }
 """)
 source = insert_after(source, """    public void onActivityResultFragment(int requestCode, int resultCode, Intent data) {
-""", """        if (requestCode == NabdhImagePicker.CHAT_MEDIA_REQUEST) {
+""", """        if (requestCode == NabdhImagePicker.CHAT_MEDIA_REQUEST
+                || requestCode == NabdhImagePicker.CHAT_MEDIA_DOCUMENT_REQUEST) {
             if (resultCode == Activity.RESULT_OK) {
+                nabdhPendingMediaAsDocuments = requestCode == NabdhImagePicker.CHAT_MEDIA_DOCUMENT_REQUEST;
                 nabdhPendingMediaSelection = NabdhImagePicker.selectedUris(data, nabdhPickerLimit());
                 if (nabdhPendingMediaSelection == null) showAttachmentError();
                 receiveNabdhScopedMedia();
@@ -405,6 +416,12 @@ source = insert_after(source, """    private void showAttachmentError() {
                 || currentChat != null && currentChat.slowmode_enabled && !ChatObject.hasAdminRights(currentChat) ? 1 : 10;
     }
 
+    public boolean openNabdhDocumentGallery() {
+        if (!canUseNabdhScopedGallery() || !ChatObject.canSendDocument(currentChat) || !isNabdhMediaUnlocked()) return false;
+        return NabdhImagePicker.openFragmentMedia(this, NabdhImagePicker.CHAT_MEDIA_DOCUMENT_REQUEST,
+                true, true, nabdhPickerLimit());
+    }
+
     private boolean isNabdhMediaUnlocked() {
         return !hasNabdhMediaPreviewProtection() || NabdhChatLock.isUnlocked(currentAccount, dialog_id);
     }
@@ -417,11 +434,12 @@ source = insert_after(source, """    private void showAttachmentError() {
         if (nabdhPendingMediaSelection == null || !isNabdhMediaUnlocked()) return;
         ArrayList<Uri> uris = nabdhPendingMediaSelection;
         nabdhPendingMediaSelection = null;
-        if (!uris.isEmpty()) importNabdhScopedMedia(uris);
+        if (!uris.isEmpty()) importNabdhScopedMedia(uris, nabdhPendingMediaAsDocuments);
     }
 
-    private void importNabdhScopedMedia(ArrayList<Uri> uris) {
-        if (!canUseNabdhScopedGallery() || isFinished || !getUserConfig().isClientActivated()) {
+    private void importNabdhScopedMedia(ArrayList<Uri> uris, boolean asDocuments) {
+        if (!canUseNabdhScopedGallery() || isFinished || !getUserConfig().isClientActivated()
+                || asDocuments && !ChatObject.canSendDocument(currentChat)) {
             return;
         }
         if (nabdhMediaImport != null) {
@@ -433,7 +451,8 @@ source = insert_after(source, """    private void showAttachmentError() {
         final MessageObject editing = editingMessageObject;
         long limit = getUserConfig().isPremium()
                 ? FileLoader.DEFAULT_MAX_FILE_SIZE_PREMIUM : FileLoader.DEFAULT_MAX_FILE_SIZE;
-        NabdhScopedChatMedia.loadBatch(uris, limit, ChatObject.canSendPhoto(currentChat), ChatObject.canSendVideo(currentChat),
+        NabdhScopedChatMedia.loadBatch(uris, limit, asDocuments || ChatObject.canSendPhoto(currentChat),
+                asDocuments || ChatObject.canSendVideo(currentChat), asDocuments,
                 request, entries -> {
                     if (nabdhMediaImport != request) {
                         NabdhScopedChatMedia.discardAll(entries);
@@ -448,12 +467,12 @@ source = insert_after(source, """    private void showAttachmentError() {
                     } else if (entries == null) {
                         showAttachmentError();
                     } else {
-                        previewNabdhScopedMedia(entries, userId);
+                        previewNabdhScopedMedia(entries, userId, asDocuments);
                     }
                 });
     }
 
-    private void previewNabdhScopedMedia(ArrayList<MediaController.PhotoEntry> entries, long userId) {
+    private void previewNabdhScopedMedia(ArrayList<MediaController.PhotoEntry> entries, long userId, boolean asDocuments) {
         ArrayList<Object> media = new ArrayList<>(entries);
         PhotoViewer viewer = PhotoViewer.getInstance();
         viewer.setParentActivity(this, themeDelegate);
@@ -510,21 +529,22 @@ source = insert_after(source, """    private void showAttachmentError() {
 
             @Override
             public void sendButtonPressed(int index, VideoEditedInfo edit, boolean notify, int date, int repeat, boolean forceDocument) {
+                boolean sendAsDocument = asDocuments || forceDocument;
                 MediaController.PhotoEntry current = entries.get(index);
                 current.editedInfo = edit;
                 ArrayList<MediaController.PhotoEntry> chosen = new ArrayList<>();
                 for (Object entry : selection.values()) chosen.add((MediaController.PhotoEntry) entry);
                 if (chosen.isEmpty()) chosen.add(current);
-                if (!canSendNabdhScopedMedia(chosen, userId, forceDocument)) {
+                if (!canSendNabdhScopedMedia(chosen, userId, sendAsDocument)) {
                     showAttachmentError();
                     return;
                 }
                 submitted.addAll(chosen);
                 if (chosen.size() == 1) {
                     MediaController.PhotoEntry entry = chosen.get(0);
-                    sendMedia(entry, entry.editedInfo, notify, date, repeat, forceDocument, 0);
+                    sendMedia(entry, entry.editedInfo, notify, date, repeat, sendAsDocument, 0);
                 } else {
-                    sendNabdhScopedAlbum(chosen, userId, notify, date, repeat, forceDocument);
+                    sendNabdhScopedAlbum(chosen, userId, notify, date, repeat, sendAsDocument);
                 }
             }
 
@@ -555,8 +575,8 @@ source = insert_after(source, """    private void showAttachmentError() {
 
     private boolean canSendNabdhScopedMedia(ArrayList<MediaController.PhotoEntry> chosen, long userId, boolean forceDocument) {
         if (isFinished || getUserConfig().getClientUserId() != userId || !canUseNabdhScopedGallery()
-                || !isNabdhMediaUnlocked() || chosen.size() > nabdhPickerLimit()
-                || forceDocument && !ChatObject.canSendDocument(currentChat)) return false;
+                || !isNabdhMediaUnlocked() || chosen.size() > nabdhPickerLimit()) return false;
+        if (forceDocument) return ChatObject.canSendDocument(currentChat);
         for (MediaController.PhotoEntry entry : chosen) {
             if (entry.isVideo ? !ChatObject.canSendVideo(currentChat) : !ChatObject.canSendPhoto(currentChat)) return false;
         }
@@ -744,4 +764,366 @@ source = replace_once(source, """    private boolean requestGalleryPermission() 
 """)
 story.write_text(source, encoding="utf-8")
 
-print("PASS: scoped wallpaper, QR, profile media, stories and chat attachments")
+attach_alert = ui / "Components/ChatAttachAlert.java"
+source = replace_between(attach_alert.read_text(encoding="utf-8"),
+"""                } else if (num == 4) {
+""", """                    openDocumentsLayout(true);
+""",
+"""                } else if (num == 4) {
+                    if (!documentsEnabled && checkCanRemoveRestrictionsByBoosts()) {
+                        return;
+                    }
+""")
+source = replace_once(source, """    private void openDocumentsLayout(boolean show) {
+""", """    boolean usesChatDocumentGallery() {
+        return documentsDelegate == null && baseFragment instanceof ChatActivity
+                && ((ChatActivity) baseFragment).canUseNabdhScopedGallery();
+    }
+
+    private void openDocumentsLayout(boolean show) {
+""")
+source = replace_between(source, """    private static boolean checkPhotoAndCameraPermission(Context context) {
+""", """    private boolean shownAiButton;
+""", """    private static boolean checkPhotoAndCameraPermission(Context context) {
+        return Build.VERSION.SDK_INT < Build.VERSION_CODES.M
+                || ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED;
+    }
+
+    private static boolean checkPhotoAndDocumentsPermission(Context context) {
+        // The Files provider grants access to selected items.
+        return true;
+    }
+
+""")
+attach_alert.write_text(source, encoding="utf-8")
+
+documents = ui / "Components/ChatAttachAlertDocumentLayout.java"
+source = replace_between(documents.read_text(encoding="utf-8"),
+"""                    if (item.icon == R.drawable.files_gallery) {
+""", """                    } else if (item.icon == R.drawable.files_music) {
+""", """                    if (item.icon == R.drawable.files_gallery) {
+                        openNabdhDocumentGallery();
+""")
+source = replace_once(source, """    private void sendSelectedPhotos(HashMap<Object, Object> photos, ArrayList<Object> order, boolean notify, int scheduleDate) {
+""", """    private android.os.CancellationSignal nabdhDocumentImport;
+
+    private void openNabdhDocumentGallery() {
+        if (delegate == null || !parentAlert.checkEditingCaptionLimit()) return;
+        if (parentAlert.usesChatDocumentGallery()) {
+            ChatActivity chat = (ChatActivity) parentAlert.baseFragment;
+            if (chat.openNabdhDocumentGallery()) parentAlert.dismiss(true);
+            else showErrorBox(LocaleController.getString(R.string.UnsupportedAttachment));
+            return;
+        }
+        final int account = parentAlert.currentAccount;
+        final long userId = UserConfig.getInstance(account).getClientUserId();
+        final int limit = maxSelectedFiles > 0 ? maxSelectedFiles : 10;
+        if (nabdhDocumentImport != null) nabdhDocumentImport.cancel();
+        final android.os.CancellationSignal request = new android.os.CancellationSignal();
+        nabdhDocumentImport = request;
+        if (!NabdhImagePicker.openSelectionForResult(parentAlert.baseFragment.getParentActivity(),
+                true, !canSelectOnlyImageFiles, limit, uris -> {
+                    if (nabdhDocumentImport != request) return;
+                    if (uris == null || uris.isEmpty()) {
+                        nabdhDocumentImport = null;
+                        if (uris == null) showErrorBox(LocaleController.getString(R.string.UnsupportedAttachment));
+                        return;
+                    }
+                    long maxBytes = UserConfig.getInstance(account).isPremium()
+                            ? FileLoader.DEFAULT_MAX_FILE_SIZE_PREMIUM : FileLoader.DEFAULT_MAX_FILE_SIZE;
+                    NabdhScopedChatMedia.loadBatch(uris, maxBytes, true, !canSelectOnlyImageFiles, true, request, entries -> {
+                        if (nabdhDocumentImport != request) {
+                            NabdhScopedChatMedia.discardAll(entries);
+                            return;
+                        }
+                        nabdhDocumentImport = null;
+                        if (parentAlert.destroyed || !parentAlert.isShowing()
+                                || UserConfig.getInstance(account).getClientUserId() != userId) {
+                            NabdhScopedChatMedia.discardAll(entries);
+                        } else if (entries == null) {
+                            showErrorBox(LocaleController.getString(R.string.UnsupportedAttachment));
+                        } else {
+                            reviewNabdhDocumentGallery(entries, limit);
+                        }
+                    });
+                })) {
+            nabdhDocumentImport = null;
+            showErrorBox(LocaleController.getString(R.string.UnsupportedAttachment));
+        }
+    }
+
+    private void reviewNabdhDocumentGallery(ArrayList<MediaController.PhotoEntry> entries, int limit) {
+        HashMap<Object, Object> selected = new HashMap<>();
+        ArrayList<Object> order = new ArrayList<>();
+        ArrayList<Object> submitted = new ArrayList<>();
+        MediaController.AlbumEntry album = new MediaController.AlbumEntry(
+                0, LocaleController.getString(R.string.Gallery), entries.get(0));
+        album.photos.addAll(entries);
+        ChatActivity chat = parentAlert.baseFragment instanceof ChatActivity ? (ChatActivity) parentAlert.baseFragment : null;
+        PhotoPickerActivity picker = new PhotoPickerActivity(0, album, selected, order, 0, chat != null, chat, false) {
+            @Override
+            public void onFragmentDestroy() {
+                for (MediaController.PhotoEntry entry : entries) {
+                    if (!submitted.contains(entry)) NabdhScopedChatMedia.discard(entry);
+                }
+                super.onFragmentDestroy();
+            }
+        };
+        picker.setDocumentsPicker(true);
+        picker.setMaxSelectedPhotos(limit, false);
+        picker.setDelegate(new PhotoPickerActivity.PhotoPickerActivityDelegate() {
+            @Override
+            public void selectedPhotosChanged() {}
+
+            @Override
+            public void actionButtonPressed(boolean canceled, boolean notify, int scheduleDate, int scheduleRepeatPeriod) {
+                if (!canceled) {
+                    submitted.addAll(selected.values());
+                    sendSelectedPhotos(selected, order, notify, scheduleDate);
+                }
+            }
+
+            @Override
+            public void onCaptionChanged(CharSequence text) {}
+
+            @Override
+            public void onOpenInPressed() {
+                delegate.startDocumentSelectActivity();
+            }
+        });
+        parentAlert.presentFragment(picker);
+        parentAlert.dismiss(true);
+    }
+
+    private void sendSelectedPhotos(HashMap<Object, Object> photos, ArrayList<Object> order, boolean notify, int scheduleDate) {
+""")
+source = insert_after(source, """    public void onDestroy() {
+""", """        if (nabdhDocumentImport != null) {
+            nabdhDocumentImport.cancel();
+            nabdhDocumentImport = null;
+        }
+""")
+documents.write_text(source, encoding="utf-8")
+
+source = replace_between(wallpaper.read_text(encoding="utf-8"), """        if (parentFragment != null) {
+            final Activity activity = parentFragment.getParentActivity();
+""", """            PhotoAlbumPickerActivity fragment = """, """        if (parentFragment != null) {
+""")
+wallpaper.write_text(source, encoding="utf-8")
+
+source = replace_between(camera.read_text(encoding="utf-8"), """                    if (Build.VERSION.SDK_INT >= 33) {
+                        if (activity.checkSelfPermission(Manifest.permission.READ_MEDIA_IMAGES) != PackageManager.PERMISSION_GRANTED) {
+""", """                    PhotoAlbumPickerActivity fragment = """, "")
+camera.write_text(source, encoding="utf-8")
+
+source = replace_between(inline_qr.read_text(encoding="utf-8"),
+"""    /** True when the photos can be read; else they are asked for (the button is to be tapped again). */
+""", """    /** A photo from the gallery,""",
+"""    public static boolean checkGalleryPermission(@Nullable android.app.Activity activity) {
+        return activity != null && !activity.isFinishing() && !activity.isDestroyed();
+    }
+
+""")
+inline_qr.write_text(source, encoding="utf-8")
+
+source = replace_between(avatar.read_text(encoding="utf-8"), """        if (Build.VERSION.SDK_INT >= 33 && activity != null) {
+            if (activity.checkSelfPermission(Manifest.permission.READ_MEDIA_IMAGES) != PackageManager.PERMISSION_GRANTED || activity.checkSelfPermission(Manifest.permission.READ_MEDIA_VIDEO) != PackageManager.PERMISSION_GRANTED) {
+""", """        PhotoAlbumPickerActivity fragment = new PhotoAlbumPickerActivity(canSelectVideo""", "")
+avatar.write_text(source, encoding="utf-8")
+
+source = replace_between(chat.read_text(encoding="utf-8"),
+"""        } else if (which == attach_gallery) {
+""", """            boolean allowGifs;
+""",
+"""        } else if (which == attach_gallery) {
+            if (canUseNabdhScopedGallery()) {
+                boolean photos = ChatObject.canSendPhoto(currentChat);
+                boolean videos = ChatObject.canSendVideo(currentChat);
+                if ((!photos && !videos) || !NabdhImagePicker.openChatMedia(this, photos, videos, nabdhPickerLimit())) {
+                    showAttachmentError();
+                }
+                return;
+            }
+""")
+chat.write_text(source, encoding="utf-8")
+
+source = replace_between(attachment.read_text(encoding="utf-8"),
+"""        } else if (id == open_in) {
+""", """        } else if (id == preview) {
+""", """        } else if (id == open_in) {
+            requestGalleryPermission();
+""")
+source = replace_between(source, """    private void requestGalleryPermission() {
+""", """    private void openCameraWithPermissionCheck() {
+""", """    private android.os.CancellationSignal nabdhSpecialGalleryImport;
+
+    private void requestGalleryPermission() {
+        if (usesNabdhScopedGallery()) {
+            openNabdhScopedGallery();
+            return;
+        }
+        if (!photoEnabled && !videoEnabled) return;
+        BaseFragment owner = parentAlert.baseFragment;
+        if (owner == null || owner.getParentActivity() == null) return;
+        if (nabdhSpecialGalleryImport != null) nabdhSpecialGalleryImport.cancel();
+        final android.os.CancellationSignal request = new android.os.CancellationSignal();
+        nabdhSpecialGalleryImport = request;
+        final int account = parentAlert.currentAccount;
+        final long userId = UserConfig.getInstance(account).getClientUserId();
+        boolean videos = videoEnabled && !parentAlert.isPhotoPicker;
+        if (!NabdhImagePicker.openMediaForResult(owner.getParentActivity(), photoEnabled, videos, uri -> {
+            if (nabdhSpecialGalleryImport != request) return;
+            if (uri == null || !canShowNabdhSpecialGallery(owner, account, userId)) {
+                nabdhSpecialGalleryImport = null;
+                return;
+            }
+            NabdhScopedChatMedia.load(uri, FileLoader.DEFAULT_MAX_FILE_SIZE, photoEnabled, videos, request, entry -> {
+                if (nabdhSpecialGalleryImport != request) {
+                    NabdhScopedChatMedia.discard(entry);
+                    return;
+                }
+                nabdhSpecialGalleryImport = null;
+                if (!canShowNabdhSpecialGallery(owner, account, userId)) {
+                    NabdhScopedChatMedia.discard(entry);
+                } else if (entry == null) {
+                    android.widget.Toast.makeText(owner.getParentActivity(),
+                            LocaleController.getString(R.string.UnsupportedAttachment), android.widget.Toast.LENGTH_SHORT).show();
+                } else {
+                    mediaFromExternalCamera = true;
+                    entry.imageId = lastImageId--;
+                    entry.canDeleteAfter = true;
+                    openPhotoViewer(entry, false, true);
+                }
+            });
+        })) {
+            nabdhSpecialGalleryImport = null;
+            android.widget.Toast.makeText(owner.getParentActivity(),
+                    LocaleController.getString(R.string.UnsupportedAttachment), android.widget.Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private boolean canShowNabdhSpecialGallery(BaseFragment owner, int account, long userId) {
+        if (parentAlert.destroyed || !parentAlert.isShowing() || owner.isFinished || owner.getParentActivity() == null
+                || parentAlert.getCurrentAttachLayout() != this || PhotoViewer.getInstance().isVisible()
+                || UserConfig.getInstance(account).getClientUserId() != userId) return false;
+        if (owner instanceof ChatActivity && ((ChatActivity) owner).hasNabdhMediaPreviewProtection()) {
+            return NabdhChatLock.isUnlocked(account, ((ChatActivity) owner).getDialogId());
+        }
+        return true;
+    }
+
+""")
+source = replace_once(source, """                    cell.setScopedMediaAction(usesNabdhScopedGallery());""",
+"""                    cell.setScopedMediaAction(true);""")
+source = replace_between(source, """    private boolean isNoGalleryPermissions() {
+""", """    public void checkStorage() {
+""", """    private boolean isNoGalleryPermissions() {
+        Activity activity = AndroidUtilities.findActivity(getContext());
+        if (activity == null) activity = parentAlert.baseFragment.getParentActivity();
+        return activity == null || Build.VERSION.SDK_INT >= 33 || Build.VERSION.SDK_INT >= 23
+                && activity.checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED;
+    }
+
+""")
+source = insert_after(source, """    public void onDestroy() {
+""", """        if (nabdhSpecialGalleryImport != null) {
+            nabdhSpecialGalleryImport.cancel();
+            nabdhSpecialGalleryImport = null;
+        }
+""")
+attachment.write_text(source, encoding="utf-8")
+
+source = replace_between(story.read_text(encoding="utf-8"), """    private boolean requestGalleryPermission() {
+""", """    private android.os.CancellationSignal nabdhStoryImport;
+""", """    private boolean requestGalleryPermission() {
+        // Drafts and app-owned media remain accessible without wide photo access.
+        return activity != null;
+    }
+
+""")
+source = replace_once(source, """        galleryListView.setOnSelectListener((entry, blurredBitmap) -> {
+""", """        galleryListView.setOnScopedPickerClick(() -> openNabdhStoryPicker(forAddingPart));
+        galleryListView.setOnSelectListener((entry, blurredBitmap) -> {
+""")
+source = replace_once(source, """                    paintView.appearAnimation(paintView.createPhoto(photo.path, false));
+""", """                    paintView.appearAnimation(paintView.createPhoto(photo.path, false));
+                    if (isGalleryOpen()) animateGalleryListView(false);
+""")
+source = insert_after(source, """    private void openNabdhStoryMedia(MediaController.PhotoEntry photo) {
+""", """        if (isGalleryOpen()) animateGalleryListView(false);
+""")
+story.write_text(source, encoding="utf-8")
+
+story_gallery = ui / "Stories/recorder/GalleryListView.java"
+source = replace_once(story_gallery.read_text(encoding="utf-8"), """                } else if (id >= 10) {
+                    selectAlbum(dropDownAlbums.get(id - 10), false);
+""", """                } else if (id == 3 && onScopedPickerClick != null) {
+                    onScopedPickerClick.run();
+                } else if (id >= 10) {
+                    selectAlbum(dropDownAlbums.get(id - 10), false);
+""")
+source = insert_after(source, """        ActionBarMenu menu = actionBar.createMenu();
+""", """        menu.addItem(3, R.drawable.msg_openin).setContentDescription(getString(R.string.ChooseFromGallery2));
+""")
+source = replace_once(source, """public class GalleryListView extends FrameLayout implements NotificationCenter.NotificationCenterDelegate {
+""", """public class GalleryListView extends FrameLayout implements NotificationCenter.NotificationCenterDelegate {
+    private Runnable onScopedPickerClick;
+
+    public void setOnScopedPickerClick(Runnable onClick) {
+        onScopedPickerClick = onClick;
+    }
+""")
+story_gallery.write_text(source, encoding="utf-8")
+
+gallery_source = ui.parent / "utils/gallery/MediaStoreGallerySource.java"
+source = replace_between(gallery_source.read_text(encoding="utf-8"), """        if (Build.VERSION.SDK_INT >= 33) {
+""", """        return context.checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE)""", """        if (Build.VERSION.SDK_INT >= 33) {
+            // MediaStore filters these queries to rows this app can access.
+            return true;
+        }
+""")
+gallery_source.write_text(source, encoding="utf-8")
+
+migration = ui.parent / "messenger/FilesMigrationService.java"
+source = insert_after(migration.read_text(encoding="utf-8"), """    public static void checkBottomSheet(BaseFragment fragment) {
+""", """        if (Build.VERSION.SDK_INT >= 33) return;
+""")
+source = replace_between(source, """        public void migrateOldFolder() {
+""", """            start();
+""", """        public void migrateOldFolder() {
+            if (Build.VERSION.SDK_INT >= 33) {
+                dismiss();
+                return;
+            }
+            Activity activity = fragment.getParentActivity();
+            boolean canRead = activity.checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED;
+            boolean canWrite = activity.checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED;
+            if (!canRead || !canWrite) {
+                ArrayList<String> permissions = new ArrayList<>();
+                if (!canRead) permissions.add(Manifest.permission.READ_EXTERNAL_STORAGE);
+                if (!canWrite) permissions.add(Manifest.permission.WRITE_EXTERNAL_STORAGE);
+                activity.requestPermissions(permissions.toArray(new String[0]), 4);
+                return;
+            }
+""")
+migration.write_text(source, encoding="utf-8")
+
+android_utils = ui.parent / "messenger/AndroidUtilities.java"
+source = replace_once(android_utils.read_text(encoding="utf-8"), """            (
+                Build.VERSION.SDK_INT >= 33 &&
+                ApplicationLoader.applicationContext.checkSelfPermission(Manifest.permission.READ_MEDIA_IMAGES) != PackageManager.PERMISSION_GRANTED
+            ) || (
+                Build.VERSION.SDK_INT <= 33 &&
+                ApplicationLoader.applicationContext.checkSelfPermission(android.Manifest.permission.READ_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED
+            )
+""", """            ApplicationLoader.applicationContext.checkSelfPermission(android.Manifest.permission.READ_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED
+""")
+android_utils.write_text(source, encoding="utf-8")
+
+manifest = Path(sys.argv[1]) / "TMessagesProj/src/main/AndroidManifest.xml"
+source = manifest.read_text(encoding="utf-8")
+for permission in ("READ_MEDIA_IMAGES", "READ_MEDIA_VIDEO"):
+    source = replace_once(source, f'    <uses-permission android:name="android.permission.{permission}"/>\n', "")
+manifest.write_text(source, encoding="utf-8")
+
+print("PASS: scoped media and document galleries; broad Android 13+ photo/video permissions removed")
