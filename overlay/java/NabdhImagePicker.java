@@ -20,6 +20,8 @@ import java.util.concurrent.atomic.AtomicReference;
 
 /** Select one image through Android without requesting shared-library access. */
 public final class NabdhImagePicker {
+    public static final int CHAT_MEDIA_REQUEST = 19845;
+
     private NabdhImagePicker() {
     }
 
@@ -30,6 +32,12 @@ public final class NabdhImagePicker {
 
     public static boolean open(BaseFragment fragment, int requestCode) {
         return open(fragment.getParentActivity(), intent -> fragment.startActivityForResult(intent, requestCode));
+    }
+
+    public static boolean openChatMedia(BaseFragment fragment, boolean photos, boolean videos) {
+        String type = photos && videos ? null : photos ? "image/*" : "video/*";
+        return open(fragment.getParentActivity(),
+                intent -> fragment.startActivityForResult(intent, CHAT_MEDIA_REQUEST), type);
     }
 
     /** Returns a single granted URI, scoped to the activity that launched the picker. */
@@ -63,12 +71,20 @@ public final class NabdhImagePicker {
     }
 
     private static boolean open(Activity activity, Utilities.Callback<Intent> launch) {
+        return open(activity, launch, "image/*");
+    }
+
+    private static boolean open(Activity activity, Utilities.Callback<Intent> launch, String type) {
         if (activity == null || activity.isFinishing() || activity.isDestroyed()) {
             return true;
         }
         if (Build.VERSION.SDK_INT >= 33) {
             try {
-                launch.run(new Intent(MediaStore.ACTION_PICK_IMAGES).setType("image/*"));
+                Intent picker = new Intent(MediaStore.ACTION_PICK_IMAGES);
+                if (type != null) {
+                    picker.setType(type);
+                }
+                launch.run(picker);
                 return true;
             } catch (ActivityNotFoundException ignored) {
                 // Some devices do not ship a Photo Picker activity.
@@ -76,7 +92,10 @@ public final class NabdhImagePicker {
         }
         Intent documents = new Intent(Intent.ACTION_OPEN_DOCUMENT)
                 .addCategory(Intent.CATEGORY_OPENABLE)
-                .setType("image/*");
+                .setType(type == null ? "*/*" : type);
+        if (type == null) {
+            documents.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"image/*", "video/*"});
+        }
         try {
             launch.run(documents);
             return true;

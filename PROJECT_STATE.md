@@ -1,5 +1,10 @@
 # Project state — 2026-11-30
 
+## v1.0 scoped chat photo and video selection
+
+- Regular and scheduled chats use Android Photo Picker or the system Files picker from the gallery's no-access screen and the external picker menu. Android grants one selected URI. The app stages it in private cache off the UI thread within the account's size limit, opens the native editor, and removes canceled or failed imports. Chat permissions and account identity are checked before sending.
+- Phone acceptance should cover denied gallery permissions, camera access, cloud/local photo and video providers, a rotated image, canceling the picker and preview, scheduling, and switching accounts or leaving the chat during import. Existing locked/secret chat, profile video, Stories, and in-app multi-select modes still use native gallery paths. Broad manifest permission removal remains pending.
+
 ## v1.0 scoped attachments and v1.5 semantic search cancellation
 
 - v1.0 opens Android Photo Picker or SAF from the photo-only attachment menu. The existing fragment callback receives the selected URI. Chat attachment handling checks the provider MIME type before falling back to Telegram's legacy URI heuristic. Test selecting and canceling with media permissions denied, including an image provider URI and a scheduled photo. Mixed media, video and the in-app galleries still need a separate migration and permission review.
