@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NabdhGram Review</title>
+<link rel="stylesheet" href="/review.css">
+<script type="module" src="/review.js"></script>
+</head>
+<body>
+<main>
+  <header>
+    <h1>NabdhGram</h1>
+    <button id="language" type="button">العربية</button>
+  </header>
+  <p data-copy="scope">Play review environment. It connects only to test accounts, outside Telegram.</p>
+  <form id="sign-in" autocomplete="off">
+    <label for="account" data-copy="account">Test account</label>
+    <select id="account">
+      <option value="reviewer" data-copy="reviewer">Reviewer</option>
+      <option value="partner" data-copy="partner">Test partner</option>
+    </select>
+    <label for="password" data-copy="password">Review password</label>
+    <input id="password" type="password" required maxlength="160" autocomplete="off">
+    <button type="submit" data-copy="signIn">Sign in</button>
+  </form>
+  <section id="chat" hidden>
+    <div class="controls">
+      <label for="target" data-copy="target">Conversation</label>
+      <select id="target">
+        <option value="test" data-copy="assistant">Test assistant</option>
+        <option value="peer" data-copy="partner">Test partner</option>
+      </select>
+      <button id="logout" type="button" data-copy="signOut">Sign out</button>
+    </div>
+    <p data-copy="echo">The test assistant returns your text and audio through the review server. Select Test partner to reach a second signed-in device.</p>
+    <ul id="messages" aria-live="polite" aria-label="Messages" data-aria="messages"></ul>
+    <form id="compose" autocomplete="off">
+      <input id="message" type="text" required maxlength="500" placeholder="Message" aria-label="Message" data-aria="message" dir="auto">
+      <button type="submit" data-copy="send">Send</button>
+    </form>
+    <div class="controls">
+      <button id="dial" type="button" data-copy="call">Start voice call</button>
+      <button id="answer" type="button" hidden data-copy="answer">Answer</button>
+      <button id="end" type="button" hidden data-copy="end">End call</button>
+    </div>
+  </section>
+  <p id="status" role="status" aria-live="polite"></p>
+</main>
+</body>
+</html>

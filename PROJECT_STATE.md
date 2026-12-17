@@ -1,5 +1,10 @@
 # Project state — 2026-11-30
 
+## Isolated Google Play review sandbox
+
+- The optional Play reviewer entry connects to a separately configured HTTPS service. Two dedicated test accounts can exchange messages and accept voice calls. A test assistant supports independent text and audio loopback over the same transport. Production Telegram sign-in and data remain separate.
+- The hosted Render service passed a two-account HTTPS/WebSocket probe for sign-in, bidirectional messages and PCM audio, call lifecycle and assistant loopback. Verify reviewer access, microphone behavior on two devices and a clean install of the intended Play bundle before entering credentials in Play Console. The service uses dedicated sandbox accounts and data.
+
 ## Android build reuse
 
 - The owner-signed workflow verifies emulator evidence for the identical merged source tree before dispatching the Release job. The standalone phone-debug evidence option applies only to debug invocations. Signed candidates still run clean-install and signed-upgrade smoke tests before APK upload.

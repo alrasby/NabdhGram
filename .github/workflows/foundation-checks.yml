@@ -9,6 +9,7 @@ on:
     paths:
       - 'scripts/**'
       - 'docs/**'
+      - 'review-sandbox/**'
       - '.github/workflows/foundation-checks.yml'
   pull_request:
   workflow_dispatch:
@@ -31,6 +32,15 @@ jobs:
           bash -n scripts/test-device-smoke.sh
           bash scripts/test-device-smoke.sh
           python3 scripts/check-signed-android-performance.py --self-test
+      - name: Set up Node for reviewer sandbox tests
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Test review sign-in, two-party messaging and voice transport
+        working-directory: review-sandbox
+        run: |
+          npm ci --ignore-scripts
+          npm test
       - name: Validate all Python overlay scripts before Android checkout
         shell: bash
         run: |
