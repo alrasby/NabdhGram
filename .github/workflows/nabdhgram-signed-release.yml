@@ -44,6 +44,10 @@ concurrency:
 
 jobs:
   approval-revision:
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
     runs-on: ubuntu-latest
     steps:
       - name: Verify exact approved main revision

@@ -10,9 +10,19 @@ jq -e --arg repo "$GITHUB_REPOSITORY" '
     and .event == "pull_request"
     and .status == "completed"
     and .conclusion == "success"
-    and (.pull_requests | length) == 1
-    and .pull_requests[0].base.ref == "main"
-' <<< "$run" >/dev/null
+' <<< "$run" >/dev/null || { echo "::error::Expected a successful Android pull-request run from this repository"; exit 1; }
+
+# Actions removes the pull_requests association after some merged branches
+# are deleted. Resolve the merged PR from the tested head commit instead.
+head=$(jq -er '.head_sha | select(test("^[0-9a-f]{40}$"))' <<< "$run")
+gh api --paginate "repos/$GITHUB_REPOSITORY/commits/$head/pulls" |
+    jq -es --arg repo "$GITHUB_REPOSITORY" --arg head "$head" --arg merge "$GITHUB_SHA" '
+        flatten | any(
+            .base.repo.full_name == $repo and .base.ref == "main"
+            and .head.repo.full_name == $repo and .head.sha == $head
+            and .merged_at != null and .merge_commit_sha == $merge
+        )
+    ' >/dev/null || { echo "::error::Android run does not match the PR merged at the approved revision"; exit 1; }
 
 evidence=$(mktemp -d)
 trap 'rm -rf -- "$evidence"' EXIT
