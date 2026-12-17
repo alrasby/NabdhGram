@@ -72,7 +72,7 @@ public final class DialogCellProbe extends Instrumentation {
         }
         if (failure[0] == null) {
             String success = phase == null
-                    ? "DIALOG_CELL_PASS: 500 gesture cycles, 500 render cycles, tray dispatch, native local action transitions, localized productivity tools and settings card insets, encrypted Workspace, full centered title with status badge, proxy surface, APK installer intent, native translation bar and photo/video captions, offline WebView and Camera2 capture"
+                    ? "DIALOG_CELL_PASS: 500 gesture cycles, 500 render cycles, tray dispatch, native local action transitions, localized productivity tools and settings card insets, encrypted Workspace, full centered title with status badge, proxy surface, APK installer intent, Translator settings, native translation bar and photo/video captions, offline WebView and Camera2 capture"
                     : "THEME_RESTART_PASS: " + phase;
             result.putString("stream", "\n" + success + "\n");
             finish(Activity.RESULT_OK, result);
@@ -223,11 +223,44 @@ public final class DialogCellProbe extends Instrumentation {
                     throw new AssertionError("Productivity labels did not use the selected app language: " + language);
                 }
                 exerciseSettingsCardInsets(app, loader, arabic);
+                exerciseTranslatorSettings(app, loader, arabic);
             }
         } finally {
             locale.set(controller, previousLocale);
             rtl.setBoolean(null, previousRtl);
         }
+    }
+
+    private void exerciseTranslatorSettings(Context context, ClassLoader loader, boolean arabic) throws Exception {
+        Class<?> screenType = loader.loadClass("org.telegram.ui.NabdhTranslationSettingsActivity");
+        Class<?> toolbarType = loader.loadClass("org.telegram.ui.ActionBar.ActionBar");
+        Class<?> locale = loader.loadClass("org.telegram.messenger.LocaleController");
+        Class<?> strings = loader.loadClass("org.telegram.messenger.R$string");
+        Class<?> rowType = loader.loadClass("org.telegram.ui.Cells.TextSettingsCell");
+        Object screen = screenType.getConstructor().newInstance();
+        Field toolbar = screenType.getSuperclass().getDeclaredField("actionBar");
+        toolbar.setAccessible(true);
+        Object actionBar = toolbarType.getConstructor(Context.class).newInstance(context);
+        toolbar.set(screen, actionBar);
+        ViewGroup view = (ViewGroup) screenType.getMethod("createView", Context.class).invoke(screen, context);
+        screenType.getMethod("onResume").invoke(screen);
+        String title = arabic ? "المترجم" : "Translator";
+        if (!title.contentEquals((CharSequence) toolbarType.getMethod("getTitle").invoke(actionBar))) {
+            throw new AssertionError("Translator title did not follow the app language");
+        }
+
+        int exclusions = strings.getField("DoNotTranslate").getInt(null);
+        String expected = (String) locale.getMethod("getString", int.class).invoke(null, exclusions);
+        ViewGroup rows = (ViewGroup) view.getChildAt(0);
+        Method getTextView = rowType.getMethod("getTextView");
+        for (int i = 0; i < rows.getChildCount(); i++) {
+            View row = rows.getChildAt(i);
+            if (rowType.isInstance(row) && !expected.startsWith("LOC_ERR") &&
+                    expected.contentEquals(((TextView) getTextView.invoke(row)).getText())) {
+                return;
+            }
+        }
+        throw new AssertionError("Translator did not display Telegram's excluded-language label");
     }
 
     private void exerciseSettingsCardInsets(Context context, ClassLoader loader, boolean rtl) throws Exception {
