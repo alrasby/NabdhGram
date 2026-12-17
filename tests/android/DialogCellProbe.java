@@ -56,6 +56,7 @@ public final class DialogCellProbe extends Instrumentation {
                     exerciseApkAttachment();
                     exerciseProductivityLocale();
                     exerciseTranslationSurface();
+                    exerciseTransferSpeedCard();
                     exerciseCastAccess();
                 }
             } catch (Throwable error) {
@@ -72,13 +73,108 @@ public final class DialogCellProbe extends Instrumentation {
         }
         if (failure[0] == null) {
             String success = phase == null
-                    ? "DIALOG_CELL_PASS: 500 gesture cycles, 500 render cycles, tray dispatch, native local action transitions, localized productivity tools and settings card insets, encrypted Workspace, full centered title with status badge, proxy surface, APK installer intent, Translator settings, native translation bar and photo/video captions, offline WebView and Camera2 capture"
+                    ? "DIALOG_CELL_PASS: 500 gesture cycles, 500 render cycles, tray dispatch, native local action transitions, localized productivity tools and settings card insets, encrypted Workspace, full centered title with status badge, proxy surface, APK installer intent, Translator settings, native translation bar and photo/video captions, transfer card controls and upload windows, offline WebView and Camera2 capture"
                     : "THEME_RESTART_PASS: " + phase;
             result.putString("stream", "\n" + success + "\n");
             finish(Activity.RESULT_OK, result);
         } else {
             result.putString("stream", "\nDIALOG_CELL_FAIL: " + Log.getStackTraceString(failure[0]));
             finish(Activity.RESULT_CANCELED, result);
+        }
+    }
+
+    private void exerciseTransferSpeedCard() throws Exception {
+        Context app = getTargetContext();
+        ClassLoader loader = app.getClassLoader();
+        Class<?> screenType = loader.loadClass("org.telegram.ui.NabdhGramFeatureCategoryActivity");
+        Class<?> toolbarType = loader.loadClass("org.telegram.ui.ActionBar.ActionBar");
+        Class<?> preferencesType = loader.loadClass("org.telegram.messenger.NabdhTransferSpeed");
+        Class<?> controller = loader.loadClass("org.telegram.messenger.MessagesController");
+        android.content.SharedPreferences prefs = (android.content.SharedPreferences)
+                controller.getMethod("getMainSettings", int.class).invoke(null, 0);
+        String downloadKey = (String) preferencesType.getField("DOWNLOAD_MODE").get(null);
+        String uploadKey = (String) preferencesType.getField("UPLOAD_BOOST").get(null);
+        boolean hadDownload = prefs.contains(downloadKey);
+        boolean hadUpload = prefs.contains(uploadKey);
+        int previousMode = prefs.getInt(downloadKey, 0);
+        boolean previousUpload = prefs.getBoolean(uploadKey, false);
+        try {
+            prefs.edit().putInt(downloadKey, 0).putBoolean(uploadKey, false).commit();
+            int title = loader.loadClass("org.telegram.messenger.R$string").getField("NabdhNetworkTitle").getInt(null);
+            Object screen = screenType.getConstructor(int.class, int.class, int.class).newInstance(title, 0, 501);
+            Class<?> base = screenType.getSuperclass();
+            base.getMethod("setCurrentAccount", int.class).invoke(screen, 0);
+            Field toolbar = base.getDeclaredField("actionBar");
+            toolbar.setAccessible(true);
+            toolbar.set(screen, toolbarType.getConstructor(Context.class).newInstance(app));
+            ViewGroup root = (ViewGroup) screenType.getMethod("createView", Context.class).invoke(screen, app);
+            int width = Math.round(360 * app.getResources().getDisplayMetrics().density);
+            int height = Math.round(700 * app.getResources().getDisplayMetrics().density);
+            root.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY));
+            root.layout(0, 0, width, height);
+
+            Class<?> slider = loader.loadClass("org.telegram.ui.Components.SlideChooseView");
+            Class<?> decoration = loader.loadClass("org.telegram.ui.Components.NabdhGlassRowDecoration");
+            ViewGroup content = (ViewGroup) root.getChildAt(0);
+            for (int i = 0; i < content.getChildCount(); i++) {
+                View row = content.getChildAt(i);
+                if (!(row instanceof LinearLayout) || ((LinearLayout) row).getChildCount() != 3) continue;
+                LinearLayout card = (LinearLayout) row;
+                View modeControl = card.getChildAt(1);
+                if (!slider.isInstance(modeControl)) continue;
+                if (!Boolean.TRUE.equals(decoration.getMethod("isGlassCard", View.class).invoke(null, card))) {
+                    throw new AssertionError("Transfer controls lost their themed card");
+                }
+                Method selected = slider.getMethod("getSelectedIndex");
+                for (int mode : new int[]{1, 2, 0}) {
+                    float x = mode == 0 ? 1 : mode == 2 ? modeControl.getWidth() - 1 : modeControl.getWidth() / 2f;
+                    long time = SystemClock.uptimeMillis();
+                    for (int action : new int[]{MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP}) {
+                        MotionEvent tap = MotionEvent.obtain(time, time, action, x, modeControl.getHeight() / 2f, 0);
+                        modeControl.dispatchTouchEvent(tap);
+                        tap.recycle();
+                    }
+                    if (prefs.getInt(downloadKey, -1) != mode || !Integer.valueOf(mode).equals(selected.invoke(modeControl))) {
+                        throw new AssertionError("Slider did not save download mode " + mode);
+                    }
+                }
+
+                Class<?> operationType = loader.loadClass("org.telegram.messenger.FileUploadOperation");
+                Object operation = operationType.getConstructor(int.class, String.class, boolean.class, long.class, int.class)
+                        .newInstance(0, "upload-probe", false, 0L, 0);
+                for (String field : new String[]{"isBigFile", "uploadChunkSize", "maxRequestsCount"}) {
+                    Field value = operationType.getDeclaredField(field);
+                    value.setAccessible(true);
+                    if ("isBigFile".equals(field)) value.setBoolean(operation, true);
+                    else value.setInt(operation, "uploadChunkSize".equals(field) ? 512 * 1024 : 16);
+                }
+                Method window = operationType.getDeclaredMethod("requestWindow");
+                window.setAccessible(true);
+                if (!Integer.valueOf(16).equals(window.invoke(operation))) {
+                    throw new AssertionError("Unexpected baseline upload window");
+                }
+                View upload = card.getChildAt(2);
+                upload.performClick();
+                if (!prefs.getBoolean(uploadKey, false) || !Integer.valueOf(24).equals(window.invoke(operation))) {
+                    throw new AssertionError("Upload switch did not expand the in-flight request window");
+                }
+                Field slow = operationType.getDeclaredField("slowNetwork");
+                slow.setAccessible(true);
+                slow.setBoolean(operation, true);
+                int onSlow = (Integer) window.invoke(operation);
+                upload.performClick();
+                if (prefs.getBoolean(uploadKey, true) || onSlow >= 16 || !Integer.valueOf(onSlow).equals(window.invoke(operation))) {
+                    throw new AssertionError("Upload boost changed the slow-network window");
+                }
+                return;
+            }
+            throw new AssertionError("Download settings page is missing the transfer card");
+        } finally {
+            android.content.SharedPreferences.Editor restore = prefs.edit();
+            if (hadDownload) restore.putInt(downloadKey, previousMode); else restore.remove(downloadKey);
+            if (hadUpload) restore.putBoolean(uploadKey, previousUpload); else restore.remove(uploadKey);
+            restore.commit();
         }
     }
 
