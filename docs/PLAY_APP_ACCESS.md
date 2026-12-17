@@ -16,6 +16,8 @@ Use these instructions after verifying Try demo in the build submitted for revie
 
 The isolated service runs from `review-sandbox` with Node 22 or newer. Set `REVIEW_ORIGIN` to its HTTPS reverse-proxy origin (with WebSocket upgrades enabled), and set `REVIEW_PASSWORD` and `PARTNER_PASSWORD` as distinct private secrets of at least 16 characters. Start with `npm ci --ignore-scripts` and `npm start`. The service listens on `PORT` (default: 8080). `GET /health` is suitable for the service health check. Do not put passwords in the app, URL, source repository, or build logs.
 
+The repository’s `render.yaml` provisions one free Render web service from `review-sandbox`. It uses Render’s assigned HTTPS origin and independently generated passwords. The project has no database or disk and automatic deployment is off. A dormant free service can take about a minute to wake, so test a sign-in from a cold service before entering the details in Play Console.
+
 Use the private signed Play flow with `play_review_demo=true` and `play_review_sandbox_url` set to the hosted HTTPS origin. The direct APK has no reviewer entry. When the origin is omitted, Play's demo mode still opens the offline samples. In the configured Play bundle the welcome screen has **Reviewer access**, with access to offline samples in its toolbar.
 
 Before completing the Play declaration, install the intended Play build cleanly and verify:

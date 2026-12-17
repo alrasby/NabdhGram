@@ -18,9 +18,11 @@ function digest(value) {
 }
 
 export function createReviewSandbox(env = process.env) {
-  const origin = new URL(env.REVIEW_ORIGIN).origin;
-  if (origin !== env.REVIEW_ORIGIN || !origin.startsWith('https://')) {
-    throw new Error('REVIEW_ORIGIN must be the exact HTTPS origin');
+  const configuredOrigin = env.REVIEW_ORIGIN || env.RENDER_EXTERNAL_URL;
+  if (!configuredOrigin) throw new Error('Set REVIEW_ORIGIN to the public HTTPS origin');
+  const origin = new URL(configuredOrigin).origin;
+  if (origin !== configuredOrigin || !origin.startsWith('https://')) {
+    throw new Error('The review service must have an exact HTTPS origin');
   }
   const reviewer = env.REVIEW_PASSWORD;
   const partner = env.PARTNER_PASSWORD;

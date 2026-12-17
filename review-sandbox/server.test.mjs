@@ -29,7 +29,7 @@ function createClient(server, browserOrigin = origin) {
 }
 
 test('real two-party messaging, voice media, and server-assisted review', { timeout: 7000 }, async t => {
-  const server = createReviewSandbox({ REVIEW_ORIGIN: origin, REVIEW_PASSWORD: reviewer, PARTNER_PASSWORD: partner });
+  const server = createReviewSandbox({ RENDER_EXTERNAL_URL: origin, REVIEW_PASSWORD: reviewer, PARTNER_PASSWORD: partner });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   const clients = [];
   t.after(async () => {
