@@ -2,6 +2,7 @@ package org.telegram.ui;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.view.Gravity;
 import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
@@ -16,10 +17,11 @@ import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.Theme;
-import org.telegram.ui.Cells.HeaderCell;
 import org.telegram.ui.Cells.TextCheckCell;
 import org.telegram.ui.Cells.TextSettingsCell;
 import org.telegram.ui.Components.LayoutHelper;
+import org.telegram.ui.Components.NabdhCompactSettings;
+import org.telegram.ui.Components.NabdhGlassRowDecoration;
 import org.telegram.ui.Components.NabdhOfflineTranslationActivity;
 import org.telegram.ui.Components.NabdhTranslationPacksActivity;
 import org.telegram.ui.Components.TranslateAlert2;
@@ -55,54 +57,42 @@ public final class NabdhTranslationSettingsActivity extends BaseFragment {
         });
         ScrollView scroll = new ScrollView(context);
         scroll.setFillViewport(true);
-        scroll.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+        scroll.setBackground(NabdhGlassRowDecoration.newOpaquePageBackground());
         fragmentView = scroll;
         LinearLayout rows = new LinearLayout(context);
         rows.setOrientation(LinearLayout.VERTICAL);
+        rows.setPadding(AndroidUtilities.dp(12), AndroidUtilities.dp(4), AndroidUtilities.dp(12), AndroidUtilities.dp(24));
+        scroll.setClipToPadding(false);
         scroll.addView(rows, LayoutHelper.createScroll(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0));
 
         // Telegram bundles its labels in language packs, outside Android string resources.
-        addHeader(rows, LocaleController.getString(R.string.TranslateMessages));
-        addMessageToggle(rows);
-        addChoice(rows, R.string.NabdhTranslatorType, SINGLE_INLINE,
+        LinearLayout messages = addSection(rows, LocaleController.getString(R.string.TranslateMessages));
+        addMessageToggle(messages);
+        addChoice(messages, R.string.NabdhTranslatorType, SINGLE_INLINE,
                 R.string.NabdhTranslatorSheet, R.string.NabdhTranslatorInline);
-        addToggle(rows, label(R.string.NabdhReadDisplayBoth), DISPLAY_ORIGINAL, false);
-        addRow(rows, R.string.NabdhTranslatorProvider, () -> showDialog(
-                new AlertDialog.Builder(context, getResourceProvider())
-                        .setTitle(label(R.string.NabdhTranslatorProvider))
-                        .setMessage(label(R.string.NabdhTranslatorDescription))
-                        .setItems(new CharSequence[]{label(R.string.NabdhReadEngineTelegram),
-                                label(R.string.NabdhTranslatorLocalPersonal)}, (dialog, which) -> {
-                            if (which == 1) openPersonalTranslator();
-                        }).create()))
-                .setTextAndValue(label(R.string.NabdhTranslatorProvider), label(R.string.NabdhReadEngineTelegram), true);
-        addTargetRow(rows);
-        excludedRow = addRow(rows, LocaleController.getString(R.string.DoNotTranslate), () -> {
+        addToggle(messages, label(R.string.NabdhReadDisplayBoth), DISPLAY_ORIGINAL, false);
+        addProviderRow(messages);
+        addTargetRow(messages);
+        excludedRow = addRow(messages, LocaleController.getString(R.string.DoNotTranslate), () -> {
             RestrictedLanguagesSelectActivity picker = new RestrictedLanguagesSelectActivity();
             picker.setCurrentAccount(currentAccount);
             presentFragment(picker);
         });
-        addAutoModeRow(rows);
-        addToggle(rows, label(R.string.NabdhTranslatorKeepFormatting), KEEP_FORMATTING, true);
+        addAutoModeRow(messages);
+        addToggle(messages, label(R.string.NabdhTranslatorKeepFormatting), KEEP_FORMATTING, true);
         if (MessagesController.getInstance(currentAccount).isTranslationsManualEnabled()) {
-            addToggle(rows, LocaleController.getString(R.string.ShowTranslateChatButton), ENTIRE_CHAT, true);
-            addToggle(rows, label(R.string.NabdhTranslatorShortcut), SHOW_SHORTCUT, true);
+            addToggle(messages, LocaleController.getString(R.string.ShowTranslateChatButton), ENTIRE_CHAT, true);
+            addToggle(messages, label(R.string.NabdhTranslatorShortcut), SHOW_SHORTCUT, true);
         }
-        addHeader(rows, label(R.string.NabdhTranslatorLanguagePacks));
-        addRow(rows, R.string.NabdhTranslatorManagePacks, () -> {
+
+        LinearLayout packs = addSection(rows, label(R.string.NabdhTranslatorLanguagePacks));
+        addRow(packs, R.string.NabdhTranslatorManagePacks, () -> {
             NabdhTranslationPacksActivity models = new NabdhTranslationPacksActivity();
             models.setCurrentAccount(currentAccount);
             presentFragment(models);
         });
-        addRow(rows, R.string.NabdhOfflineTitle, this::openPersonalTranslator);
+        addRow(packs, R.string.NabdhOfflineTitle, this::openPersonalTranslator);
         updateExclusions();
-        TextView explanation = new TextView(context);
-        explanation.setText(NabdhStrings.get(context, R.string.NabdhTranslatorDescription));
-        explanation.setTextSize(14);
-        explanation.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
-        explanation.setPadding(AndroidUtilities.dp(20), AndroidUtilities.dp(12),
-                AndroidUtilities.dp(20), AndroidUtilities.dp(16));
-        rows.addView(explanation, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
         return scroll;
     }
 
@@ -128,10 +118,34 @@ public final class NabdhTranslationSettingsActivity extends BaseFragment {
         presentFragment(editor);
     }
 
-    private void addHeader(LinearLayout rows, CharSequence title) {
-        HeaderCell header = new HeaderCell(rows.getContext());
-        header.setText(title);
-        rows.addView(header, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+    private LinearLayout addSection(LinearLayout rows, String title) {
+        Context context = rows.getContext();
+        NabdhCompactSettings.header(context, rows, title);
+        LinearLayout card = new LinearLayout(context);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setLayoutDirection(LocaleController.isRTL ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
+        card.setBackground(NabdhGlassRowDecoration.newCardBackground());
+        NabdhGlassRowDecoration.padCardContent(card, 2, 4);
+        rows.addView(card, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+        return card;
+    }
+
+    private void addProviderRow(LinearLayout messages) {
+        TextView explanation = new TextView(messages.getContext());
+        explanation.setText(label(R.string.NabdhTranslatorDescription));
+        explanation.setTextSize(14);
+        explanation.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
+        explanation.setGravity(Gravity.START);
+        explanation.setPadding(AndroidUtilities.dp(21), AndroidUtilities.dp(4),
+                AndroidUtilities.dp(21), AndroidUtilities.dp(12));
+        explanation.setVisibility(View.GONE);
+        TextSettingsCell provider = addRow(messages, R.string.NabdhTranslatorProvider, () -> {
+            boolean expanded = explanation.getVisibility() == View.VISIBLE;
+            explanation.setVisibility(expanded ? View.GONE : View.VISIBLE);
+        });
+        provider.setTextAndValue(label(R.string.NabdhTranslatorProvider),
+                label(R.string.NabdhReadEngineTelegram), true);
+        messages.addView(explanation, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
     }
 
     private void addMessageToggle(LinearLayout rows) {
