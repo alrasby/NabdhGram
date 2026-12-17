@@ -1,5 +1,9 @@
 # Project state — 2026-11-30
 
+## Translator settings entry
+
+- The Translator page obtains shared language labels from Telegram's language packs. NabdhGram labels continue to use the app's localized resources. The Android probe opens and resumes the Translator fragment with English and Arabic UI settings.
+
 ## Translator controls and manual models
 
 - Translator exposes single-message display, original with translation, the default destination language, exclusions, automatic translation modes and a translated-text formatting switch. The whole-chat renderer remains on the existing Telegram route. Eligible messages can translate individually inside the bubble.
