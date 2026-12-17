@@ -1,5 +1,10 @@
 # Project state — 2026-11-30
 
+## Android build reuse
+
+- The owner-signed workflow verifies emulator evidence for the identical merged source tree before dispatching the Release job. The standalone phone-debug evidence option applies only to debug invocations. Signed candidates still run clean-install and signed-upgrade smoke tests before APK upload.
+- Android jobs use ccache as the C/C++ compiler launcher for CMake. Verified main builds write the bounded object cache, and subsequent jobs can restore it. Cache statistics are recorded per compile. Measure the warm-cache saving across consecutive successful builds.
+
 ## Translator controls and manual models
 
 - Translator exposes single-message display, original with translation, the default destination language, exclusions, automatic translation modes and a translated-text formatting switch. The whole-chat renderer remains on the existing Telegram route. Eligible messages can translate individually inside the bubble.
