@@ -34,7 +34,7 @@ source = replace_once(source, anchor, anchor + """
         Context context = getContext();
         if (context == null) return;
         nabdhReadingBar = new TranslateButton(context, this, themeDelegate) {
-            @Override protected void onButtonClick() { nabdhReading.toggleTelegram(); }
+            @Override protected void onButtonClick() { nabdhReading.toggleReading(); }
             @Override protected void onMenuClick() { nabdhReading.show(); }
             @Override protected void onCloseClick() { nabdhReading.show(); }
             @Override public void updateText() { setNabdhReadingLabel(nabdhReading.barLabel()); }
@@ -463,6 +463,12 @@ strings = {
     "NabdhTranslatorInline": ("Inside the message", "داخل الرسالة"),
     "NabdhTranslatorSheet": ("In a separate panel", "في نافذة منفصلة"),
     "NabdhTranslatorProvider": ("Chat translation provider", "مزود ترجمة المحادثات"),
+    "NabdhTranslatorDeviceProvider": ("Google ML Kit · On device", "Google ML Kit · على الجهاز"),
+    "NabdhTranslatorDeviceInfo": ("Chat text stays on this device. Install the source and target language packs before translating.",
+                                  "يبقى نص المحادثة على جهازك. نزّل حزمتي لغة المصدر والوجهة قبل الترجمة."),
+    "NabdhTranslatorDeviceSkipped": ("No visible items matched the languages and installed offline packs.",
+                                     "لا توجد عناصر ظاهرة تطابق اللغات وحزم الترجمة المثبّتة."),
+
     "NabdhTranslatorTarget": ("Default translation language", "لغة الترجمة الافتراضية"),
     "NabdhTranslatorDefault": ("App default", "الافتراضية"),
     "NabdhTranslatorAuto": ("Auto-translate", "الترجمة التلقائية"),
@@ -473,8 +479,8 @@ strings = {
                                       "استئناف الترجمة في المحادثات التي فعّلتها فيها"),
     "NabdhTranslatorEntireChatDisabled": ("Enable Translate Entire Chat in Language settings first.",
                                             "فعّل ترجمة المحادثات بأكملها من إعدادات اللغة أولًا."),
-    "NabdhTranslatorDescription": ("Telegram translates eligible messages and captions inside the chat. On-device translation is available in the personal text editor.",
-                                   "يترجم تيليجرام الرسائل والتعليقات المؤهلة داخل المحادثة. تتوفر الترجمة على الجهاز في محرر النص الشخصي."),
+    "NabdhTranslatorDescription": ("Telegram translates eligible posts and captions through its service. Google ML Kit translates on this device using installed language packs.",
+                                   "يترجم تيليجرام المنشورات والتعليقات المؤهلة عبر خدمته. يترجم Google ML Kit على جهازك باستخدام حزم اللغات المثبّتة."),
     "NabdhReadEngineTelegram": ("Telegram translation", "ترجمة تيليجرام"),
     "NabdhReadEngineLocal": ("Local translation", "الترجمة المحلية"),
     "NabdhReadOpenLocal": ("Translate personal text", "ترجمة نص شخصي"),
@@ -496,7 +502,7 @@ strings = {
     "NabdhReadNoSource": ("No visible messages match the selected source language.", "لا توجد رسائل ظاهرة تطابق لغة المصدر المختارة."),
     "NabdhReadSameLanguage": ("Choose a different target language.", "اختر لغة هدف مختلفة."),
     "NabdhReadDetectorUnavailable": ("Language filtering is unavailable on this device. Automatic detection by Telegram is available.", "تصفية لغة المصدر غير متاحة على هذا الجهاز. يمكنك استخدام الكشف التلقائي من تيليجرام."),
-    "NabdhReadTranslationEmpty": ("No eligible text messages are visible.", "لا توجد رسائل نصية قابلة للترجمة في الجزء الظاهر."),
+    "NabdhTranslatorWaitingForPosts": ("Waiting for translatable posts", "بانتظار منشورات قابلة للترجمة"),
     "NabdhReadTranslationChanged": ("The visible messages changed. Open Translate again.", "تغيّرت الرسائل الظاهرة. افتح الترجمة مرة أخرى."),
     "NabdhDraftLanguage": ("Draft translation language", "لغة ترجمة المسودة"),
     "NabdhDraftTooLong": ("The translation exceeds the message limit.", "الترجمة تتجاوز طول الرسالة المسموح."),

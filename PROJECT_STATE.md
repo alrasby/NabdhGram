@@ -14,6 +14,11 @@
 
 - The Translator page obtains shared language labels from Telegram's language packs. NabdhGram labels continue to use the app's localized resources. The Appearance and Language translation row opens the Translator directly. Its cards follow the active theme. The Android probe opens the page and taps the provider details in English and Arabic.
 
+## Chat translation providers
+
+- Translator settings choose Telegram or Google ML Kit per account. The latter runs eligible text and captions against explicitly downloaded language packs on the device. Protected content and ads remain excluded. In the absence of an eligible visible post the translation bar waits for scrolling instead of interrupting with an alert.
+- The Android probe exercises provider selection and caption types. Validate installed Arabic and English packs, a GIF or document caption, excluded source languages, and failure with missing packs on a phone.
+
 ## Translator controls and manual models
 
 - Translator exposes single-message display, original with translation, the default destination language, exclusions, automatic translation modes and a translated-text formatting switch. The whole-chat renderer remains on the existing Telegram route. Eligible messages can translate individually inside the bubble.

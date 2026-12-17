@@ -207,6 +207,17 @@ public final class DialogCellProbe extends Instrumentation {
         }
 
         Class<?> model = loader.loadClass("org.telegram.messenger.MessageObject");
+        Class<?> reader = loader.loadClass("org.telegram.ui.NabdhChatReadingTranslation");
+        Method eligibleType = reader.getDeclaredMethod("isTextOrCaptionType", int.class);
+        eligibleType.setAccessible(true);
+        for (String kind : new String[]{"TYPE_TEXT", "TYPE_FILE", "TYPE_GIF", "TYPE_VOICE"}) {
+            if (!Boolean.TRUE.equals(eligibleType.invoke(null, model.getField(kind).getInt(null)))) {
+                throw new AssertionError("Translation rejected a supported text or caption type: " + kind);
+            }
+        }
+        if (Boolean.TRUE.equals(eligibleType.invoke(null, model.getField("TYPE_PAID_MEDIA").getInt(null)))) {
+            throw new AssertionError("Translation accepted paid media");
+        }
         Class<?> messageType = loader.loadClass("org.telegram.tgnet.TLRPC$Message");
         Class<?> translationType = loader.loadClass("org.telegram.tgnet.TLRPC$TL_textWithEntities");
         Method setTranslation = model.getMethod("nabdhSetReadingTranslation", translationType, boolean.class);
@@ -363,9 +374,22 @@ public final class DialogCellProbe extends Instrumentation {
             CharSequence label = ((TextView) getTextView.invoke(row)).getText();
             foundExclusions |= !expected.startsWith("LOC_ERR") && expected.contentEquals(label);
             if (providerTitle.contentEquals(label)) {
-                View details = messages.getChildAt(i + 1);
-                if (details.getVisibility() != View.GONE || !row.performClick() || details.getVisibility() != View.VISIBLE
-                        || !row.performClick() || details.getVisibility() != View.GONE) {
+                ViewGroup details = (ViewGroup) messages.getChildAt(i + 1);
+                if (details.getVisibility() != View.GONE || !row.performClick() || details.getVisibility() != View.VISIBLE) {
+                    throw new AssertionError("Translator provider choices did not open");
+                }
+                View telegram = details.getChildAt(0);
+                View onDevice = details.getChildAt(1);
+                View initial = onDevice.isSelected() ? onDevice : telegram;
+                try {
+                    if (!onDevice.performClick() || !onDevice.isSelected() || telegram.isSelected()
+                            || !telegram.performClick() || !telegram.isSelected() || onDevice.isSelected()) {
+                        throw new AssertionError("Translator provider selection did not update");
+                    }
+                } finally {
+                    initial.performClick();
+                }
+                if (!row.performClick() || details.getVisibility() != View.GONE) {
                     throw new AssertionError("Translator provider did not open and close its in-page details");
                 }
                 tappedProvider = true;
