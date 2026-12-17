@@ -1,5 +1,10 @@
 # Project state — 2026-11-30
 
+## Translator controls and manual models
+
+- Translator exposes single-message display, original with translation, the default destination language, exclusions, automatic translation modes and a translated-text formatting switch. The whole-chat renderer remains on the existing Telegram route. Eligible messages can translate individually inside the bubble.
+- Offline language packs can be downloaded individually on Wi-Fi and removed from the Translator page. Installed models are used by the existing on-device personal-text editor. Validate a real download, deletion, offline translation, mixed RTL/LTR bubbles and protected-channel behavior on a phone.
+
 ## Whole-chat translation and transfer speed
 
 - Language and Translator expose the whole-chat switch where Telegram message translation is available. Chats retain source and destination choices per account, and an optional setting resumes previously enabled chats. The bar translates text and media captions during scrolling with original-only and bilingual display paths. The chat path uses Telegram; protected content controls remain active.

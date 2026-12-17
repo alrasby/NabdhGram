@@ -16,8 +16,8 @@ def add_after(path, anchor, addition):
     path.write_text(source.replace(anchor, anchor + addition, 1), encoding="utf-8")
 
 
-name = "NabdhOfflineTranslationActivity.java"
-(ui / "Components" / name).write_bytes((repo / "overlay/java" / name).read_bytes())
+for name in ("NabdhOfflineTranslationActivity.java", "NabdhTranslationPacksActivity.java"):
+    (ui / "Components" / name).write_bytes((repo / "overlay/java" / name).read_bytes())
 add_after(root / "build.gradle", "    implementation 'com.google.mlkit:language-id:17.0.6'",
           """
     implementation 'com.google.mlkit:translate:17.0.3'
@@ -33,6 +33,15 @@ add_after(ui / "NabdhGramFeatureCategoryActivity.java",
             });
 """)
 strings = {
+    "NabdhTranslatorLanguagePacks": ("Offline language packs", "حزم اللغات دون اتصال"),
+    "NabdhTranslatorManagePacks": ("Manage language downloads", "إدارة تنزيل اللغات"),
+    "NabdhPackBuiltIn": ("Built in", "مدمجة"),
+    "NabdhPackUnavailable": ("Status unavailable", "الحالة غير متاحة"),
+    "NabdhPackInstalled": ("Downloaded", "تم التنزيل"),
+    "NabdhPackDownload": ("Download", "تنزيل"),
+    "NabdhPackInstructions": ("Choose a language to download or remove its model. These packs translate personal text on your device.",
+                               "اختر لغة لتنزيل نموذجها أو حذفه. تُستخدم هذه الحزم لترجمة النص الشخصي على جهازك."),
+
     "NabdhOfflineTitle": ("Offline translation", "الترجمة دون اتصال"),
     "NabdhOfflineIntro": (
         "Translate personal text you wrote independently of Telegram. After downloading the language models, translation runs on this device.",

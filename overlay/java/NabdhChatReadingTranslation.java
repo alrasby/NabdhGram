@@ -46,6 +46,9 @@ final class NabdhChatReadingTranslation {
     private boolean showOriginal;
     private int generation;
     private int requestId;
+    private int singleRequestId;
+    private int singleGeneration;
+    private boolean keepFormatting;
     private AlertDialog progress;
     private boolean followScroll;
     private boolean activeBatch;
@@ -88,7 +91,7 @@ final class NabdhChatReadingTranslation {
     }
 
     private void stopTranslation() {
-        preferences().edit().remove(dialogKey("enabled")).apply();
+        preferences().edit().putBoolean(dialogKey("enabled"), false).apply();
         clear();
     }
 
@@ -102,7 +105,7 @@ final class NabdhChatReadingTranslation {
             return TextUtils.isEmpty(language) ? LocaleController.getString(R.string.ShowOriginalButton)
                     : LocaleController.formatString(R.string.ShowOriginalButtonLanguage, language);
         }
-        String destination = target != null ? target : TranslateAlert2.getToLanguage();
+        String destination = translationTarget();
         boolean[] accusative = new boolean[1];
         String language = destination == null ? null : TranslateAlert2.languageName(destination, accusative);
         return TextUtils.isEmpty(language) ? label(R.string.NabdhReadTitle)
@@ -117,17 +120,28 @@ final class NabdhChatReadingTranslation {
     private void initPreferences() {
         var preferences = preferences();
         source = LanguageDetector.hasSupport() ? preferences.getString(dialogKey("source"), null) : null;
-        target = preferences.getString(dialogKey("target"), TranslateAlert2.getToLanguage());
-        if (TextUtils.isEmpty(TranslateAlert2.languageName(target))) target = "en";
+        target = savedTarget(preferences);
         localEngine = !nativeEnabled() || preferences.getBoolean(NabdhTranslationSettingsActivity.LOCAL_ENGINE, false);
+        keepFormatting = preferences.getBoolean(NabdhTranslationSettingsActivity.KEEP_FORMATTING, true);
         showOriginal = preferences.getBoolean(NabdhTranslationSettingsActivity.DISPLAY_ORIGINAL, false);
+    }
+
+    String translationTarget() {
+        return target != null ? target : savedTarget(preferences());
+    }
+
+    private String savedTarget(SharedPreferences preferences) {
+        String fallback = preferences.getString(NabdhTranslationSettingsActivity.DEFAULT_TARGET, TranslateAlert2.getToLanguage());
+        String language = preferences.getString(dialogKey("target"), fallback);
+        return TextUtils.isEmpty(TranslateAlert2.languageName(language)) ? "en" : language;
     }
 
     void onResume() {
         initPreferences();
+        int mode = NabdhTranslationSettingsActivity.autoMode(preferences());
         if (canShow() && nativeEnabled() && entireChatEnabled()
-                && preferences().getBoolean(NabdhTranslationSettingsActivity.REMEMBER_CHAT, false)
-                && preferences().getBoolean(dialogKey("enabled"), false)) {
+                && mode != NabdhTranslationSettingsActivity.AUTO_OFF
+                && preferences().getBoolean(dialogKey("enabled"), mode == NabdhTranslationSettingsActivity.AUTO_ELIGIBLE)) {
             localEngine = false;
             followScroll = true;
         }
@@ -474,7 +488,7 @@ final class NabdhChatReadingTranslation {
                         TLRPC.TL_textWithEntities text = result.result.get(i++);
                         rememberAttempt(entry.getKey(), entry.getValue());
                         if (text != null && !TextUtils.isEmpty(text.text)) {
-                            results.put(entry.getKey(), new Entry(entry.getValue(), text));
+                            results.put(entry.getKey(), new Entry(entry.getValue(), format(text)));
                         }
                     }
                     refresh();
@@ -482,12 +496,73 @@ final class NabdhChatReadingTranslation {
                 }));
     }
 
+    private TLRPC.TL_textWithEntities format(TLRPC.TL_textWithEntities text) {
+        if (keepFormatting || text.entities == null) return text;
+        TLRPC.TL_textWithEntities plain = new TLRPC.TL_textWithEntities();
+        plain.text = text.text;
+        for (TLRPC.MessageEntity entity : text.entities) {
+            if (!(entity instanceof TLRPC.TL_messageEntityBold
+                    || entity instanceof TLRPC.TL_messageEntityItalic
+                    || entity instanceof TLRPC.TL_messageEntityUnderline
+                    || entity instanceof TLRPC.TL_messageEntityStrike
+                    || entity instanceof TLRPC.TL_messageEntityCode
+                    || entity instanceof TLRPC.TL_messageEntityPre
+                    || entity instanceof TLRPC.TL_messageEntityBlockquote)) {
+                plain.entities.add(entity);
+            }
+        }
+        return plain;
+    }
+
+    boolean translateSingleInline(MessageObject item, int messageId) {
+        if (!preferences().getBoolean(NabdhTranslationSettingsActivity.SINGLE_INLINE, false)
+                || !chooserVisible() || !nativeEnabled() || !eligible(item) || item.getId() != messageId) return false;
+        if (target == null) initPreferences();
+        int account = chat.getCurrentAccount();
+        TLRPC.InputPeer peer = MessagesController.getInstance(account).getInputPeer(chat.getDialogId());
+        if (peer == null || peer instanceof TLRPC.TL_inputPeerEmpty) return false;
+        cancelSingle();
+        int token = singleGeneration;
+        String original = item.messageOwner.message;
+        TLRPC.TL_messages_translateText request = new TLRPC.TL_messages_translateText();
+        request.flags = 1;
+        request.peer = peer;
+        request.id.add(messageId);
+        request.to_lang = TranslateController.normalizeLanguage(target);
+        singleRequestId = ConnectionsManager.getInstance(account).sendRequest(request, (response, error) ->
+                AndroidUtilities.runOnUIThread(() -> {
+                    if (token != singleGeneration) return;
+                    singleRequestId = 0;
+                    if (!chooserVisible() || !nativeEnabled() || !eligible(item)
+                            || !TextUtils.equals(original, item.messageOwner.message)) return;
+                    if (response instanceof TLRPC.TL_messages_translateResult result
+                            && result.result.size() == 1 && result.result.get(0) != null
+                            && !TextUtils.isEmpty(result.result.get(0).text)) {
+                        rememberAttempt(messageId, original);
+                        results.put(messageId, new Entry(original, format(result.result.get(0))));
+                        refresh();
+                    } else {
+                        message(R.string.TranslationFailedAlert2);
+                    }
+                }));
+        return true;
+    }
+
+    private void cancelSingle() {
+        singleGeneration++;
+        if (singleRequestId != 0) {
+            ConnectionsManager.getInstance(chat.getCurrentAccount()).cancelRequest(singleRequestId, true);
+            singleRequestId = 0;
+        }
+    }
+
     void bind(MessageObject item) {
         if (followScroll && eligible(item)
                 && !TextUtils.equals(attempted.get(item.getId()), item.messageOwner.message)) {
             onScrollIdle();
         }
-        Entry entry = item != null && !results.isEmpty() && eligible(item) && canShow() && egressAllowed() ? results.get(item.getId()) : null;
+        Entry entry = !results.isEmpty() && eligible(item) && canShow() && nativeEnabled()
+                ? results.get(item.getId()) : null;
         if (entry != null && entry.original().equals(item.messageOwner.message)) {
             applied.put(item, true);
             item.nabdhSetReadingTranslation(entry.translation(), showOriginal);
@@ -508,6 +583,7 @@ final class NabdhChatReadingTranslation {
     void clear() {
         followScroll = false;
         AndroidUtilities.cancelRunOnUIThread(nextVisible);
+        cancelSingle();
         finish();
         results.clear();
         attempted.clear();
