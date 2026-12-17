@@ -144,6 +144,21 @@ anchor = "                    final ChatMessageCell messageCell = (ChatMessageCe
 source = replace_once(source, anchor, "                    nabdhReading.bind(message);\n" + anchor)
 anchor = "            public void onScrollStateChanged(RecyclerView recyclerView, int newState) {\n                if (newState == RecyclerView.SCROLL_STATE_IDLE) {"
 source = replace_once(source, anchor, anchor + "\n                    nabdhReading.onScrollIdle();")
+anchor = "                        String toLang = TranslateAlert2.getToLanguage();\n                        int[] messageIdToTranslate"
+source = replace_once(source, anchor,
+    "                        String toLang = nabdhReading.translationTarget();\n                        int[] messageIdToTranslate")
+anchor = "                                String toLangValue = fromLang != null && fromLang.equals(toLang) ? toLangDefault : toLang;\n                                ArrayList<TLRPC.MessageEntity> entities"
+source = replace_once(source, anchor, """                                if (nabdhReading.translateSingleInline(selectedObject, messageIdToTranslate[0])) {
+                                    closeMenu(false);
+                                    return;
+                                }
+""" + anchor)
+anchor = "                                TranslateAlert2 alert = TranslateAlert2.showAlert(getParentActivity(), this, currentAccount, inputPeer, messageIdToTranslate[0], selectedObject.summarized, fromLang[0],"
+source = replace_once(source, anchor, """                                if (nabdhReading.translateSingleInline(selectedObject, messageIdToTranslate[0])) {
+                                    closeMenu(false);
+                                    return;
+                                }
+""" + anchor)
 chat.write_text(source)
 
 translate_button = ui / "Components/TranslateButton.java"
@@ -407,6 +422,29 @@ anchor = "                    settingsCell.updateRTL();\n//                    i
 language_source = replace_once(language_source, anchor, """                    settingsCell.updateRTL();
                     settingsCell.setText(NabdhStrings.get(mContext, R.string.NabdhTranslatorTitle), false);
 //                    if (translationModels != null) {""")
+language_source = replace_once(language_source,
+    "        return getMessagesController().getTranslateController().isFeatureAvailable();",
+    """        if (getMessagesController().isTranslationsManualEnabled()) {
+            return org.telegram.messenger.MessagesController.getMainSettings(currentAccount)
+                    .getBoolean(NabdhTranslationSettingsActivity.ENTIRE_CHAT, true);
+        }
+        return getMessagesController().getTranslateController().isFeatureAvailable();""")
+anchor = "                        if (value && !getUserConfig().isPremium()) {"
+language_source = replace_once(language_source, anchor, """                        if (getMessagesController().isTranslationsManualEnabled()) {
+                            NabdhTranslationSettingsActivity.setEntireChatEnabled(currentAccount, value);
+                        } else if (value && !getUserConfig().isPremium()) {""")
+anchor = "                        getMessagesController().getTranslateController().setChatTranslateEnabled(value);"
+language_source = replace_once(language_source, anchor, """                        if (!getMessagesController().isTranslationsManualEnabled()) {
+                            getMessagesController().getTranslateController().setChatTranslateEnabled(value);
+                        }""")
+anchor = "getMessagesController().isTranslationsAutoEnabled() && !getMessagesController().premiumFeaturesBlocked()"
+if language_source.count(anchor) != 2:
+    raise SystemExit("LanguageSelectActivity: changed whole-chat row anchors")
+language_source = language_source.replace(anchor, "getMessagesController().isTranslationsManualEnabled() || (" + anchor + ")")
+language_source = replace_once(language_source,
+    "cell.setCheckBoxIcon(!getUserConfig().isPremium() ? R.drawable.permission_locked : 0);",
+    """cell.setCheckBoxIcon(!getMessagesController().isTranslationsManualEnabled() && !getUserConfig().isPremium()
+                                ? R.drawable.permission_locked : 0);""")
 language_settings.write_text(language_source)
 
 strings = {
@@ -421,6 +459,20 @@ strings = {
     "NabdhTranslatorEngine": ("Default engine", "محرك الترجمة الافتراضي"),
     "NabdhTranslatorLocalPersonal": ("On-device for personal text", "على الجهاز للنص الشخصي"),
     "NabdhTranslatorShortcut": ("Show translation bar in chats", "إظهار شريط الترجمة في المحادثات"),
+    "NabdhTranslatorType": ("Single-message display", "عرض ترجمة الرسالة الواحدة"),
+    "NabdhTranslatorInline": ("Inside the message", "داخل الرسالة"),
+    "NabdhTranslatorSheet": ("In a separate panel", "في نافذة منفصلة"),
+    "NabdhTranslatorProvider": ("Chat translation provider", "مزود ترجمة المحادثات"),
+    "NabdhTranslatorTarget": ("Default translation language", "لغة الترجمة الافتراضية"),
+    "NabdhTranslatorDefault": ("App default", "الافتراضية"),
+    "NabdhTranslatorAuto": ("Auto-translate", "الترجمة التلقائية"),
+    "NabdhTranslatorAutoOff": ("Never", "أبدًا"),
+    "NabdhTranslatorAutoEligible": ("In all eligible chats", "في كل المحادثات المؤهلة"),
+    "NabdhTranslatorKeepFormatting": ("Keep translated text formatting", "الاحتفاظ بتنسيق النص المترجم"),
+    "NabdhTranslatorRememberChat": ("Resume translation in chats where I enabled it",
+                                      "استئناف الترجمة في المحادثات التي فعّلتها فيها"),
+    "NabdhTranslatorEntireChatDisabled": ("Enable Translate Entire Chat in Language settings first.",
+                                            "فعّل ترجمة المحادثات بأكملها من إعدادات اللغة أولًا."),
     "NabdhTranslatorDescription": ("Telegram translates eligible messages and captions inside the chat. On-device translation is available in the personal text editor.",
                                    "يترجم تيليجرام الرسائل والتعليقات المؤهلة داخل المحادثة. تتوفر الترجمة على الجهاز في محرر النص الشخصي."),
     "NabdhReadEngineTelegram": ("Telegram translation", "ترجمة تيليجرام"),

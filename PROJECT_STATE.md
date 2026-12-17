@@ -1,5 +1,15 @@
 # Project state — 2026-11-30
 
+## Translator controls and manual models
+
+- Translator exposes single-message display, original with translation, the default destination language, exclusions, automatic translation modes and a translated-text formatting switch. The whole-chat renderer remains on the existing Telegram route. Eligible messages can translate individually inside the bubble.
+- Offline language packs can be downloaded individually on Wi-Fi and removed from the Translator page. Installed models are used by the existing on-device personal-text editor. Validate a real download, deletion, offline translation, mixed RTL/LTR bubbles and protected-channel behavior on a phone.
+
+## Whole-chat translation and transfer speed
+
+- Language and Translator expose the whole-chat switch where Telegram message translation is available. Chats retain source and destination choices per account, and an optional setting resumes previously enabled chats. The bar translates text and media captions during scrolling with original-only and bilingual display paths. The chat path uses Telegram; protected content controls remain active.
+- Network tools provide Off/Fast/Ultra download modes and an independent upload boost. Large regular downloads can use 1.5× or 2× the standard per-DC in-flight byte window. Large completed uploads can use a 12 MiB operation window instead of 8 MiB. Slow connections, streaming and protected transfers retain their existing handling. Real throughput and phone behavior require device verification.
+
 ## Translator settings and channel visibility
 
 - Language opens the Translator page for engine selection, the chat translation bar, bilingual display and Telegram's excluded-language picker. Eligible conversations and channels reuse the native translation bar with its centered icon and trailing options. The original language is shown when known. Inline translation includes eligible photo, video, audio and document captions. Language exclusions are enforced locally before requesting native translations.

@@ -645,6 +645,7 @@ jobs:
           python3 nabdhgram/scripts/apply-nabdh-roadmap-batch-three.py Telegram-upstream
           python3 nabdhgram/scripts/apply-nabdh-roadmap-batch-four.py Telegram-upstream
           python3 nabdhgram/scripts/apply-nabdh-roadmap-batch-five.py Telegram-upstream
+          python3 nabdhgram/scripts/apply-nabdh-transfer-speed.py Telegram-upstream
           python3 nabdhgram/scripts/apply-nabdh-roadmap-batch-six.py Telegram-upstream
           python3 nabdhgram/scripts/apply-nabdh-smart-view.py Telegram-upstream
           python3 nabdhgram/scripts/apply-nabdh-offline-translation.py Telegram-upstream
@@ -1011,7 +1012,7 @@ jobs:
           if [[ "$PLAY_REVIEW_VALIDATION" == true ]]; then
             tasks+=(":TMessagesProj_App:assembleBundleAfatDebug")
           fi
-          ./gradlew "${tasks[@]}" --no-daemon --stacktrace 2>&1 | tee ../nabdhgram-build.log
+          ./gradlew "${tasks[@]}" --build-cache --no-daemon --stacktrace 2>&1 | tee ../nabdhgram-build.log
       - name: Verify APK identity and collect launcher diagnostics
         if: ${{ !inputs.source_preflight_only && steps.compile.outcome == 'success' }}
         shell: bash
