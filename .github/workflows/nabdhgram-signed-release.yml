@@ -21,6 +21,10 @@ on:
         description: 'Include the offline welcome demo in the Play bundle'
         type: boolean
         default: false
+      play_review_sandbox_url:
+        description: 'HTTPS origin of the isolated Play review service (no credentials)'
+        type: string
+        default: ''
       android_validation_run:
         description: 'Successful Android PR run for the identical source tree, for direct candidates'
         type: string
@@ -56,6 +60,7 @@ jobs:
           EXPECTED_SHA: ${{ inputs.expected_sha }}
           CANDIDATE_ONLY: ${{ inputs.candidate_only }}
           PLAY_REVIEW_DEMO: ${{ inputs.play_review_demo }}
+          REVIEW_SANDBOX_URL: ${{ inputs.play_review_sandbox_url }}
           UPGRADE_BASELINE_RUN: ${{ inputs.upgrade_baseline_run }}
           UPGRADE_BASELINE_SHA: ${{ inputs.upgrade_baseline_sha256 }}
           VALIDATION_RUN: ${{ inputs.android_validation_run }}
@@ -72,6 +77,10 @@ jobs:
             echo "Signed device-test candidate only — real-device upgrade/visual acceptance pending; not approved for public distribution." >> "$GITHUB_STEP_SUMMARY"
           else
             echo "Owner-signed artifacts — verify real-device QA before distribution." >> "$GITHUB_STEP_SUMMARY"
+          fi
+          if [[ -n "$REVIEW_SANDBOX_URL" ]]; then
+            [[ "$CANDIDATE_ONLY" != true && "$PLAY_REVIEW_DEMO" == true ]] ||
+              { echo "::error::The review sandbox requires a Play bundle with reviewer entry enabled"; exit 1; }
           fi
           if [[ -n "$VALIDATION_RUN" ]]; then
             [[ "$CANDIDATE_ONLY" == true && "$VALIDATION_RUN" =~ ^[0-9]+$ ]] ||
@@ -104,6 +113,7 @@ jobs:
       release_mode: true
       direct_candidate_only: ${{ inputs.candidate_only }}
       play_review_demo: ${{ inputs.play_review_demo }}
+      play_review_sandbox_url: ${{ inputs.play_review_sandbox_url }}
       publish_artifacts: true
       upgrade_baseline_run: ${{ inputs.upgrade_baseline_run }}
       upgrade_baseline_sha256: ${{ inputs.upgrade_baseline_sha256 }}

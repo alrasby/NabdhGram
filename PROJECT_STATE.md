@@ -1,5 +1,10 @@
 # Project state — 2026-11-30
 
+## Isolated Google Play review sandbox
+
+- The optional Play reviewer entry connects to a separately configured HTTPS service. Two dedicated test accounts can exchange messages and accept voice calls. A test assistant supports independent text and audio loopback over the same transport. Production Telegram sign-in and data remain separate.
+- Validate the hosted service, two devices, clean-install Play accessibility and reviewer access before entering credentials in Play Console. This service does not exercise Telegram account authentication or its live network.
+
 ## Translator controls and manual models
 
 - Translator exposes single-message display, original with translation, the default destination language, exclusions, automatic translation modes and a translated-text formatting switch. The whole-chat renderer remains on the existing Telegram route. Eligible messages can translate individually inside the bubble.

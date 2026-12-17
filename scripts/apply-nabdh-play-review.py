@@ -1,9 +1,20 @@
 #!/usr/bin/env python3
 """Add the Play demo entry to the pinned welcome screen and install local samples."""
+import os
+import re
 from pathlib import Path
 from xml.sax.saxutils import escape
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
+from urllib.parse import urlsplit
 import sys
+
+sandbox_url = os.environ.get("NABDH_PLAY_REVIEW_SANDBOX_URL", "").strip()
+if sandbox_url:
+    endpoint = urlsplit(sandbox_url)
+    if (endpoint.scheme != "https" or not re.fullmatch(r"(?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,}", endpoint.netloc)
+            or endpoint.path not in ("", "/") or endpoint.query or endpoint.fragment):
+        raise SystemExit("Review sandbox requires an HTTPS origin without credentials, port, path, or query")
+    sandbox_url = f"https://{endpoint.netloc.lower()}/"
 
 root = Path(sys.argv[1]) / "TMessagesProj/src/main"
 ui = root / "java/org/telegram/ui"
@@ -30,7 +41,9 @@ anchor = "        bottomPages = new BottomPagesView(context, viewPager, 6);"
 replace(anchor, """        if (NabdhReviewDemoActivity.isAvailable(context)) {
             frameContainerView.setMinimumHeight(dp(640));
             nabdhDemoButton = new TextView(context);
-            nabdhDemoButton.setText(NabdhStrings.get(context, R.string.NabdhDemoOpen));
+            boolean sandbox = NabdhReviewSandboxActivity.isConfigured(context);
+            nabdhDemoButton.setText(NabdhStrings.get(context,
+                    sandbox ? R.string.NabdhReviewSandboxTitle : R.string.NabdhDemoOpen));
             nabdhDemoButton.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
             nabdhDemoButton.setGravity(Gravity.CENTER);
             nabdhDemoButton.setPadding(dp(12), dp(2), dp(12), dp(2));
@@ -38,16 +51,19 @@ replace(anchor, """        if (NabdhReviewDemoActivity.isAvailable(context)) {
             nabdhDemoButton.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlueText));
             nabdhDemoButton.setBackground(Theme.getSelectorDrawable(false));
             nabdhDemoButton.setFocusable(true);
-            nabdhDemoButton.setOnClickListener(view -> presentFragment(new NabdhReviewDemoActivity()));
+            nabdhDemoButton.setOnClickListener(view -> presentFragment(sandbox
+                    ? new NabdhReviewSandboxActivity() : new NabdhReviewDemoActivity()));
             frameContainerView.addView(nabdhDemoButton, LayoutHelper.createFrame(
                     LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.BOTTOM, 16, 0, 16, 0));
         }
 """ + anchor)
 intro.write_text(source, encoding="utf-8")
-overlay = Path(__file__).resolve().parents[1] / "overlay/java/NabdhReviewDemoActivity.java"
-(ui / overlay.name).write_bytes(overlay.read_bytes())
+overlays = Path(__file__).resolve().parents[1] / "overlay/java"
+for name in ("NabdhReviewDemoActivity.java", "NabdhReviewSandboxActivity.java"):
+    (ui / name).write_bytes((overlays / name).read_bytes())
 
 translations = {
+    "NabdhReviewSandboxTitle": ("Reviewer access", "دخول المراجع"),
     "NabdhDemoOpen": ("Try demo", "جرّب العرض"),
     "NabdhDemoTitle": ("NabdhGram demo", "عرض نبض جرام"),
     "NabdhDemoScope": (
@@ -66,6 +82,8 @@ translations = {
 }
 for i, locale in enumerate(("values", "values-ar")):
     lines = ['<?xml version="1.0" encoding="utf-8"?>', '<resources>']
+    if i == 0:
+        lines.append(f'    <string name="NabdhReviewSandboxUrl" translatable="false">{escape(sandbox_url)}</string>')
     lines += [f'    <string name="{name}">{escape(value[i])}</string>'
               for name, value in translations.items()]
     (root / "res" / locale / "nabdh_review.xml").write_text(
