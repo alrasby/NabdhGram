@@ -18,6 +18,7 @@ strings.write_text("""package org.telegram.ui;
 
 import android.content.Context;
 import android.content.res.Configuration;
+import android.content.res.Resources;
 import java.util.Locale;
 import org.telegram.messenger.LocaleController;
 
@@ -26,11 +27,20 @@ public final class NabdhStrings {
     private NabdhStrings() {}
 
     public static String get(Context context, int resId) {
-        return localized(context).getString(resId);
+        try {
+            return localized(context).getString(resId);
+        } catch (Resources.NotFoundException missingResource) {
+            // Some callers pass Telegram IDs whose strings are packed as assets.
+            return LocaleController.getString(resId);
+        }
     }
 
     public static String format(Context context, int resId, Object... args) {
-        return localized(context).getString(resId, args);
+        try {
+            return localized(context).getString(resId, args);
+        } catch (Resources.NotFoundException missingResource) {
+            return LocaleController.formatString(resId, args);
+        }
     }
 
     private static Context localized(Context context) {

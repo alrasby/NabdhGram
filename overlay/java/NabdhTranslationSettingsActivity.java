@@ -38,6 +38,7 @@ public final class NabdhTranslationSettingsActivity extends BaseFragment {
     static final int AUTO_OFF = 0;
     static final int AUTO_RESUME = 1;
     static final int AUTO_ELIGIBLE = 2;
+    static final String DEVICE_CHAT_PROVIDER = "nabdh_chat_translate_on_device";
     static final String LOCAL_ENGINE = "nabdh_translation_personal_offline_default";
 
     private TextSettingsCell excludedRow;
@@ -131,21 +132,42 @@ public final class NabdhTranslationSettingsActivity extends BaseFragment {
     }
 
     private void addProviderRow(LinearLayout messages) {
-        TextView explanation = new TextView(messages.getContext());
+        Context context = messages.getContext();
+        LinearLayout details = new LinearLayout(context);
+        details.setOrientation(LinearLayout.VERTICAL);
+        details.setVisibility(View.GONE);
+        TextSettingsCell provider = addRow(messages, R.string.NabdhTranslatorProvider, () ->
+                details.setVisibility(details.getVisibility() == View.VISIBLE ? View.GONE : View.VISIBLE));
+        TextSettingsCell telegram = addRow(details, R.string.NabdhReadEngineTelegram, () -> {});
+        TextSettingsCell onDevice = addRow(details, R.string.NabdhTranslatorDeviceProvider, () -> {});
+        Runnable refresh = () -> {
+            boolean local = preferences().getBoolean(DEVICE_CHAT_PROVIDER, false);
+            provider.setTextAndValue(label(R.string.NabdhTranslatorProvider),
+                    label(local ? R.string.NabdhTranslatorDeviceProvider : R.string.NabdhReadEngineTelegram), true);
+            telegram.setTextAndValue(label(R.string.NabdhReadEngineTelegram), local ? null : "✓", true);
+            onDevice.setTextAndValue(label(R.string.NabdhTranslatorDeviceProvider), local ? "✓" : null, true);
+            telegram.setSelected(!local);
+            onDevice.setSelected(local);
+        };
+        telegram.setOnClickListener(v -> {
+            preferences().edit().putBoolean(DEVICE_CHAT_PROVIDER, false).apply();
+            refresh.run();
+        });
+        onDevice.setOnClickListener(v -> {
+            preferences().edit().putBoolean(DEVICE_CHAT_PROVIDER, true).apply();
+            refresh.run();
+        });
+        refresh.run();
+
+        TextView explanation = new TextView(context);
         explanation.setText(label(R.string.NabdhTranslatorDescription));
         explanation.setTextSize(14);
         explanation.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
         explanation.setGravity(Gravity.START);
         explanation.setPadding(AndroidUtilities.dp(21), AndroidUtilities.dp(4),
                 AndroidUtilities.dp(21), AndroidUtilities.dp(12));
-        explanation.setVisibility(View.GONE);
-        TextSettingsCell provider = addRow(messages, R.string.NabdhTranslatorProvider, () -> {
-            boolean expanded = explanation.getVisibility() == View.VISIBLE;
-            explanation.setVisibility(expanded ? View.GONE : View.VISIBLE);
-        });
-        provider.setTextAndValue(label(R.string.NabdhTranslatorProvider),
-                label(R.string.NabdhReadEngineTelegram), true);
-        messages.addView(explanation, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+        details.addView(explanation, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+        messages.addView(details, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
     }
 
     private void addMessageToggle(LinearLayout rows) {

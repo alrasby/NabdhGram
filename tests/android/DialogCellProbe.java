@@ -73,7 +73,7 @@ public final class DialogCellProbe extends Instrumentation {
         }
         if (failure[0] == null) {
             String success = phase == null
-                    ? "DIALOG_CELL_PASS: 500 gesture cycles, 500 render cycles, tray dispatch, native local action transitions, localized productivity tools and settings card insets, encrypted Workspace, full centered title with status badge, proxy surface, APK installer intent, Translator settings and provider tap, native translation bar and photo/video captions, transfer card controls and upload windows, offline WebView and Camera2 capture"
+                    ? "DIALOG_CELL_PASS: 500 gesture cycles, 500 render cycles, tray dispatch, native local action transitions, localized productivity tools, all five settings destinations and card insets, encrypted Workspace, full centered title with status badge, proxy surface, APK installer intent, Translator settings and provider tap, native translation bar and photo/video captions, transfer card controls and upload windows, offline WebView and Camera2 capture"
                     : "THEME_RESTART_PASS: " + phase;
             result.putString("stream", "\n" + success + "\n");
             finish(Activity.RESULT_OK, result);
@@ -207,6 +207,17 @@ public final class DialogCellProbe extends Instrumentation {
         }
 
         Class<?> model = loader.loadClass("org.telegram.messenger.MessageObject");
+        Class<?> reader = loader.loadClass("org.telegram.ui.NabdhChatReadingTranslation");
+        Method eligibleType = reader.getDeclaredMethod("isTextOrCaptionType", int.class);
+        eligibleType.setAccessible(true);
+        for (String kind : new String[]{"TYPE_TEXT", "TYPE_FILE", "TYPE_GIF", "TYPE_VOICE"}) {
+            if (!Boolean.TRUE.equals(eligibleType.invoke(null, model.getField(kind).getInt(null)))) {
+                throw new AssertionError("Translation rejected a supported text or caption type: " + kind);
+            }
+        }
+        if (Boolean.TRUE.equals(eligibleType.invoke(null, model.getField("TYPE_PAID_MEDIA").getInt(null)))) {
+            throw new AssertionError("Translation accepted paid media");
+        }
         Class<?> messageType = loader.loadClass("org.telegram.tgnet.TLRPC$Message");
         Class<?> translationType = loader.loadClass("org.telegram.tgnet.TLRPC$TL_textWithEntities");
         Method setTranslation = model.getMethod("nabdhSetReadingTranslation", translationType, boolean.class);
@@ -318,6 +329,12 @@ public final class DialogCellProbe extends Instrumentation {
                         !entry.contains("Fixture chat") || !entry.contains(arabic ? "غير مقروءة" : "Unread")) {
                     throw new AssertionError("Productivity labels did not use the selected app language: " + language);
                 }
+                int nativeFailure = resources.getField("TranslationFailedAlert2").getInt(null);
+                String failure = (String) get.invoke(null, app, nativeFailure);
+                if (failure.trim().isEmpty() || failure.startsWith("LOC_ERR")) {
+                    throw new AssertionError("Telegram's translation error is unavailable in " + language);
+                }
+                exerciseSettingsNavigation(app, loader);
                 exerciseSettingsCardInsets(app, loader, arabic);
                 exerciseTranslatorSettings(app, loader, arabic);
             }
@@ -325,6 +342,80 @@ public final class DialogCellProbe extends Instrumentation {
             locale.set(controller, previousLocale);
             rtl.setBoolean(null, previousRtl);
         }
+    }
+
+    private void exerciseSettingsNavigation(Context context, ClassLoader loader) throws Exception {
+        Class<?> base = loader.loadClass("org.telegram.ui.ActionBar.BaseFragment");
+        Class<?> layout = loader.loadClass("org.telegram.ui.ActionBar.INavigationLayout");
+        Class<?> toolbarType = loader.loadClass("org.telegram.ui.ActionBar.ActionBar");
+        Class<?> hub = loader.loadClass("org.telegram.ui.NabdhGramSettingsActivity");
+        Class<?> category = loader.loadClass("org.telegram.ui.NabdhGramFeatureCategoryActivity");
+        Class<?> translator = loader.loadClass("org.telegram.ui.NabdhTranslationSettingsActivity");
+        Class<?> resources = loader.loadClass("org.telegram.messenger.R$string");
+        Method text = loader.loadClass("org.telegram.ui.NabdhStrings").getMethod("get", Context.class, int.class);
+        Field toolbar = base.getDeclaredField("actionBar");
+        toolbar.setAccessible(true);
+        Field parent = base.getDeclaredField("parentLayout");
+        parent.setAccessible(true);
+        Object[] opened = new Object[1];
+        Object navigation = Proxy.newProxyInstance(loader, new Class<?>[]{layout}, (proxy, method, args) -> {
+            if ("presentFragment".equals(method.getName())) {
+                opened[0] = args[0];
+                return true;
+            }
+            return null;
+        });
+        Object settings = hub.getConstructor().newInstance();
+        toolbar.set(settings, toolbarType.getConstructor(Context.class).newInstance(context));
+        parent.set(settings, navigation);
+        View home = (View) hub.getMethod("createView", Context.class).invoke(settings, context);
+        String[] sections = {"NabdhPrivacyTitle", "NabdhCompactStyleLanguageTitle", "NabdhNetworkTitle",
+                "NabdhShieldTitle", "NabdhProductivityTitle"};
+        int deferredTitle = resources.getField("NabdhIntelligenceTitle").getInt(null);
+        if (findSettingsOption(home, (String) text.invoke(null, context, deferredTitle)) != null) {
+            throw new AssertionError("Deferred intelligence section appeared in public settings");
+        }
+        float density = context.getResources().getDisplayMetrics().density;
+        int width = View.MeasureSpec.makeMeasureSpec(Math.round(320 * density), View.MeasureSpec.EXACTLY);
+        int height = View.MeasureSpec.makeMeasureSpec(Math.round(640 * density), View.MeasureSpec.EXACTLY);
+        for (String section : sections) {
+            int titleId = resources.getField(section).getInt(null);
+            View entry = findSettingsOption(home, (String) text.invoke(null, context, titleId));
+            opened[0] = null;
+            if (entry == null || !entry.performClick() || !category.isInstance(opened[0])) {
+                throw new AssertionError("Cannot open settings section " + section);
+            }
+            Object destination = opened[0];
+            toolbar.set(destination, toolbarType.getConstructor(Context.class).newInstance(context));
+            View page = (View) category.getMethod("createView", Context.class).invoke(destination, context);
+            page.measure(width, height);
+            page.layout(0, 0, page.getMeasuredWidth(), page.getMeasuredHeight());
+            if ("NabdhCompactStyleLanguageTitle".equals(section)) {
+                parent.set(destination, navigation);
+                int translationTitle = resources.getField("NabdhHTranslation").getInt(null);
+                View translation = findSettingsOption(page, (String) text.invoke(null, context, translationTitle));
+                opened[0] = null;
+                if (translation == null || !translation.performClick() || !translator.isInstance(opened[0])) {
+                    throw new AssertionError("Translation settings did not open the Translator directly");
+                }
+            }
+        }
+    }
+
+    private static View findSettingsOption(View view, String title) {
+        CharSequence description = view.getContentDescription();
+        if (view.isClickable() && description != null
+                && (title.contentEquals(description) || description.toString().startsWith(title + ". "))) {
+            return view;
+        }
+        if (view instanceof ViewGroup) {
+            ViewGroup children = (ViewGroup) view;
+            for (int i = 0; i < children.getChildCount(); i++) {
+                View match = findSettingsOption(children.getChildAt(i), title);
+                if (match != null) return match;
+            }
+        }
+        return null;
     }
 
     private void exerciseTranslatorSettings(Context context, ClassLoader loader, boolean arabic) throws Exception {
@@ -363,9 +454,22 @@ public final class DialogCellProbe extends Instrumentation {
             CharSequence label = ((TextView) getTextView.invoke(row)).getText();
             foundExclusions |= !expected.startsWith("LOC_ERR") && expected.contentEquals(label);
             if (providerTitle.contentEquals(label)) {
-                View details = messages.getChildAt(i + 1);
-                if (details.getVisibility() != View.GONE || !row.performClick() || details.getVisibility() != View.VISIBLE
-                        || !row.performClick() || details.getVisibility() != View.GONE) {
+                ViewGroup details = (ViewGroup) messages.getChildAt(i + 1);
+                if (details.getVisibility() != View.GONE || !row.performClick() || details.getVisibility() != View.VISIBLE) {
+                    throw new AssertionError("Translator provider choices did not open");
+                }
+                View telegram = details.getChildAt(0);
+                View onDevice = details.getChildAt(1);
+                View initial = onDevice.isSelected() ? onDevice : telegram;
+                try {
+                    if (!onDevice.performClick() || !onDevice.isSelected() || telegram.isSelected()
+                            || !telegram.performClick() || !telegram.isSelected() || onDevice.isSelected()) {
+                        throw new AssertionError("Translator provider selection did not update");
+                    }
+                } finally {
+                    initial.performClick();
+                }
+                if (!row.performClick() || details.getVisibility() != View.GONE) {
                     throw new AssertionError("Translator provider did not open and close its in-page details");
                 }
                 tappedProvider = true;
