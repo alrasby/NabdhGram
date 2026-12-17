@@ -100,7 +100,7 @@ page = java / "NabdhGramFeatureCategoryActivity.java"
 source = page.read_text(encoding="utf-8")
 row = r'''    private void nabdhFeatureRow(Context context, LinearLayout content, int id) {
         // Group sibling feature destinations with one subtle shared surface.
-        // Keep the original destination ID and route unchanged.
+        // The Translator opens directly from its feature row.
         String title = NabdhStrings.get(context, nabdhDetailTitle(id));
         String note = id == 402
                 ? NabdhStrings.get(context, R.string.NabdhHStatusPartial) : null;
@@ -124,8 +124,15 @@ row = r'''    private void nabdhFeatureRow(Context context, LinearLayout content
                 : R.drawable.settings_features;
         org.telegram.ui.Components.NabdhCompactSettings.row(
                 context, content, title, note, icon,
-                () -> presentFragment(new NabdhGramFeatureCategoryActivity(
-                        titleRes, descriptionRes, id)));
+                () -> {
+                    if (id == 401) {
+                        NabdhTranslationSettingsActivity translator = new NabdhTranslationSettingsActivity();
+                        translator.setCurrentAccount(getCurrentAccount());
+                        presentFragment(translator);
+                    } else {
+                        presentFragment(new NabdhGramFeatureCategoryActivity(titleRes, descriptionRes, id));
+                    }
+                });
     }'''
 source = replace_method(source,
     "    private void nabdhFeatureRow(Context context, LinearLayout content, int id)",

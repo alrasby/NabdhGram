@@ -5,9 +5,14 @@
 - The optional Play reviewer entry connects to a separately configured HTTPS service. Two dedicated test accounts can exchange messages and accept voice calls. A test assistant supports independent text and audio loopback over the same transport. Production Telegram sign-in and data remain separate.
 - The hosted Render service passed a two-account HTTPS/WebSocket probe for sign-in, bidirectional messages and PCM audio, call lifecycle and assistant loopback. Verify reviewer access, microphone behavior on two devices and a clean install of the intended Play bundle before entering credentials in Play Console. The service uses dedicated sandbox accounts and data.
 
+## Android build reuse
+
+- The owner-signed workflow verifies emulator evidence for the identical merged source tree before dispatching the Release job. The standalone phone-debug evidence option applies only to debug invocations. Signed candidates still run clean-install and signed-upgrade smoke tests before APK upload.
+- Android jobs use ccache as the C/C++ compiler launcher for CMake. Verified main builds write the bounded object cache, and subsequent jobs can restore it. Cache statistics are recorded per compile. Measure the warm-cache saving across consecutive successful builds.
+
 ## Translator settings entry
 
-- The Translator page obtains shared language labels from Telegram's language packs. NabdhGram labels continue to use the app's localized resources. The Android probe opens and resumes the Translator fragment with English and Arabic UI settings.
+- The Translator page obtains shared language labels from Telegram's language packs. NabdhGram labels continue to use the app's localized resources. The Appearance and Language translation row opens the Translator directly. Its cards follow the active theme. The Android probe opens the page and taps the provider details in English and Arabic.
 
 ## Translator controls and manual models
 

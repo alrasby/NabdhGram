@@ -91,12 +91,6 @@ replace("""        if (titleRes == R.string.NabdhShieldTitle ||
         } else if (featureId == 101 || featureId == 103 || featureId == 301 ||
                    featureId == 302 || featureId == 303) {
             addNabdhV1Tools(context, content);
-        } else if (featureId == 401) {
-            nabdhV1Button(context, content, R.string.NabdhHOpenTranslation, () -> {
-                LanguageSelectActivity language = new LanguageSelectActivity();
-                language.setCurrentAccount(getCurrentAccount());
-                presentFragment(language);
-            });
         } else if (featureId == 501 || featureId == 502 || featureId == 503) {
             addNabdhNetworkTools(context, content);
         }""", "category-to-detail routing")
@@ -382,7 +376,6 @@ page.write_text(s, encoding="utf-8")
 
 locales = {
     "values": {
-        "NabdhHOpenTranslation": "Open translation settings",
         "NabdhHShieldOverview": "Local link and scam signals, manual file inspection, and limited checks when opening downloaded chat documents.",
         "NabdhHPrivacyOverview": "Privacy controls, native chat preview and Telegram scheduled messages.",
         "NabdhHProductivityOverview": "Use Message tools in a chat to review a message or save linked items. Catch Me Up uses unread messages already cached on this device.",
@@ -428,7 +421,6 @@ locales = {
         "NabdhHThemesDescription": "Telegram's native theme manager supports built-in and .attheme themes. Use Telegram Appearance settings to change them; no duplicate theme engine is added.",
     },
     "values-ar": {
-        "NabdhHOpenTranslation": "فتح إعدادات الترجمة",
         "NabdhHShieldOverview": "مؤشرات محلية للروابط والاحتيال، وفحص يدوي للملفات، وفحص محدود عند فتح مستندات المحادثات المنزّلة.",
         "NabdhHPrivacyOverview": "إعدادات الخصوصية ومعاينة المحادثات الأصلية والرسائل المجدولة في Telegram.",
         "NabdhHProductivityOverview": "افتح أدوات الرسالة داخل المحادثة لتحليل رسالة أو حفظ عنصر مرتبط بها. يستخدم ملخص غير المقروء الرسائل المتاحة محليًا.",
