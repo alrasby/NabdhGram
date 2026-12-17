@@ -3,7 +3,11 @@
 ## Isolated Google Play review sandbox
 
 - The optional Play reviewer entry connects to a separately configured HTTPS service. Two dedicated test accounts can exchange messages and accept voice calls. A test assistant supports independent text and audio loopback over the same transport. Production Telegram sign-in and data remain separate.
-- Validate the hosted service, two devices, clean-install Play accessibility and reviewer access before entering credentials in Play Console. This service does not exercise Telegram account authentication or its live network.
+- The hosted Render service passed a two-account HTTPS/WebSocket probe for sign-in, bidirectional messages and PCM audio, call lifecycle and assistant loopback. Verify reviewer access, microphone behavior on two devices and a clean install of the intended Play bundle before entering credentials in Play Console. The service uses dedicated sandbox accounts and data.
+
+## Translator settings entry
+
+- The Translator page obtains shared language labels from Telegram's language packs. NabdhGram labels continue to use the app's localized resources. The Android probe opens and resumes the Translator fragment with English and Arabic UI settings.
 
 ## Translator controls and manual models
 
@@ -13,7 +17,7 @@
 ## Whole-chat translation and transfer speed
 
 - Language and Translator expose the whole-chat switch where Telegram message translation is available. Chats retain source and destination choices per account, and an optional setting resumes previously enabled chats. The bar translates text and media captions during scrolling with original-only and bilingual display paths. The chat path uses Telegram; protected content controls remain active.
-- Network tools provide Off/Fast/Ultra download modes and an independent upload boost. Large regular downloads can use 1.5× or 2× the standard per-DC in-flight byte window. Large completed uploads can use a 12 MiB operation window instead of 8 MiB. Slow connections, streaming and protected transfers retain their existing handling. Real throughput and phone behavior require device verification.
+- The Wi-Fi and mobile downloads page groups the Off/Fast/Ultra slider and independent upload switch in a themed settings card. Large regular downloads can use 1.5× or 2× the standard per-DC in-flight byte window. Large completed uploads can use a 12 MiB operation window instead of 8 MiB. Slow connections, streaming and protected transfers retain their existing handling. Real throughput and phone behavior require device verification.
 
 ## Translator settings and channel visibility
 
