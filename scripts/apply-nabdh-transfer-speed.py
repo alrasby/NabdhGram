@@ -21,42 +21,57 @@ template = Path(__file__).resolve().parents[1] / "overlay/java/NabdhTransferSpee
 
 settings = java / "ui/NabdhGramFeatureCategoryActivity.java"
 edit(settings, """        // Real native Telegram data/auto-download and storage screens. No
-        // fake "AI optimizer" toggle or modification to transfer limits.""", """        addNabdhTransferSpeed(context, content);""")
+        // fake "AI optimizer" toggle or modification to transfer limits.""", """        if (featureId == 501) addNabdhTransferSpeed(context, content);""")
 anchor = "    private void addNabdhNetworkTools(Context context, LinearLayout content) {"
 edit(settings, anchor, """    private void addNabdhTransferSpeed(Context context, LinearLayout content) {
         var preferences = org.telegram.messenger.MessagesController.getMainSettings(currentAccount);
-        int[] modes = {R.string.NabdhTransferOff, R.string.NabdhTransferFast, R.string.NabdhTransferUltra};
-        var download = new org.telegram.ui.Cells.TextSettingsCell(context);
-        Runnable refresh = () -> download.setTextAndValue(nabdhText(context, R.string.NabdhDownloadBoost),
-                nabdhText(context, modes[org.telegram.messenger.NabdhTransferSpeed.downloadMode(currentAccount)]), true);
-        refresh.run();
-        content.addView(download);
-        download.setOnClickListener(view -> {
-            int selected = org.telegram.messenger.NabdhTransferSpeed.downloadMode(currentAccount);
-            CharSequence[] choices = new CharSequence[modes.length];
-            for (int i = 0; i < modes.length; i++) {
-                choices[i] = (i == selected ? "✓  " : "") + nabdhText(context, modes[i]);
-            }
-            showDialog(new org.telegram.ui.ActionBar.AlertDialog.Builder(context, getResourceProvider())
-                    .setTitle(nabdhText(context, R.string.NabdhDownloadBoost))
-                    .setItems(choices, (dialog, which) -> {
-                        preferences.edit().putInt(org.telegram.messenger.NabdhTransferSpeed.DOWNLOAD_MODE, which).apply();
-                        refresh.run();
-                    }).create());
-        });
-        var upload = new org.telegram.ui.Cells.TextCheckCell(context);
+        var card = new LinearLayout(context);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setLayoutDirection(org.telegram.messenger.LocaleController.isRTL
+                ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
+        card.setBackground(org.telegram.ui.Components.NabdhGlassRowDecoration.newCardBackground());
+        org.telegram.ui.Components.NabdhGlassRowDecoration.padCardContent(card, 0, 6);
+        var cardParams = new LinearLayout.LayoutParams(-1, -2);
+        cardParams.topMargin = nabdhDp(context, 12);
+        content.addView(card, cardParams);
+
+        var title = new TextView(context);
+        title.setText(nabdhText(context, R.string.NabdhDownloadBoost));
+        title.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlueText));
+        title.setTypeface(org.telegram.messenger.AndroidUtilities.getTypeface("fonts/rmedium.ttf"));
+        title.setTextSize(16);
+        title.setGravity(android.view.Gravity.START);
+        title.setPaddingRelative(nabdhDp(context, 22), nabdhDp(context, 12), nabdhDp(context, 22), 0);
+        card.addView(title, new LinearLayout.LayoutParams(-1, -2));
+
+        var download = new org.telegram.ui.Components.SlideChooseView(context, getResourceProvider());
+        download.setId(View.generateViewId());
+        title.setLabelFor(download.getId());
+        download.setOptions(org.telegram.messenger.NabdhTransferSpeed.downloadMode(currentAccount),
+                nabdhText(context, R.string.NabdhTransferOff),
+                nabdhText(context, R.string.NabdhTransferFast),
+                nabdhText(context, R.string.NabdhTransferUltra));
+        download.setCallback(mode -> preferences.edit()
+                .putInt(org.telegram.messenger.NabdhTransferSpeed.DOWNLOAD_MODE, mode).apply());
+        card.addView(download, new LinearLayout.LayoutParams(-1, -2));
+
+        var upload = new org.telegram.ui.Cells.TextCheckCell(context, getResourceProvider());
         upload.setTextAndCheck(nabdhText(context, R.string.NabdhUploadBoost),
-                org.telegram.messenger.NabdhTransferSpeed.uploadEnabled(currentAccount), true);
+                org.telegram.messenger.NabdhTransferSpeed.uploadEnabled(currentAccount), false);
         upload.setOnClickListener(view -> {
             boolean enabled = !org.telegram.messenger.NabdhTransferSpeed.uploadEnabled(currentAccount);
             preferences.edit().putBoolean(org.telegram.messenger.NabdhTransferSpeed.UPLOAD_BOOST, enabled).apply();
             upload.setChecked(enabled);
         });
-        content.addView(upload);
+        card.addView(upload, new LinearLayout.LayoutParams(-1, -2));
+
         TextView note = new TextView(context);
         note.setText(nabdhText(context, R.string.NabdhTransferBoostInfo));
         note.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText2));
         note.setTextSize(13);
+        note.setGravity(android.view.Gravity.START);
+        note.setPaddingRelative(nabdhDp(context, 16), nabdhDp(context, 6),
+                nabdhDp(context, 16), nabdhDp(context, 8));
         content.addView(note);
     }
 
