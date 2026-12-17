@@ -8,7 +8,7 @@
 ## Whole-chat translation and transfer speed
 
 - Language and Translator expose the whole-chat switch where Telegram message translation is available. Chats retain source and destination choices per account, and an optional setting resumes previously enabled chats. The bar translates text and media captions during scrolling with original-only and bilingual display paths. The chat path uses Telegram; protected content controls remain active.
-- Network tools provide Off/Fast/Ultra download modes and an independent upload boost. Large regular downloads can use 1.5× or 2× the standard per-DC in-flight byte window. Large completed uploads can use a 12 MiB operation window instead of 8 MiB. Slow connections, streaming and protected transfers retain their existing handling. Real throughput and phone behavior require device verification.
+- The Wi-Fi and mobile downloads page groups the Off/Fast/Ultra slider and independent upload switch in a themed settings card. Large regular downloads can use 1.5× or 2× the standard per-DC in-flight byte window. Large completed uploads can use a 12 MiB operation window instead of 8 MiB. Slow connections, streaming and protected transfers retain their existing handling. Real throughput and phone behavior require device verification.
 
 ## Translator settings and channel visibility
 
