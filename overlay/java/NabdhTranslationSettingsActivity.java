@@ -22,6 +22,8 @@ import org.telegram.ui.Components.NabdhOfflineTranslationActivity;
 public final class NabdhTranslationSettingsActivity extends BaseFragment {
     static final String DISPLAY_ORIGINAL = "nabdh_chat_translate_show_original";
     static final String SHOW_SHORTCUT = "nabdh_chat_translate_show_shortcut";
+    static final String ENTIRE_CHAT = "nabdh_translate_entire_chat";
+    static final String REMEMBER_CHAT = "nabdh_translate_remember_chat";
     static final String LOCAL_ENGINE = "nabdh_translation_personal_offline_default";
 
     private SharedPreferences preferences() { return MessagesController.getMainSettings(currentAccount); }
@@ -62,6 +64,10 @@ public final class NabdhTranslationSettingsActivity extends BaseFragment {
                     }).create());
         });
         addToggle(rows, R.string.NabdhTranslatorShortcut, SHOW_SHORTCUT, true);
+        if (MessagesController.getInstance(currentAccount).isTranslationsManualEnabled()) {
+            addToggle(rows, R.string.ShowTranslateChatButton, ENTIRE_CHAT, true);
+        }
+        addToggle(rows, R.string.NabdhTranslatorRememberChat, REMEMBER_CHAT, false);
         addToggle(rows, R.string.NabdhReadDisplayBoth, DISPLAY_ORIGINAL, false);
         addRow(rows, R.string.DoNotTranslate, () -> {
             RestrictedLanguagesSelectActivity picker = new RestrictedLanguagesSelectActivity();
@@ -98,12 +104,24 @@ public final class NabdhTranslationSettingsActivity extends BaseFragment {
         return row;
     }
 
+    static void setEntireChatEnabled(int account, boolean enabled) {
+        MessagesController.getMainSettings(account).edit().putBoolean(ENTIRE_CHAT, enabled).apply();
+        MessagesController controller = MessagesController.getInstance(account);
+        if (org.telegram.messenger.UserConfig.getInstance(account).isPremium() && controller.isTranslationsAutoEnabled()) {
+            controller.getTranslateController().setChatTranslateEnabled(enabled);
+        }
+    }
+
     private void addToggle(LinearLayout rows, int label, String key, boolean defaultValue) {
         TextCheckCell row = new TextCheckCell(rows.getContext());
         row.setTextAndCheck(NabdhStrings.get(rows.getContext(), label), preferences().getBoolean(key, defaultValue), true);
         row.setOnClickListener(view -> {
             boolean value = !preferences().getBoolean(key, defaultValue);
-            preferences().edit().putBoolean(key, value).apply();
+            if (ENTIRE_CHAT.equals(key)) {
+                setEntireChatEnabled(currentAccount, value);
+            } else {
+                preferences().edit().putBoolean(key, value).apply();
+            }
             row.setChecked(value);
         });
         rows.addView(row, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));

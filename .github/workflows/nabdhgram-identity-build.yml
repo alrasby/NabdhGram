@@ -645,6 +645,7 @@ jobs:
           python3 nabdhgram/scripts/apply-nabdh-roadmap-batch-three.py Telegram-upstream
           python3 nabdhgram/scripts/apply-nabdh-roadmap-batch-four.py Telegram-upstream
           python3 nabdhgram/scripts/apply-nabdh-roadmap-batch-five.py Telegram-upstream
+          python3 nabdhgram/scripts/apply-nabdh-transfer-speed.py Telegram-upstream
           python3 nabdhgram/scripts/apply-nabdh-roadmap-batch-six.py Telegram-upstream
           python3 nabdhgram/scripts/apply-nabdh-smart-view.py Telegram-upstream
           python3 nabdhgram/scripts/apply-nabdh-offline-translation.py Telegram-upstream
