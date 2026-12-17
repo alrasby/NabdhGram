@@ -7,7 +7,7 @@
 
 ## Translator settings entry
 
-- The Translator page obtains shared language labels from Telegram's language packs. NabdhGram labels continue to use the app's localized resources. The Android probe opens and resumes the Translator fragment with English and Arabic UI settings.
+- The Translator page obtains shared language labels from Telegram's language packs. NabdhGram labels continue to use the app's localized resources. The Appearance and Language translation row opens the Translator directly. Its cards follow the active theme. The Android probe opens the page and taps the provider details in English and Arabic.
 
 ## Translator controls and manual models
 

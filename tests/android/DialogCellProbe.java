@@ -73,7 +73,7 @@ public final class DialogCellProbe extends Instrumentation {
         }
         if (failure[0] == null) {
             String success = phase == null
-                    ? "DIALOG_CELL_PASS: 500 gesture cycles, 500 render cycles, tray dispatch, native local action transitions, localized productivity tools and settings card insets, encrypted Workspace, full centered title with status badge, proxy surface, APK installer intent, Translator settings, native translation bar and photo/video captions, transfer card controls and upload windows, offline WebView and Camera2 capture"
+                    ? "DIALOG_CELL_PASS: 500 gesture cycles, 500 render cycles, tray dispatch, native local action transitions, localized productivity tools and settings card insets, encrypted Workspace, full centered title with status badge, proxy surface, APK installer intent, Translator settings and provider tap, native translation bar and photo/video captions, transfer card controls and upload windows, offline WebView and Camera2 capture"
                     : "THEME_RESTART_PASS: " + phase;
             result.putString("stream", "\n" + success + "\n");
             finish(Activity.RESULT_OK, result);
@@ -348,15 +348,32 @@ public final class DialogCellProbe extends Instrumentation {
         int exclusions = strings.getField("DoNotTranslate").getInt(null);
         String expected = (String) locale.getMethod("getString", int.class).invoke(null, exclusions);
         ViewGroup rows = (ViewGroup) view.getChildAt(0);
+        ViewGroup messages = (ViewGroup) rows.getChildAt(1);
+        Class<?> decoration = loader.loadClass("org.telegram.ui.Components.NabdhGlassRowDecoration");
+        if (!Boolean.TRUE.equals(decoration.getMethod("isGlassCard", View.class).invoke(null, messages))) {
+            throw new AssertionError("Translator settings did not use the shared theme card");
+        }
         Method getTextView = rowType.getMethod("getTextView");
-        for (int i = 0; i < rows.getChildCount(); i++) {
-            View row = rows.getChildAt(i);
-            if (rowType.isInstance(row) && !expected.startsWith("LOC_ERR") &&
-                    expected.contentEquals(((TextView) getTextView.invoke(row)).getText())) {
-                return;
+        String providerTitle = arabic ? "مزود ترجمة المحادثات" : "Chat translation provider";
+        boolean foundExclusions = false;
+        boolean tappedProvider = false;
+        for (int i = 0; i < messages.getChildCount(); i++) {
+            View row = messages.getChildAt(i);
+            if (!rowType.isInstance(row)) continue;
+            CharSequence label = ((TextView) getTextView.invoke(row)).getText();
+            foundExclusions |= !expected.startsWith("LOC_ERR") && expected.contentEquals(label);
+            if (providerTitle.contentEquals(label)) {
+                View details = messages.getChildAt(i + 1);
+                if (details.getVisibility() != View.GONE || !row.performClick() || details.getVisibility() != View.VISIBLE
+                        || !row.performClick() || details.getVisibility() != View.GONE) {
+                    throw new AssertionError("Translator provider did not open and close its in-page details");
+                }
+                tappedProvider = true;
             }
         }
-        throw new AssertionError("Translator did not display Telegram's excluded-language label");
+        if (!foundExclusions || !tappedProvider) {
+            throw new AssertionError("Translator is missing the provider or excluded-language setting");
+        }
     }
 
     private void exerciseSettingsCardInsets(Context context, ClassLoader loader, boolean rtl) throws Exception {
