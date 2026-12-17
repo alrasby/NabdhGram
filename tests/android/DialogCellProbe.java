@@ -73,7 +73,7 @@ public final class DialogCellProbe extends Instrumentation {
         }
         if (failure[0] == null) {
             String success = phase == null
-                    ? "DIALOG_CELL_PASS: 500 gesture cycles, 500 render cycles, tray dispatch, native local action transitions, localized productivity tools, all six settings destinations and card insets, encrypted Workspace, full centered title with status badge, proxy surface, APK installer intent, Translator settings and provider tap, native translation bar and photo/video captions, transfer card controls and upload windows, offline WebView and Camera2 capture"
+                    ? "DIALOG_CELL_PASS: 500 gesture cycles, 500 render cycles, tray dispatch, native local action transitions, localized productivity tools, all five settings destinations and card insets, encrypted Workspace, full centered title with status badge, proxy surface, APK installer intent, Translator settings and provider tap, native translation bar and photo/video captions, transfer card controls and upload windows, offline WebView and Camera2 capture"
                     : "THEME_RESTART_PASS: " + phase;
             result.putString("stream", "\n" + success + "\n");
             finish(Activity.RESULT_OK, result);
@@ -370,7 +370,11 @@ public final class DialogCellProbe extends Instrumentation {
         parent.set(settings, navigation);
         View home = (View) hub.getMethod("createView", Context.class).invoke(settings, context);
         String[] sections = {"NabdhPrivacyTitle", "NabdhCompactStyleLanguageTitle", "NabdhNetworkTitle",
-                "NabdhShieldTitle", "NabdhProductivityTitle", "NabdhIntelligenceTitle"};
+                "NabdhShieldTitle", "NabdhProductivityTitle"};
+        int deferredTitle = resources.getField("NabdhIntelligenceTitle").getInt(null);
+        if (findSettingsOption(home, (String) text.invoke(null, context, deferredTitle)) != null) {
+            throw new AssertionError("Deferred intelligence section appeared in public settings");
+        }
         float density = context.getResources().getDisplayMetrics().density;
         int width = View.MeasureSpec.makeMeasureSpec(Math.round(320 * density), View.MeasureSpec.EXACTLY);
         int height = View.MeasureSpec.makeMeasureSpec(Math.round(640 * density), View.MeasureSpec.EXACTLY);

@@ -17,7 +17,7 @@
 ## Chat translation providers
 
 - Translator settings choose Telegram or Google ML Kit per account. The latter runs eligible text and captions against explicitly downloaded language packs on the device. Protected content and ads remain excluded. In the absence of an eligible visible post the translation bar waits for scrolling instead of interrupting with an alert.
-- The Android probe exercises provider selection, caption types, all six top-level settings destinations and direct access to Translator in Arabic and English. The shared settings string resolver falls back to Telegram language packs for native IDs stored outside Android resources. Validate installed Arabic and English packs, a GIF or document caption, excluded source languages, and failure with missing packs on a phone.
+- The Android probe exercises provider selection, caption types, all five public settings destinations and direct access to Translator in Arabic and English. The shared settings string resolver falls back to Telegram language packs for native IDs stored outside Android resources. Validate installed Arabic and English packs, a GIF or document caption, excluded source languages, and failure with missing packs on a phone.
 
 ## Translator controls and manual models
 
