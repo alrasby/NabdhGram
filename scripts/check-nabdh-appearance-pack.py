@@ -105,7 +105,7 @@ for language in ("values","values-ar"):
     expected = {
         "NabdhAppearance" + suffix for suffix in (
             "TextIcons", "IconPacks", "IconPacksInfo", "Emojis", "EmojisInfo",
-            "Notification", "NotificationInfo", "ThemesGroup", "LanguageGroup", "BackupGroup",
+            "Notification", "NotificationInfo", "ThemesGroup", "BackupGroup",
         )
     }
     check(set(labels) == expected and len(nodes) == len(expected) and
