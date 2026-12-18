@@ -7,7 +7,7 @@
 
 ## Android build reuse
 
-- The owner-signed workflow verifies emulator evidence for the identical merged source tree before dispatching the Release job. The standalone phone-debug evidence option applies only to debug invocations. Signed candidates still run clean-install and signed-upgrade smoke tests before APK upload.
+- The owner-signed workflow verifies emulator evidence before dispatching Release. A version-code increase directly after a tested merge can reuse that evidence if the app source and build inputs are otherwise identical. The standalone phone-debug evidence option applies only to debug invocations. Signed candidates still run clean-install and signed-upgrade smoke tests before APK upload.
 - Android jobs use ccache as the C/C++ compiler launcher for CMake. Verified main builds write the bounded object cache, and subsequent jobs can restore it. Cache statistics are recorded per compile. Measure the warm-cache saving across consecutive successful builds.
 
 ## Translator settings entry

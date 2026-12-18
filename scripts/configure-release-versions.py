@@ -17,7 +17,7 @@ old = 'val ABI_VERSION_CODES = mapOf("bundleAfat" to 1, "afat" to 9)'
 if source.count(old) != 1 or source.count("baseVersionCode * 10 + abiVersionCode") != 1:
     raise SystemExit("Pinned APK/Play variant version calculation changed")
 # Keep the Play bundle newer than the direct APK for this Telegram base version.
-source = source.replace(old, 'val ABI_VERSION_CODES = mapOf("bundleAfat" to 81, "afat" to 79)', 1)
+source = source.replace(old, 'val ABI_VERSION_CODES = mapOf("bundleAfat" to 91, "afat" to 89)', 1)
 source = source.replace('Last digit of the APK/AAB version code', 'Offset of the APK/AAB version code', 1)
 plugin.write_text(source, encoding="utf-8")
-print("PASS: next signed APK version code 74289; Play AAB version code 74291")
+print("PASS: next signed APK version code 74299; Play AAB version code 74301")
