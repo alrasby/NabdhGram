@@ -83,10 +83,8 @@ public final class NabdhTranslationSettingsActivity extends BaseFragment {
         });
         addAutoModeRow(chats);
         addToggle(chats, label(R.string.NabdhTranslatorKeepFormatting), KEEP_FORMATTING, true);
-        if (MessagesController.getInstance(currentAccount).isTranslationsManualEnabled()) {
-            addToggle(chats, LocaleController.getString(R.string.ShowTranslateChatButton), ENTIRE_CHAT, true);
-            addToggle(chats, label(R.string.NabdhTranslatorShortcut), SHOW_SHORTCUT, true);
-        }
+        addToggle(chats, LocaleController.getString(R.string.ShowTranslateChatButton), ENTIRE_CHAT, true);
+        addToggle(chats, label(R.string.NabdhTranslatorShortcut), SHOW_SHORTCUT, true);
 
         LinearLayout packs = addSection(rows, label(R.string.NabdhTranslatorLanguagePacks));
         addRow(packs, R.string.NabdhTranslatorManagePacks, () -> {

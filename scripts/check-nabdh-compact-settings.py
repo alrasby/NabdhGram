@@ -37,6 +37,12 @@ check("if (titleRes == R.string.NabdhAppearanceTitle) return;" in hub and
       "Appearance and Language must share one visible category without losing fonts, themes or backup")
 check("nabdhExpandedButton(context, content, R.string.NabdhExpandedSwipes" not in page,
       "duplicate Swipe Actions option must not be shown in NabdhGram settings")
+check("setIsSearchField(true)" in hub and "NabdhSearchText.normalize(query)" in hub and
+      "presentFragment(NabdhGramFeatureCategoryActivity.nabdhFeatureDestination(" in hub,
+      "the settings search must open live feature destinations")
+for duplicate in ("NabdhV1DataSettings", "NabdhV1CacheSettings", "NabdhV1ProxySettings",
+                  "NabdhPrivacyNotifications", "NabdhPrivacySessions"):
+    check("R.string." + duplicate not in page, "native settings shortcut shown twice: " + duplicate)
 check(page.count("NabdhToolUi.styleToggle(context, ") >= 6 and
       "NabdhToolUi.styleInput(context, " in page,
       "custom native switches and input fields must share Telegram theme")
@@ -85,9 +91,12 @@ for lang in ("values", "values-ar"):
     check(res.is_file(), "missing " + lang + " summaries")
     nodes = list(ET.parse(res).getroot())
     keys = [n.get("name") for n in nodes]
-    check(len(keys) == 9 and len(set(keys)) == 9 and
+    required = {"NabdhCompact" + suffix for suffix in (
+        "Shield", "Privacy", "Productivity", "Language", "Network", "Appearance",
+        "StyleLanguageTitle", "StyleLanguage", "Intelligence", "Search", "NoResults")}
+    check(required.issubset(keys) and len(set(keys)) == len(keys) and
           all((n.text or "").strip() for n in nodes),
-          "incomplete " + lang + " summaries")
+          "incomplete " + lang + " summaries or search labels")
 check("markDialogAsRead(" not in renderer and
       "MessagesController" not in renderer and
       "NabdhAiCoreService" not in renderer,

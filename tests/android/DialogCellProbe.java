@@ -55,6 +55,7 @@ public final class DialogCellProbe extends Instrumentation {
                     exerciseProxySurface();
                     exerciseApkAttachment();
                     exerciseProductivityLocale();
+                    exerciseSmartViewHost();
                     exerciseTranslationSurface();
                     exerciseTransferSpeedCard();
                     exerciseCastAccess();
@@ -73,7 +74,7 @@ public final class DialogCellProbe extends Instrumentation {
         }
         if (failure[0] == null) {
             String success = phase == null
-                    ? "DIALOG_CELL_PASS: 500 gesture cycles, 500 render cycles, tray dispatch, native local action transitions, localized productivity tools, all five settings destinations and card insets, settings search, encrypted Workspace, full centered title with status badge, proxy surface, APK installer intent, Translator settings and provider tap, native translation bar and photo/video captions, transfer card controls and upload windows, offline WebView and Camera2 capture"
+                    ? "DIALOG_CELL_PASS: 500 gesture cycles, 500 render cycles, tray dispatch, native local action transitions, localized productivity tools, all five settings destinations and card insets, settings search, Smart View navigation host, encrypted Workspace, full centered title with status badge, proxy surface, APK installer intent, Translator settings and provider tap, native translation bar and photo/video captions, transfer card controls and upload windows, offline WebView and Camera2 capture"
                     : "THEME_RESTART_PASS: " + phase;
             result.putString("stream", "\n" + success + "\n");
             finish(Activity.RESULT_OK, result);
@@ -178,6 +179,48 @@ public final class DialogCellProbe extends Instrumentation {
         }
     }
 
+    private void exerciseSmartViewHost() throws Exception {
+        Context context = getTargetContext();
+        ClassLoader loader = context.getClassLoader();
+        Class<?> dialogsType = loader.loadClass("org.telegram.ui.DialogsActivity");
+        Class<?> tabsType = loader.loadClass("org.telegram.ui.MainTabsActivity");
+        Class<?> pagerHost = loader.loadClass("org.telegram.ui.ViewPagerActivity");
+        Class<?> pagerType = loader.loadClass("org.telegram.ui.ViewPagerActivity$ViewPagerActivityPagerLayout");
+        Class<?> layout = loader.loadClass("org.telegram.ui.ActionBar.INavigationLayout");
+        Class<?> base = loader.loadClass("org.telegram.ui.ActionBar.BaseFragment");
+        Object tabs = tabsType.getConstructor().newInstance();
+        Object dialogs = dialogsType.getConstructor(Bundle.class).newInstance(new Bundle());
+        Object pager = pagerType.getConstructor(pagerHost, Context.class).newInstance(tabs, context);
+        Field tabsPager = pagerHost.getDeclaredField("viewPager");
+        tabsPager.setAccessible(true);
+        tabsPager.set(tabs, pager);
+        Field chats = tabsType.getDeclaredField("dialogsActivity");
+        chats.setAccessible(true);
+        chats.set(tabs, dialogs);
+        Field parent = base.getDeclaredField("parentLayout");
+        parent.setAccessible(true);
+        Object[] top = {tabs};
+        parent.set(dialogs, Proxy.newProxyInstance(loader, new Class<?>[]{layout}, (proxy, method, args) ->
+                "getLastFragment".equals(method.getName()) ? top[0] : null));
+        Method expectedTab = tabsType.getDeclaredMethod("positionChats");
+        expectedTab.setAccessible(true);
+        int chatTab = (int) expectedTab.invoke(tabs);
+        Field position = pagerType.getField("currentPosition");
+        Method allows = dialogsType.getMethod("nabdhIsSmartViewHost");
+        position.setInt(pager, chatTab);
+        if (!Boolean.TRUE.equals(allows.invoke(dialogs))) {
+            throw new AssertionError("Smart View rejected the active Chats tab");
+        }
+        position.setInt(pager, (chatTab + 1) % 2);
+        if (!Boolean.FALSE.equals(allows.invoke(dialogs))) {
+            throw new AssertionError("Smart View allowed an inactive Chats tab");
+        }
+        top[0] = dialogs;
+        if (!Boolean.TRUE.equals(allows.invoke(dialogs))) {
+            throw new AssertionError("Smart View rejected a standalone dialogs list");
+        }
+    }
+
     private void exerciseTranslationSurface() throws Exception {
         Context context = getTargetContext();
         ClassLoader loader = context.getClassLoader();
@@ -221,7 +264,9 @@ public final class DialogCellProbe extends Instrumentation {
         Class<?> messageType = loader.loadClass("org.telegram.tgnet.TLRPC$Message");
         Class<?> translationType = loader.loadClass("org.telegram.tgnet.TLRPC$TL_textWithEntities");
         Method setTranslation = model.getMethod("nabdhSetReadingTranslation", translationType, boolean.class);
-        for (boolean video : new boolean[]{false, true}) {
+        for (String kind : new String[]{"TYPE_TEXT", "TYPE_PHOTO", "TYPE_VIDEO"}) {
+            boolean video = "TYPE_VIDEO".equals(kind);
+            boolean isCaption = video || "TYPE_PHOTO".equals(kind);
             Object message = newTl(loader, "TL_message");
             Object peer = newTl(loader, "TL_peerChannel");
             peer.getClass().getField("channel_id").setLong(peer, 123L);
@@ -237,17 +282,17 @@ public final class DialogCellProbe extends Instrumentation {
                 java.util.List<Object> attributes = (java.util.List<Object>) document.getClass().getField("attributes").get(document);
                 attributes.add(newTl(loader, "TL_documentAttributeVideo"));
                 media.getClass().getField("document").set(media, document);
-            } else {
+            } else if (isCaption) {
                 media.getClass().getField("photo").set(media, newTl(loader, "TL_photo"));
             }
-            messageType.getField("media").set(message, media);
+            if (isCaption) messageType.getField("media").set(message, media);
             Object object = model.getConstructor(int.class, messageType, boolean.class, boolean.class)
                     .newInstance(0, message, false, false);
-            int type = model.getField(video ? "TYPE_VIDEO" : "TYPE_PHOTO").getInt(null);
+            int type = model.getField(kind).getInt(null);
             if (model.getField("type").getInt(object) != type) {
                 throw new AssertionError("Unexpected type for channel media fixture: " + type);
             }
-            Field caption = model.getField("caption");
+            Field caption = model.getField(isCaption ? "caption" : "messageText");
             Object translation = newTl(loader, "TL_textWithEntities");
             translationType.getField("text").set(translation, "Translated caption");
             setTranslation.invoke(object, translation, false);

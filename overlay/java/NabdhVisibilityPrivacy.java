@@ -6,7 +6,6 @@ import android.net.Uri;
 import android.provider.Settings;
 
 import org.telegram.messenger.AndroidUtilities;
-import org.telegram.messenger.ContactsController;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.R;
 import org.telegram.messenger.Utilities;
@@ -16,44 +15,11 @@ import org.telegram.tgnet.tl.TL_stories;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.NabdhStrings;
-import org.telegram.ui.NotificationsSettingsActivity;
-import org.telegram.ui.PrivacyControlActivity;
-import org.telegram.ui.SessionsActivity;
 
 import java.util.Locale;
 
 public final class NabdhVisibilityPrivacy {
     private NabdhVisibilityPrivacy() {}
-
-    public static void show(BaseFragment fragment) {
-        Activity activity = fragment.getParentActivity();
-        if (activity == null) return;
-        fragment.showDialog(new AlertDialog.Builder(activity, fragment.getResourceProvider())
-                .setTitle(NabdhStrings.get(activity, R.string.NabdhVisibilityPrivacy))
-                .setItems(new CharSequence[]{
-                        NabdhStrings.get(activity, R.string.NabdhVisibilityLastSeen),
-                        NabdhStrings.get(activity, R.string.NabdhVisibilityStealth)
-                }, (dialog, index) -> AndroidUtilities.runOnUIThread(() -> {
-                    if (!fragment.isLastFragment()) return;
-                    if (index == 0) {
-                        int account = fragment.getCurrentAccount();
-                        ContactsController.getInstance(account).loadPrivacySettings();
-                        present(fragment, new PrivacyControlActivity(ContactsController.PRIVACY_RULES_TYPE_LASTSEEN));
-                    } else {
-                        showStories(fragment);
-                    }
-                }))
-                .setNegativeButton(NabdhStrings.get(activity, R.string.NabdhV1Close), null)
-                .create());
-    }
-
-    public static void openNotifications(BaseFragment fragment) {
-        present(fragment, new NotificationsSettingsActivity());
-    }
-
-    public static void openSessions(BaseFragment fragment) {
-        present(fragment, new SessionsActivity(SessionsActivity.TYPE_DEVICES));
-    }
 
     public static void openPermissions(BaseFragment fragment) {
         Activity activity = fragment.getParentActivity();
@@ -63,12 +29,7 @@ public final class NabdhVisibilityPrivacy {
         if (intent.resolveActivity(activity.getPackageManager()) != null) activity.startActivity(intent);
     }
 
-    private static void present(BaseFragment source, BaseFragment page) {
-        page.setCurrentAccount(source.getCurrentAccount());
-        source.presentFragment(page);
-    }
-
-    private static void showStories(BaseFragment fragment) {
+    public static void showStories(BaseFragment fragment) {
         Activity activity = fragment.getParentActivity();
         if (activity == null) return;
         int account = fragment.getCurrentAccount();
