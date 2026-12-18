@@ -24,16 +24,35 @@ add_after(root / "build.gradle", "    implementation 'com.google.mlkit:language-
     // Use the binary-compatible maintained OkHttp line for model downloads.
     implementation 'com.squareup.okhttp3:okhttp:4.12.0'""")
 
-add_after(ui / "NabdhGramFeatureCategoryActivity.java",
-          "        } else if (titleRes == R.string.NabdhLanguageTitle) {\n", """            nabdhV1Button(context, content, R.string.NabdhOfflineTitle, () -> {
-                org.telegram.ui.Components.NabdhOfflineTranslationActivity translator =
-                        new org.telegram.ui.Components.NabdhOfflineTranslationActivity();
-                translator.setCurrentAccount(getCurrentAccount());
-                presentFragment(translator);
-            });
-""")
 strings = {
-    "NabdhTranslatorLanguagePacks": ("Offline language packs", "حزم اللغات دون اتصال"),
+    "NabdhMicrosoftTranslator": ("Microsoft Translator", "مترجم Microsoft"),
+    "NabdhMicrosoftIntro": ("Translate personal text with Microsoft Translator. The text is sent to Microsoft when you tap Translate. Enter your own Azure Translator key.",
+                            "ترجم نصك الشخصي بمترجم Microsoft. يُرسل النص إلى Microsoft عند الضغط على ترجمة. أدخل مفتاح Azure Translator الخاص بك."),
+    "NabdhMicrosoftKey": ("Azure Translator key", "مفتاح Azure Translator"),
+    "NabdhMicrosoftRegion": ("Azure region, if required", "منطقة Azure، إن كانت مطلوبة"),
+    "NabdhMicrosoftNeedKey": ("Enter a valid Azure key and region.", "أدخل مفتاح Azure صالحًا والمنطقة إن كانت مطلوبة."),
+    "NabdhMicrosoftFailed": ("Microsoft Translator could not complete the request. Check your key, region and connection.",
+                            "تعذّر إكمال الترجمة لدى Microsoft. تحقّق من المفتاح والمنطقة والاتصال."),
+    "NabdhMicrosoftTranslate": ("Translate with Microsoft", "ترجمة عبر Microsoft"),
+    "NabdhDeepLTranslator": ("DeepL Translator", "مترجم DeepL"),
+    "NabdhDeepLIntro": ("Translate personal text with DeepL. The text is sent to DeepL when you tap Translate. Enter your own DeepL API key.",
+                        "ترجم نصك الشخصي عبر DeepL. يُرسل النص إلى DeepL عند الضغط على ترجمة. أدخل مفتاح DeepL API الخاص بك."),
+    "NabdhDeepLKey": ("DeepL API key", "مفتاح DeepL API"),
+    "NabdhDeepLNeedKey": ("Enter a valid DeepL API key.", "أدخل مفتاح DeepL API صالحًا."),
+    "NabdhDeepLFailed": ("DeepL could not complete the request. Check your key and connection.",
+                         "تعذّر إكمال الترجمة لدى DeepL. تحقّق من المفتاح والاتصال."),
+    "NabdhDeepLTranslate": ("Translate with DeepL", "ترجمة عبر DeepL"),
+    "NabdhYandexTranslator": ("Yandex Translate", "ترجمة Yandex"),
+    "NabdhYandexIntro": ("Translate personal text with Yandex Cloud. The text is sent to Yandex when you tap Translate. Enter a service account API key with Translate access.",
+                         "ترجم نصك الشخصي عبر Yandex Cloud. يُرسل النص إلى Yandex عند الضغط على ترجمة. أدخل مفتاح API لحساب خدمة لديه صلاحية الترجمة."),
+    "NabdhYandexKey": ("Yandex Cloud API key", "مفتاح Yandex Cloud API"),
+    "NabdhYandexNeedKey": ("Enter a valid Yandex Cloud API key.", "أدخل مفتاح Yandex Cloud API صالحًا."),
+    "NabdhYandexFailed": ("Yandex could not complete the request. Check your key, Translate access and connection.",
+                          "تعذّر إكمال الترجمة لدى Yandex. تحقّق من المفتاح وصلاحية الترجمة والاتصال."),
+    "NabdhYandexTranslate": ("Translate with Yandex", "ترجمة عبر Yandex"),
+    "NabdhTranslatorChatBehavior": ("In chats", "داخل المحادثات"),
+    "NabdhTranslatorPersonalText": ("Online personal translation", "ترجمة النص الشخصي عبر الإنترنت"),
+    "NabdhTranslatorLanguagePacks": ("Translation on this device", "الترجمة على هذا الجهاز"),
     "NabdhTranslatorManagePacks": ("Manage language downloads", "إدارة تنزيل اللغات"),
     "NabdhPackBuiltIn": ("Built in", "مدمجة"),
     "NabdhPackUnavailable": ("Status unavailable", "الحالة غير متاحة"),

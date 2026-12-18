@@ -15,12 +15,8 @@ anchor = "        } else if (titleRes == R.string.NabdhPrivacyTitle) {"
 if source.count(anchor) != 1:
     raise SystemExit("Batch 4 privacy menu anchor changed")
 category.write_text(source.replace(anchor, anchor + """
-            nabdhV1Button(context, content, R.string.NabdhVisibilityPrivacy,
-                    () -> org.telegram.ui.Components.NabdhVisibilityPrivacy.show(this));
-            nabdhV1Button(context, content, R.string.NabdhPrivacyNotifications,
-                    () -> org.telegram.ui.Components.NabdhVisibilityPrivacy.openNotifications(this));
-            nabdhV1Button(context, content, R.string.NabdhPrivacySessions,
-                    () -> org.telegram.ui.Components.NabdhVisibilityPrivacy.openSessions(this));
+            nabdhV1Button(context, content, R.string.NabdhVisibilityStealth,
+                    () -> org.telegram.ui.Components.NabdhVisibilityPrivacy.showStories(this));
             nabdhV1Button(context, content, R.string.NabdhPrivacyPermissions,
                     () -> org.telegram.ui.Components.NabdhVisibilityPrivacy.openPermissions(this));"""),
     encoding="utf-8")

@@ -41,7 +41,7 @@ edit(ui / "DialogsActivity.java",
             scheduledItem.setOnClickListener(view -> {
                 finishPreviewFragment();
                 AndroidUtilities.runOnUIThread(() -> {
-                    if (getCurrentAccount() == previewAccount && isLastFragment()) {
+                    if (getCurrentAccount() == previewAccount && nabdhIsSmartViewHost()) {
                         org.telegram.ui.Components.NabdhSmartView.openChat(this, dialogId, true);
                     }
                 }, 350);
@@ -50,9 +50,15 @@ edit(ui / "DialogsActivity.java",
         }
 
 """ + delete_item),
-     (anchor, """    public boolean nabdhCanShowSmartView(DialogCell cell) {
+     (anchor, """    public boolean nabdhIsSmartViewHost() {
+        if (getParentLayout() == null) return false;
+        BaseFragment top = getParentLayout().getLastFragment();
+        return top == this || top instanceof MainTabsActivity tabs && tabs.nabdhShowsDialogs(this);
+    }
+
+    public boolean nabdhCanShowSmartView(DialogCell cell) {
         long id = cell.getDialogId();
-        return getParentActivity() != null && isLastFragment() && searchString == null
+        return getParentActivity() != null && nabdhIsSmartViewHost() && searchString == null
                 && !onlySelect && !actionBar.isActionModeShowed() && !clickSelectsDialog()
                 && !cell.isDialogFolder() && !cell.isDialogCommunity() && !cell.isBlocked()
                 && id != 0 && !DialogObject.isEncryptedDialog(id)
@@ -70,6 +76,14 @@ edit(ui / "DialogsActivity.java",
 
 """ + anchor + """
         if (nabdhShowSmartView(cell)) return true;"""))
+
+anchor = "    public DialogsActivity getDialogsActivity() {"
+edit(ui / "MainTabsActivity.java", (anchor, """    boolean nabdhShowsDialogs(DialogsActivity dialogs) {
+        return dialogsActivity == dialogs && viewPager != null
+                && viewPager.getCurrentPosition() == positionChats();
+    }
+
+""" + anchor))
 
 anchor = "    public boolean isPointInsideAvatar(float x, float y) {"
 stories = "        if (rightFragmentOpenedProgress == 0 && !isTopic && !isShareToStoryCell && storyParams.checkOnTouchEvent(event, this)) {"

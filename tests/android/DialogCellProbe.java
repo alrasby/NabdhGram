@@ -55,6 +55,7 @@ public final class DialogCellProbe extends Instrumentation {
                     exerciseProxySurface();
                     exerciseApkAttachment();
                     exerciseProductivityLocale();
+                    exerciseSmartViewHost();
                     exerciseTranslationSurface();
                     exerciseTransferSpeedCard();
                     exerciseCastAccess();
@@ -73,7 +74,7 @@ public final class DialogCellProbe extends Instrumentation {
         }
         if (failure[0] == null) {
             String success = phase == null
-                    ? "DIALOG_CELL_PASS: 500 gesture cycles, 500 render cycles, tray dispatch, native local action transitions, localized productivity tools, all five settings destinations and card insets, encrypted Workspace, full centered title with status badge, proxy surface, APK installer intent, Translator settings and provider tap, native translation bar and photo/video captions, transfer card controls and upload windows, offline WebView and Camera2 capture"
+                    ? "DIALOG_CELL_PASS: 500 gesture cycles, 500 render cycles, tray dispatch, native local action transitions, localized productivity tools, all five settings destinations and card insets, settings search, Smart View navigation host, encrypted Workspace, full centered title with status badge, proxy surface, APK installer intent, Translator settings and provider tap, native translation bar and photo/video captions, transfer card controls and upload windows, offline WebView and Camera2 capture"
                     : "THEME_RESTART_PASS: " + phase;
             result.putString("stream", "\n" + success + "\n");
             finish(Activity.RESULT_OK, result);
@@ -156,7 +157,7 @@ public final class DialogCellProbe extends Instrumentation {
                 }
                 View upload = card.getChildAt(2);
                 upload.performClick();
-                if (!prefs.getBoolean(uploadKey, false) || !Integer.valueOf(24).equals(window.invoke(operation))) {
+                if (!prefs.getBoolean(uploadKey, false) || !Integer.valueOf(32).equals(window.invoke(operation))) {
                     throw new AssertionError("Upload switch did not expand the in-flight request window");
                 }
                 Field slow = operationType.getDeclaredField("slowNetwork");
@@ -175,6 +176,48 @@ public final class DialogCellProbe extends Instrumentation {
             if (hadDownload) restore.putInt(downloadKey, previousMode); else restore.remove(downloadKey);
             if (hadUpload) restore.putBoolean(uploadKey, previousUpload); else restore.remove(uploadKey);
             restore.commit();
+        }
+    }
+
+    private void exerciseSmartViewHost() throws Exception {
+        Context context = getTargetContext();
+        ClassLoader loader = context.getClassLoader();
+        Class<?> dialogsType = loader.loadClass("org.telegram.ui.DialogsActivity");
+        Class<?> tabsType = loader.loadClass("org.telegram.ui.MainTabsActivity");
+        Class<?> pagerHost = loader.loadClass("org.telegram.ui.ViewPagerActivity");
+        Class<?> pagerType = loader.loadClass("org.telegram.ui.ViewPagerActivity$ViewPagerActivityPagerLayout");
+        Class<?> layout = loader.loadClass("org.telegram.ui.ActionBar.INavigationLayout");
+        Class<?> base = loader.loadClass("org.telegram.ui.ActionBar.BaseFragment");
+        Object tabs = tabsType.getConstructor().newInstance();
+        Object dialogs = dialogsType.getConstructor(Bundle.class).newInstance(new Bundle());
+        Object pager = pagerType.getConstructor(pagerHost, Context.class).newInstance(tabs, context);
+        Field tabsPager = pagerHost.getDeclaredField("viewPager");
+        tabsPager.setAccessible(true);
+        tabsPager.set(tabs, pager);
+        Field chats = tabsType.getDeclaredField("dialogsActivity");
+        chats.setAccessible(true);
+        chats.set(tabs, dialogs);
+        Field parent = base.getDeclaredField("parentLayout");
+        parent.setAccessible(true);
+        Object[] top = {tabs};
+        parent.set(dialogs, Proxy.newProxyInstance(loader, new Class<?>[]{layout}, (proxy, method, args) ->
+                "getLastFragment".equals(method.getName()) ? top[0] : null));
+        Method expectedTab = tabsType.getDeclaredMethod("positionChats");
+        expectedTab.setAccessible(true);
+        int chatTab = (int) expectedTab.invoke(tabs);
+        Field position = pagerType.getField("currentPosition");
+        Method allows = dialogsType.getMethod("nabdhIsSmartViewHost");
+        position.setInt(pager, chatTab);
+        if (!Boolean.TRUE.equals(allows.invoke(dialogs))) {
+            throw new AssertionError("Smart View rejected the active Chats tab");
+        }
+        position.setInt(pager, (chatTab + 1) % 2);
+        if (!Boolean.FALSE.equals(allows.invoke(dialogs))) {
+            throw new AssertionError("Smart View allowed an inactive Chats tab");
+        }
+        top[0] = dialogs;
+        if (!Boolean.TRUE.equals(allows.invoke(dialogs))) {
+            throw new AssertionError("Smart View rejected a standalone dialogs list");
         }
     }
 
@@ -221,7 +264,9 @@ public final class DialogCellProbe extends Instrumentation {
         Class<?> messageType = loader.loadClass("org.telegram.tgnet.TLRPC$Message");
         Class<?> translationType = loader.loadClass("org.telegram.tgnet.TLRPC$TL_textWithEntities");
         Method setTranslation = model.getMethod("nabdhSetReadingTranslation", translationType, boolean.class);
-        for (boolean video : new boolean[]{false, true}) {
+        for (String kind : new String[]{"TYPE_TEXT", "TYPE_PHOTO", "TYPE_VIDEO"}) {
+            boolean video = "TYPE_VIDEO".equals(kind);
+            boolean isCaption = video || "TYPE_PHOTO".equals(kind);
             Object message = newTl(loader, "TL_message");
             Object peer = newTl(loader, "TL_peerChannel");
             peer.getClass().getField("channel_id").setLong(peer, 123L);
@@ -237,17 +282,17 @@ public final class DialogCellProbe extends Instrumentation {
                 java.util.List<Object> attributes = (java.util.List<Object>) document.getClass().getField("attributes").get(document);
                 attributes.add(newTl(loader, "TL_documentAttributeVideo"));
                 media.getClass().getField("document").set(media, document);
-            } else {
+            } else if (isCaption) {
                 media.getClass().getField("photo").set(media, newTl(loader, "TL_photo"));
             }
-            messageType.getField("media").set(message, media);
+            if (isCaption) messageType.getField("media").set(message, media);
             Object object = model.getConstructor(int.class, messageType, boolean.class, boolean.class)
                     .newInstance(0, message, false, false);
-            int type = model.getField(video ? "TYPE_VIDEO" : "TYPE_PHOTO").getInt(null);
+            int type = model.getField(kind).getInt(null);
             if (model.getField("type").getInt(object) != type) {
                 throw new AssertionError("Unexpected type for channel media fixture: " + type);
             }
-            Field caption = model.getField("caption");
+            Field caption = model.getField(isCaption ? "caption" : "messageText");
             Object translation = newTl(loader, "TL_textWithEntities");
             translationType.getField("text").set(translation, "Translated caption");
             setTranslation.invoke(object, translation, false);
@@ -369,6 +414,20 @@ public final class DialogCellProbe extends Instrumentation {
         toolbar.set(settings, toolbarType.getConstructor(Context.class).newInstance(context));
         parent.set(settings, navigation);
         View home = (View) hub.getMethod("createView", Context.class).invoke(settings, context);
+        Object menu = toolbarType.getField("menu").get(toolbar.get(settings));
+        Object search = menu.getClass().getMethod("getItem", int.class).invoke(menu, 0);
+        android.widget.EditText query = (android.widget.EditText) search.getClass()
+                .getMethod("getSearchField").invoke(search);
+        int translationLabel = resources.getField("NabdhHTranslation").getInt(null);
+        for (String setting : new String[]{"NabdhTranslatorManagePacks", "NabdhYandexTranslator"}) {
+            int label = resources.getField(setting).getInt(null);
+            query.setText((String) text.invoke(null, context, label));
+            View match = findSettingsOption(home, (String) text.invoke(null, context, translationLabel));
+            if (match == null || !match.performClick() || !translator.isInstance(opened[0])) {
+                throw new AssertionError("Settings search did not open the Translator for " + setting);
+            }
+        }
+        query.setText("");
         String[] sections = {"NabdhPrivacyTitle", "NabdhCompactStyleLanguageTitle", "NabdhNetworkTitle",
                 "NabdhShieldTitle", "NabdhProductivityTitle"};
         int deferredTitle = resources.getField("NabdhIntelligenceTitle").getInt(null);
@@ -390,6 +449,14 @@ public final class DialogCellProbe extends Instrumentation {
             View page = (View) category.getMethod("createView", Context.class).invoke(destination, context);
             page.measure(width, height);
             page.layout(0, 0, page.getMeasuredWidth(), page.getMeasuredHeight());
+            if ("NabdhPrivacyTitle".equals(section)) {
+                for (String duplicate : new String[]{"NabdhPrivacyNotifications", "NabdhPrivacySessions"}) {
+                    int id = resources.getField(duplicate).getInt(null);
+                    if (findSettingsOption(page, (String) text.invoke(null, context, id)) != null) {
+                        throw new AssertionError("Native setting duplicated in NabdhGram settings: " + duplicate);
+                    }
+                }
+            }
             if ("NabdhCompactStyleLanguageTitle".equals(section)) {
                 parent.set(destination, navigation);
                 int translationTitle = resources.getField("NabdhHTranslation").getInt(null);
@@ -436,8 +503,13 @@ public final class DialogCellProbe extends Instrumentation {
             throw new AssertionError("Translator title did not follow the app language");
         }
 
-        int exclusions = strings.getField("DoNotTranslate").getInt(null);
-        String expected = (String) locale.getMethod("getString", int.class).invoke(null, exclusions);
+        for (String nativeSetting : new String[]{"DoNotTranslate", "ShowTranslateButton", "ShowTranslateChatButton"}) {
+            int id = strings.getField(nativeSetting).getInt(null);
+            String label = (String) locale.getMethod("getString", int.class).invoke(null, id);
+            if (hasTextLabel(view, label)) {
+                throw new AssertionError("Native language setting was duplicated in Translator: " + nativeSetting);
+            }
+        }
         ViewGroup rows = (ViewGroup) view.getChildAt(0);
         ViewGroup messages = (ViewGroup) rows.getChildAt(1);
         Class<?> decoration = loader.loadClass("org.telegram.ui.Components.NabdhGlassRowDecoration");
@@ -446,13 +518,11 @@ public final class DialogCellProbe extends Instrumentation {
         }
         Method getTextView = rowType.getMethod("getTextView");
         String providerTitle = arabic ? "مزود ترجمة المحادثات" : "Chat translation provider";
-        boolean foundExclusions = false;
         boolean tappedProvider = false;
         for (int i = 0; i < messages.getChildCount(); i++) {
             View row = messages.getChildAt(i);
             if (!rowType.isInstance(row)) continue;
             CharSequence label = ((TextView) getTextView.invoke(row)).getText();
-            foundExclusions |= !expected.startsWith("LOC_ERR") && expected.contentEquals(label);
             if (providerTitle.contentEquals(label)) {
                 ViewGroup details = (ViewGroup) messages.getChildAt(i + 1);
                 if (details.getVisibility() != View.GONE || !row.performClick() || details.getVisibility() != View.VISIBLE) {
@@ -475,9 +545,20 @@ public final class DialogCellProbe extends Instrumentation {
                 tappedProvider = true;
             }
         }
-        if (!foundExclusions || !tappedProvider) {
-            throw new AssertionError("Translator is missing the provider or excluded-language setting");
+        if (!tappedProvider) {
+            throw new AssertionError("Translator is missing its conversation provider");
         }
+    }
+
+    private static boolean hasTextLabel(View view, String label) {
+        if (view instanceof TextView && label.contentEquals(((TextView) view).getText())) return true;
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                if (hasTextLabel(group.getChildAt(i), label)) return true;
+            }
+        }
+        return false;
     }
 
     private void exerciseSettingsCardInsets(Context context, ClassLoader loader, boolean rtl) throws Exception {

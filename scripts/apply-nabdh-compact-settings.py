@@ -82,18 +82,128 @@ section = r'''    private void section(Context context, LinearLayout parent, int
         else if (titleRes == R.string.NabdhLanguageTitle) summaryRes = R.string.NabdhCompactStyleLanguage;
         else if (titleRes == R.string.NabdhNetworkTitle) summaryRes = R.string.NabdhCompactNetwork;
         else if (titleRes == R.string.NabdhIntelligenceTitle) summaryRes = R.string.NabdhCompactIntelligence;
+        if (titleRes == R.string.NabdhPrivacyTitle || titleRes == R.string.NabdhShieldTitle) {
+            int heading = titleRes == R.string.NabdhPrivacyTitle ? R.string.NabdhCompactPreferencesGroup
+                    : R.string.NabdhCompactToolsGroup;
+            org.telegram.ui.Components.NabdhCompactSettings.header(context, parent, NabdhStrings.get(context, heading));
+        }
         org.telegram.ui.Components.NabdhCompactSettings.row(context, parent,
                 titleRes == R.string.NabdhLanguageTitle
                         ? NabdhStrings.get(context, R.string.NabdhCompactStyleLanguageTitle)
                         : NabdhStrings.get(context, titleRes),
                 NabdhStrings.get(context, summaryRes), icon, accent,
-                () -> presentFragment(new NabdhGramFeatureCategoryActivity(
-                        titleRes, descriptionRes)));
+                () -> presentFragment(NabdhGramFeatureCategoryActivity.nabdhFeatureDestination(
+                        getCurrentAccount(), titleRes, descriptionRes, 0)));
     }'''
 source = replace_method(
     source,
     "    private void section(Context context, LinearLayout parent, int titleRes, int descriptionRes)",
     section, "root six grouped categories")
+source = replace_once(source, "        fragmentView = scroll;", r'''        LinearLayout results = new LinearLayout(context);
+        results.setOrientation(LinearLayout.VERTICAL);
+        results.setVisibility(View.GONE);
+        content.addView(results);
+        org.telegram.ui.ActionBar.ActionBarMenuItem search = actionBar.createMenu()
+                .addItem(0, R.drawable.outline_header_search).setIsSearchField(true)
+                .setActionBarMenuItemSearchListener(
+                        new org.telegram.ui.ActionBar.ActionBarMenuItem.ActionBarMenuItemSearchListener() {
+            @Override public void onSearchCollapse() {
+                filterSettings(context, content, results, "");
+            }
+
+            @Override public void onTextChanged(android.widget.EditText field) {
+                filterSettings(context, content, results, field.getText().toString());
+                scroll.scrollTo(0, 0);
+            }
+        });
+        search.setSearchFieldHint(NabdhStrings.get(context, R.string.NabdhCompactSearch));
+        fragmentView = scroll;''', "settings search action")
+source = replace_once(source, "    private void section(Context context", r'''    private void filterSettings(Context context, LinearLayout content, LinearLayout results, String query) {
+        String term = org.telegram.messenger.NabdhSearchText.normalize(query);
+        boolean searching = !term.isEmpty();
+        for (int i = 0; i < content.getChildCount(); i++) {
+            View child = content.getChildAt(i);
+            boolean visible = child == results ? searching : !searching;
+            child.setVisibility(visible ? View.VISIBLE : View.GONE);
+        }
+        results.removeAllViews();
+        if (!searching) return;
+        addSearchResults(context, results, term, R.string.NabdhLanguageTitle, R.string.NabdhLanguageExplanation,
+                401, 402, 601, 602, 603);
+        addSearchResults(context, results, term, R.string.NabdhPrivacyTitle, R.string.NabdhPrivacyExplanation,
+                201, 203, 202);
+        addSearchResults(context, results, term, R.string.NabdhNetworkTitle, R.string.NabdhNetworkExplanation,
+                501, 502, 503);
+        addSearchResults(context, results, term, R.string.NabdhShieldTitle, R.string.NabdhShieldExplanation,
+                101, 102, 103);
+        addSearchResults(context, results, term, R.string.NabdhProductivityTitle, R.string.NabdhProductivityExplanation,
+                301, 302, 303);
+        if (results.getChildCount() == 0) {
+            TextView empty = new TextView(context);
+            empty.setText(NabdhStrings.get(context, R.string.NabdhCompactNoResults));
+            empty.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
+            empty.setGravity(android.view.Gravity.CENTER);
+            results.addView(empty);
+        }
+    }
+
+    private void addSearchResults(Context context, LinearLayout results, String term,
+                                  int sectionTitle, int sectionDescription, int... features) {
+        String category = NabdhStrings.get(context, sectionTitle == R.string.NabdhLanguageTitle
+                ? R.string.NabdhCompactStyleLanguageTitle : sectionTitle);
+        boolean matchesCategory = matchesSettingsTerm(context, sectionTitle, term)
+                || org.telegram.messenger.NabdhSearchText.contains(category, term);
+        if (sectionTitle == R.string.NabdhNetworkTitle
+                && (matchesSettingsTerm(context, R.string.NabdhExpandedBrowser, term)
+                || matchesSettingsTerm(context, R.string.NabdhExpandedCamera, term))
+                || sectionTitle == R.string.NabdhPrivacyTitle
+                && (matchesSettingsTerm(context, R.string.NabdhChatLockTitle, term)
+                || matchesSettingsTerm(context, R.string.NabdhSmartViewTitle, term))
+                || sectionTitle == R.string.NabdhLanguageTitle
+                && (matchesSettingsTerm(context, R.string.NabdhAppearanceIconPacks, term)
+                || matchesSettingsTerm(context, R.string.NabdhAppearanceEmojis, term)
+                || matchesSettingsTerm(context, R.string.NabdhAppearanceNotification, term))) {
+            org.telegram.ui.Components.NabdhCompactSettings.row(context, results,
+                    category, null, R.drawable.settings_features,
+                    () -> presentFragment(NabdhGramFeatureCategoryActivity.nabdhFeatureDestination(
+                            getCurrentAccount(), sectionTitle, sectionDescription, 0)));
+        }
+        for (int feature : features) {
+            if (feature != 401 && !org.telegram.ui.Components.NabdhFeatureGates.visible(feature)) continue;
+            int title = NabdhGramFeatureCategoryActivity.nabdhDetailTitle(feature);
+            int description = NabdhGramFeatureCategoryActivity.nabdhDetailDescription(feature);
+            if (!matchesCategory && !matchesSettingsTerm(context, title, term)
+                    && !matchesSettingsTerm(context, description, term)
+                    && !matchesSearchAliases(context, feature, term)) continue;
+            org.telegram.ui.Components.NabdhCompactSettings.row(context, results,
+                    NabdhStrings.get(context, title), category, R.drawable.settings_features,
+                    () -> presentFragment(NabdhGramFeatureCategoryActivity.nabdhFeatureDestination(
+                            getCurrentAccount(), sectionTitle, sectionDescription, feature)));
+        }
+    }
+
+    private boolean matchesSearchAliases(Context context, int feature, String term) {
+        int[] labels = switch (feature) {
+            case 401 -> new int[]{R.string.NabdhTranslatorDeviceProvider, R.string.NabdhTranslatorManagePacks,
+                    R.string.NabdhTranslatorType, R.string.NabdhReadDisplayBoth, R.string.NabdhTranslatorProvider,
+                    R.string.NabdhTranslatorAuto, R.string.NabdhTranslatorKeepFormatting, R.string.NabdhTranslatorShortcut,
+                    R.string.NabdhOfflineTitle, R.string.NabdhMicrosoftTranslator, R.string.NabdhDeepLTranslator,
+                    R.string.NabdhYandexTranslator};
+            case 501 -> new int[]{R.string.NabdhDownloadBoost, R.string.NabdhUploadBoost,
+                    R.string.NabdhDownloadCenter, R.string.NabdhFileFinder, R.string.NabdhMapPreviewsTitle};
+            default -> new int[0];
+        };
+        for (int label : labels) {
+            if (matchesSettingsTerm(context, label, term)) return true;
+        }
+        return false;
+    }
+
+    private boolean matchesSettingsTerm(Context context, int label, String term) {
+        return org.telegram.messenger.NabdhSearchText.contains(NabdhStrings.get(context, label), term);
+    }
+
+    private void section(Context context''', "settings search results")
 main.write_text(source, encoding="utf-8")
 
 page = java / "NabdhGramFeatureCategoryActivity.java"
@@ -124,15 +234,14 @@ row = r'''    private void nabdhFeatureRow(Context context, LinearLayout content
                 : R.drawable.settings_features;
         org.telegram.ui.Components.NabdhCompactSettings.row(
                 context, content, title, note, icon,
-                () -> {
-                    if (id == 401) {
-                        NabdhTranslationSettingsActivity translator = new NabdhTranslationSettingsActivity();
-                        translator.setCurrentAccount(getCurrentAccount());
-                        presentFragment(translator);
-                    } else {
-                        presentFragment(new NabdhGramFeatureCategoryActivity(titleRes, descriptionRes, id));
-                    }
-                });
+                () -> presentFragment(nabdhFeatureDestination(getCurrentAccount(), titleRes, descriptionRes, id)));
+    }
+
+    static BaseFragment nabdhFeatureDestination(int account, int title, int description, int id) {
+        BaseFragment fragment = id == 401 ? new NabdhTranslationSettingsActivity()
+                : new NabdhGramFeatureCategoryActivity(title, description, id);
+        fragment.setCurrentAccount(account);
+        return fragment;
     }'''
 source = replace_method(source,
     "    private void nabdhFeatureRow(Context context, LinearLayout content, int id)",
@@ -266,6 +375,8 @@ source = replace_once(source, "            chatScale.setMax(8);",
     "            org.telegram.ui.Components.NabdhToolUi.styleSlider(context, chatScale);\n"
     "            chatScale.setMax(8);", "chat text material slider")
 
+source = source.replace("private static int nabdhDetailTitle(", "static int nabdhDetailTitle(")
+source = source.replace("private static int nabdhDetailDescription(", "static int nabdhDetailDescription(")
 page.write_text(source, encoding="utf-8")
 
 from xml.sax.saxutils import escape
@@ -275,7 +386,11 @@ translations = {
         "Privacy": "Private chats, previews and gestures",
         "Productivity": "Channel feed, notes and focus",
         "Language": "Translation and voice playback",
-        "Network": "Browser, camera, data and storage",
+        "Network": "Transfer speed, media tools and proxy banner",
+        "Search": "Search NabdhGram settings",
+        "NoResults": "No matching settings",
+        "PreferencesGroup": "Preferences",
+        "ToolsGroup": "Protection and productivity",
         "Appearance": "Fonts, themes and settings backup",
         "StyleLanguageTitle": "Appearance and language",
         "StyleLanguage": "Fonts, themes, translation and voice",
@@ -286,7 +401,11 @@ translations = {
         "Privacy": "قفل المحادثات والمعاينات وإجراءات السحب",
         "Productivity": "موجز القنوات والملاحظات والتركيز",
         "Language": "الترجمة وتشغيل الرسائل الصوتية",
-        "Network": "المتصفح والكاميرا والبيانات والتخزين",
+        "Network": "سرعة النقل وأدوات الوسائط ولافتة البروكسي",
+        "Search": "البحث في إعدادات نبض جرام",
+        "NoResults": "لا توجد إعدادات مطابقة",
+        "PreferencesGroup": "التفضيلات",
+        "ToolsGroup": "الحماية والإنتاجية",
         "Appearance": "الخطوط والثيمات ونسخ الإعدادات",
         "StyleLanguageTitle": "المظهر واللغة",
         "StyleLanguage": "الخطوط والثيمات والترجمة والصوت",

@@ -8,7 +8,7 @@ public final class NabdhTransferSpeed {
     public static final int FAST = 1;
     public static final int ULTRA = 2;
     public static final long MIN_DOWNLOAD_BYTES = 8L * 1024 * 1024;
-    public static final int UPLOAD_BUDGET_KIB = 12 * 1024;
+    public static final int UPLOAD_BUDGET_KIB = 16 * 1024;
 
     private NabdhTransferSpeed() {}
 

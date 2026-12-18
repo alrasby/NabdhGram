@@ -5,6 +5,12 @@
 - The optional Play reviewer entry connects to a separately configured HTTPS service. Two dedicated test accounts can exchange messages and accept voice calls. A test assistant supports independent text and audio loopback over the same transport. Production Telegram sign-in and data remain separate.
 - The hosted Render service passed a two-account HTTPS/WebSocket probe for sign-in, bidirectional messages and PCM audio, call lifecycle and assistant loopback. Verify reviewer access, microphone behavior on two devices and a clean install of the intended Play bundle before entering credentials in Play Console. The service uses dedicated sandbox accounts and data.
 
+## Settings search, Smart View and translation follow-up
+
+- NabdhGram settings search opens matching feature pages in the active account. Removed shortcuts for native data, storage, proxy, notification, session and language settings. Smart View recognizes the active Chats tab in the pinned navigation host.
+- Microsoft Translator, DeepL and Yandex Translate are optional editors for independently entered personal text. They require a provider API key held in the editor session. Chat posts and captions continue to use Telegram or installed ML Kit models.
+- The Android probe covers localized settings search and provider navigation. Physical-device acceptance still covers Smart View interactions and translation of real scrolling posts and captions with downloaded models. Live external translators require valid provider credentials.
+
 ## Android build reuse
 
 - The owner-signed workflow verifies emulator evidence before dispatching Release. A version-code increase directly after a tested merge can reuse that evidence if the app source and build inputs are otherwise identical. The standalone phone-debug evidence option applies only to debug invocations. Signed candidates still run clean-install and signed-upgrade smoke tests before APK upload.
@@ -27,7 +33,7 @@
 ## Whole-chat translation and transfer speed
 
 - Language and Translator expose the whole-chat switch where Telegram message translation is available. Chats retain source and destination choices per account, and an optional setting resumes previously enabled chats. The bar translates text and media captions during scrolling with original-only and bilingual display paths. The chat path uses Telegram; protected content controls remain active.
-- The Wi-Fi and mobile downloads page groups the Off/Fast/Ultra slider and independent upload switch in a themed settings card. Large regular downloads can use 1.5× or 2× the standard per-DC in-flight byte window. Large completed uploads can use a 12 MiB operation window instead of 8 MiB. Slow connections, streaming and protected transfers retain their existing handling. Real throughput and phone behavior require device verification.
+- The Wi-Fi and mobile downloads page groups the Off/Fast/Ultra slider and independent upload switch in a themed settings card. Large regular downloads can use 1.5× or 2.5× the standard per-DC in-flight byte window. Large completed uploads can use a 16 MiB operation window instead of 8 MiB. Slow connections, streaming and protected transfers retain their existing handling. Real throughput and phone behavior require device verification.
 
 ## Translator settings and channel visibility
 

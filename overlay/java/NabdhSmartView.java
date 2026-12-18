@@ -66,7 +66,7 @@ public final class NabdhSmartView {
     private boolean current() {
         return parent.getParentActivity() == activity && !activity.isFinishing()
                 && parent.getCurrentAccount() == account && parent.getUserConfig().getClientUserId() == owner
-                && parent.isLastFragment();
+                && parent.nabdhIsSmartViewHost();
     }
 
     private boolean open() {
