@@ -20,6 +20,8 @@
 - Appearance and Language are separate adjacent cards. Chat locks immediately follows Scheduled messages, and the system app permissions shortcut was removed.
 - Smart View has a localized scheduling action for eligible chats. It opens Telegram's native scheduled-message composer, with the existing date picker and send flow. Verify the gesture, unread count, media previews and date picker on a signed-in Android device.
 
+- Quiet Stories is an opt-in device preference for published photo and video stories. It keeps navigation manual and starts videos with a Play button. Smart View can create an account-local reply reminder through the existing notification scheduler. Validate playback and notification delivery with a signed-in Android account.
+
 ## Android build reuse
 
 - The owner-signed workflow verifies emulator evidence before dispatching Release. A version-code increase directly after a tested merge can reuse that evidence if the app source and build inputs are otherwise identical. The standalone phone-debug evidence option applies only to debug invocations. Signed candidates still run clean-install and signed-upgrade smoke tests before APK upload.

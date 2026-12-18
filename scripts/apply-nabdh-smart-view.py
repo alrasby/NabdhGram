@@ -55,6 +55,26 @@ edit(ui / "DialogsActivity.java",
             previewMenu[0].addView(scheduledItem);
         }
 
+        if (!isCommunityCell && nabdhCanShowSmartView(cell)
+                && org.telegram.ui.Components.NabdhSmartView.canShowHistory(this, dialogId)) {
+            ActionBarMenuSubItem reminderItem = new ActionBarMenuSubItem(getParentActivity(), false, false);
+            reminderItem.setTextAndIcon(NabdhStrings.get(getParentActivity(), R.string.NabdhSmartViewRemindReply),
+                    R.drawable.msg_calendar2);
+            reminderItem.setMinimumWidth(160);
+            final int previewAccount = getCurrentAccount();
+            final long previewOwner = getUserConfig().getClientUserId();
+            reminderItem.setOnClickListener(view -> {
+                finishPreviewFragment();
+                AndroidUtilities.runOnUIThread(() -> {
+                    if (getCurrentAccount() == previewAccount && getUserConfig().getClientUserId() == previewOwner
+                            && nabdhIsSmartViewHost()) {
+                        org.telegram.ui.Components.NabdhReminderCenter.chooseTime(this, dialogId, 0);
+                    }
+                }, 350);
+            });
+            previewMenu[0].addView(reminderItem);
+        }
+
         if (!isCommunityCell && nabdhCanShowSmartView(cell)) {
             ActionBarMenuSubItem lockItem = new ActionBarMenuSubItem(getParentActivity(), false, false);
             lockItem.setTextAndIcon(NabdhStrings.get(getParentActivity(), R.string.NabdhSmartViewLock),
@@ -153,6 +173,7 @@ strings = {
     "NabdhSmartViewProtected": ("This chat is locked.", "هذه المحادثة مقفلة."),
     "NabdhSmartViewUnavailable": ("Preview is unavailable for this chat.", "المعاينة غير متاحة لهذه المحادثة."),
     "NabdhSmartViewOpen": ("Open chat", "فتح المحادثة"),
+    "NabdhSmartViewRemindReply": ("Remind me to reply", "ذكّرني بالرد"),
     "NabdhSmartViewComposeScheduled": ("Schedule a message", "إرسال رسالة مجدولة"),
     "NabdhSmartViewSchedule": ("Scheduled messages", "الرسائل المجدولة"),
     "NabdhSmartViewSelect": ("Select", "تحديد"),

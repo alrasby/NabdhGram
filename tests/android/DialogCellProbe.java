@@ -74,7 +74,7 @@ public final class DialogCellProbe extends Instrumentation {
         }
         if (failure[0] == null) {
             String success = phase == null
-                    ? "DIALOG_CELL_PASS: 500 gesture cycles, 500 render cycles, tray dispatch, native local action transitions, localized productivity tools, all six settings destinations and card insets, settings search, Download Center back action, Smart View navigation host, encrypted Workspace, full centered title with status badge, proxy surface, APK installer intent, Translator settings and provider tap, native translation bar and photo/video captions, transfer card controls and upload windows, offline WebView and Camera2 capture"
+                    ? "DIALOG_CELL_PASS: 500 gesture cycles, 500 render cycles, tray dispatch, native local action transitions, localized productivity tools, all six settings destinations and card insets, settings search with Quiet Stories, Download Center back action, Smart View navigation host, encrypted Workspace, full centered title with status badge, proxy surface, APK installer intent, Translator settings and provider tap, native translation bar and photo/video captions, transfer card controls and upload windows, offline WebView and Camera2 capture"
                     : "THEME_RESTART_PASS: " + phase;
             result.putString("stream", "\n" + success + "\n");
             finish(Activity.RESULT_OK, result);
@@ -449,6 +449,16 @@ public final class DialogCellProbe extends Instrumentation {
         if (findSettingsOption(home, stealth) == null) {
             throw new AssertionError("Story Stealth Mode missing from the settings home");
         }
+        int quietId = resources.getField("NabdhQuietStories").getInt(null);
+        String quiet = (String) text.invoke(null, context, quietId);
+        if (findSettingsOption(home, quiet) == null) {
+            throw new AssertionError("Quiet Stories missing from the settings home");
+        }
+        query.setText(quiet);
+        if (findSettingsOption(home, quiet) == null || findSettingsOption(home, stealth) != null) {
+            throw new AssertionError("Quiet Stories and Story Stealth must have distinct search results");
+        }
+        query.setText("");
         String[] sections = {"NabdhAppearanceTitle", "NabdhLanguageTitle", "NabdhPrivacyTitle", "NabdhNetworkTitle",
                 "NabdhShieldTitle", "NabdhProductivityTitle"};
         View appearance = findSettingsOption(home, (String) text.invoke(null, context,
@@ -550,6 +560,7 @@ public final class DialogCellProbe extends Instrumentation {
     }
 
     private static View findSettingsOption(View view, String title) {
+        if (view.getVisibility() != View.VISIBLE) return null;
         CharSequence description = view.getContentDescription();
         if (view.isClickable() && description != null
                 && (title.contentEquals(description) || description.toString().startsWith(title + ". "))) {
