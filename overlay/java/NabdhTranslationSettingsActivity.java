@@ -24,6 +24,7 @@ import org.telegram.ui.Components.NabdhCompactSettings;
 import org.telegram.ui.Components.NabdhGlassRowDecoration;
 import org.telegram.ui.Components.NabdhOfflineTranslationActivity;
 import org.telegram.ui.Components.NabdhTranslationPacksActivity;
+import org.telegram.ui.Components.NabdhOfflineTranslationActivity.Provider;
 import org.telegram.ui.Components.TranslateAlert2;
 
 public final class NabdhTranslationSettingsActivity extends BaseFragment {
@@ -73,17 +74,18 @@ public final class NabdhTranslationSettingsActivity extends BaseFragment {
                 R.string.NabdhTranslatorSheet, R.string.NabdhTranslatorInline);
         addToggle(messages, label(R.string.NabdhReadDisplayBoth), DISPLAY_ORIGINAL, false);
         addProviderRow(messages);
-        addTargetRow(messages);
-        excludedRow = addRow(messages, LocaleController.getString(R.string.DoNotTranslate), () -> {
+        LinearLayout chats = addSection(rows, label(R.string.NabdhTranslatorChatBehavior));
+        addTargetRow(chats);
+        excludedRow = addRow(chats, LocaleController.getString(R.string.DoNotTranslate), () -> {
             RestrictedLanguagesSelectActivity picker = new RestrictedLanguagesSelectActivity();
             picker.setCurrentAccount(currentAccount);
             presentFragment(picker);
         });
-        addAutoModeRow(messages);
-        addToggle(messages, label(R.string.NabdhTranslatorKeepFormatting), KEEP_FORMATTING, true);
+        addAutoModeRow(chats);
+        addToggle(chats, label(R.string.NabdhTranslatorKeepFormatting), KEEP_FORMATTING, true);
         if (MessagesController.getInstance(currentAccount).isTranslationsManualEnabled()) {
-            addToggle(messages, LocaleController.getString(R.string.ShowTranslateChatButton), ENTIRE_CHAT, true);
-            addToggle(messages, label(R.string.NabdhTranslatorShortcut), SHOW_SHORTCUT, true);
+            addToggle(chats, LocaleController.getString(R.string.ShowTranslateChatButton), ENTIRE_CHAT, true);
+            addToggle(chats, label(R.string.NabdhTranslatorShortcut), SHOW_SHORTCUT, true);
         }
 
         LinearLayout packs = addSection(rows, label(R.string.NabdhTranslatorLanguagePacks));
@@ -92,7 +94,10 @@ public final class NabdhTranslationSettingsActivity extends BaseFragment {
             models.setCurrentAccount(currentAccount);
             presentFragment(models);
         });
-        addRow(packs, R.string.NabdhOfflineTitle, this::openPersonalTranslator);
+        LinearLayout personal = addSection(rows, label(R.string.NabdhTranslatorPersonalText));
+        addRow(personal, R.string.NabdhOfflineTitle, () -> openPersonalTranslator(Provider.DEVICE));
+        addRow(personal, R.string.NabdhMicrosoftTranslator, () -> openPersonalTranslator(Provider.MICROSOFT));
+        addRow(personal, R.string.NabdhDeepLTranslator, () -> openPersonalTranslator(Provider.DEEPL));
         updateExclusions();
         return scroll;
     }
@@ -113,8 +118,8 @@ public final class NabdhTranslationSettingsActivity extends BaseFragment {
         excludedRow.setTextAndValue(LocaleController.getString(R.string.DoNotTranslate), String.join(", ", names), true);
     }
 
-    private void openPersonalTranslator() {
-        NabdhOfflineTranslationActivity editor = new NabdhOfflineTranslationActivity();
+    private void openPersonalTranslator(Provider provider) {
+        NabdhOfflineTranslationActivity editor = new NabdhOfflineTranslationActivity(provider);
         editor.setCurrentAccount(currentAccount);
         presentFragment(editor);
     }

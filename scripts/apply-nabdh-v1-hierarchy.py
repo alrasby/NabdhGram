@@ -120,10 +120,12 @@ replace("            nabdhV1Button(context, content, R.string.NabdhV1Save,",
         "            if (featureId == 302) nabdhV1Button(context, content, R.string.NabdhV1Save,", "save note")
 replace("            nabdhV1Button(context, content, R.string.NabdhV1OpenWorkspace,",
         "            if (featureId == 302) nabdhV1Button(context, content, R.string.NabdhV1OpenWorkspace,", "open notes")
-for symbol, detail in [("NabdhV1DataSettings", 501), ("NabdhV1CacheSettings", 502), ("NabdhV1ProxySettings", 503)]:
-    replace(f"        nabdhV1Button(context, content, R.string.{symbol},",
-            f"        if (featureId == {detail}) nabdhV1Button(context, content, R.string.{symbol},",
-            symbol)
+for symbol, destination in [("NabdhV1DataSettings", "DataSettingsActivity"),
+                            ("NabdhV1CacheSettings", "CacheControlActivity"),
+                            ("NabdhV1ProxySettings", "ProxyListActivity")]:
+    replace(f"""        nabdhV1Button(context, content, R.string.{symbol},
+            () -> presentFragment(new {destination}()));
+""", "", symbol)
 
 replace("        fragmentView = scroll;",
         """        if (featureId == 102) {
@@ -409,12 +411,12 @@ locales = {
         "NabdhHTranslationDescription": "Enable the Translate menu in language settings, then press and hold a message and choose Translate. Whole-chat translation depends on your Telegram account.",
         "NabdhHVoice": "Voice Clarity",
         "NabdhHVoiceDescription": "Optional gentle boost for voice messages is available below. Noise removal and advanced clarity DSP remain in development.",
-        "NabdhHData": "Wi-Fi and mobile downloads",
-        "NabdhHDataDescription": "Choose which media Telegram downloads on Wi-Fi, mobile data or roaming.",
-        "NabdhHStorage": "Storage and cache",
-        "NabdhHStorageDescription": "Review Telegram's native cache, retained media and storage limits.",
-        "NabdhHProxy": "Proxy and connection",
-        "NabdhHProxyDescription": "Manage Telegram-compatible proxies using the native settings screen.",
+        "NabdhHData": "Downloads and transfers",
+        "NabdhHDataDescription": "Open the download tools and adjust large-file transfer speed.",
+        "NabdhHStorage": "Media privacy",
+        "NabdhHStorageDescription": "Check photo metadata before sharing.",
+        "NabdhHProxy": "Proxy banner",
+        "NabdhHProxyDescription": "Choose whether to show the proxy sponsor banner.",
         "NabdhHFonts": "Fonts, size and weight",
         "NabdhHFontsDescription": "Choose fonts and tune user-interface and chat text using existing NabdhGram typography controls.",
         "NabdhHThemes": "Glass themes and colors",
@@ -454,12 +456,12 @@ locales = {
         "NabdhHTranslationDescription": "فعّل خيار إظهار الترجمة من إعدادات اللغة، ثم اضغط مطولًا على رسالة واختر ترجمة. إتاحة ترجمة المحادثة كاملة تعتمد على حساب Telegram.",
         "NabdhHVoice": "وضوح الصوت",
         "NabdhHVoiceDescription": "يتوفر أدناه تعزيز اختياري خفيف لصوت الرسائل. إزالة الضوضاء ومعالجة الوضوح المتقدمة قيد التطوير.",
-        "NabdhHData": "تنزيلات الواي فاي والبيانات",
-        "NabdhHDataDescription": "اختر الوسائط التي ينزّلها Telegram عبر واي فاي أو بيانات الهاتف أو التجوال.",
-        "NabdhHStorage": "التخزين والذاكرة المؤقتة",
-        "NabdhHStorageDescription": "مراجعة خيارات Telegram الأصلية للتخزين وإدارة الوسائط والذاكرة المؤقتة.",
-        "NabdhHProxy": "البروكسي والاتصال",
-        "NabdhHProxyDescription": "إدارة بروكسي Telegram من إعداداته الأصلية.",
+        "NabdhHData": "التنزيل ونقل الملفات",
+        "NabdhHDataDescription": "افتح أدوات التنزيل واضبط سرعة نقل الملفات الكبيرة.",
+        "NabdhHStorage": "خصوصية الوسائط",
+        "NabdhHStorageDescription": "افحص البيانات الوصفية للصور قبل مشاركتها.",
+        "NabdhHProxy": "لافتة البروكسي",
+        "NabdhHProxyDescription": "اختر ما إذا كنت تريد إظهار لافتة راعي البروكسي.",
         "NabdhHFonts": "الخطوط والحجم والوزن",
         "NabdhHFontsDescription": "اختيار الخطوط وتعديل حجم نصوص التطبيق والمحادثات عبر خيارات نبض جرام القائمة.",
         "NabdhHThemes": "ثيمات Glass والألوان",

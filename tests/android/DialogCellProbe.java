@@ -73,7 +73,7 @@ public final class DialogCellProbe extends Instrumentation {
         }
         if (failure[0] == null) {
             String success = phase == null
-                    ? "DIALOG_CELL_PASS: 500 gesture cycles, 500 render cycles, tray dispatch, native local action transitions, localized productivity tools, all five settings destinations and card insets, encrypted Workspace, full centered title with status badge, proxy surface, APK installer intent, Translator settings and provider tap, native translation bar and photo/video captions, transfer card controls and upload windows, offline WebView and Camera2 capture"
+                    ? "DIALOG_CELL_PASS: 500 gesture cycles, 500 render cycles, tray dispatch, native local action transitions, localized productivity tools, all five settings destinations and card insets, settings search, encrypted Workspace, full centered title with status badge, proxy surface, APK installer intent, Translator settings and provider tap, native translation bar and photo/video captions, transfer card controls and upload windows, offline WebView and Camera2 capture"
                     : "THEME_RESTART_PASS: " + phase;
             result.putString("stream", "\n" + success + "\n");
             finish(Activity.RESULT_OK, result);
@@ -369,6 +369,18 @@ public final class DialogCellProbe extends Instrumentation {
         toolbar.set(settings, toolbarType.getConstructor(Context.class).newInstance(context));
         parent.set(settings, navigation);
         View home = (View) hub.getMethod("createView", Context.class).invoke(settings, context);
+        Object menu = toolbarType.getField("menu").get(toolbar.get(settings));
+        Object search = menu.getClass().getMethod("getItem", int.class).invoke(menu, 0);
+        android.widget.EditText query = (android.widget.EditText) search.getClass()
+                .getMethod("getSearchField").invoke(search);
+        int translationLabel = resources.getField("NabdhHTranslation").getInt(null);
+        int packLabel = resources.getField("NabdhTranslatorManagePacks").getInt(null);
+        query.setText((String) text.invoke(null, context, packLabel));
+        View match = findSettingsOption(home, (String) text.invoke(null, context, translationLabel));
+        if (match == null || !match.performClick() || !translator.isInstance(opened[0])) {
+            throw new AssertionError("Settings search did not open the matching Translator");
+        }
+        query.setText("");
         String[] sections = {"NabdhPrivacyTitle", "NabdhCompactStyleLanguageTitle", "NabdhNetworkTitle",
                 "NabdhShieldTitle", "NabdhProductivityTitle"};
         int deferredTitle = resources.getField("NabdhIntelligenceTitle").getInt(null);
@@ -390,6 +402,14 @@ public final class DialogCellProbe extends Instrumentation {
             View page = (View) category.getMethod("createView", Context.class).invoke(destination, context);
             page.measure(width, height);
             page.layout(0, 0, page.getMeasuredWidth(), page.getMeasuredHeight());
+            if ("NabdhPrivacyTitle".equals(section)) {
+                for (String duplicate : new String[]{"NabdhPrivacyNotifications", "NabdhPrivacySessions"}) {
+                    int id = resources.getField(duplicate).getInt(null);
+                    if (findSettingsOption(page, (String) text.invoke(null, context, id)) != null) {
+                        throw new AssertionError("Native setting duplicated in NabdhGram settings: " + duplicate);
+                    }
+                }
+            }
             if ("NabdhCompactStyleLanguageTitle".equals(section)) {
                 parent.set(destination, navigation);
                 int translationTitle = resources.getField("NabdhHTranslation").getInt(null);
@@ -452,7 +472,6 @@ public final class DialogCellProbe extends Instrumentation {
             View row = messages.getChildAt(i);
             if (!rowType.isInstance(row)) continue;
             CharSequence label = ((TextView) getTextView.invoke(row)).getText();
-            foundExclusions |= !expected.startsWith("LOC_ERR") && expected.contentEquals(label);
             if (providerTitle.contentEquals(label)) {
                 ViewGroup details = (ViewGroup) messages.getChildAt(i + 1);
                 if (details.getVisibility() != View.GONE || !row.performClick() || details.getVisibility() != View.VISIBLE) {
@@ -473,6 +492,14 @@ public final class DialogCellProbe extends Instrumentation {
                     throw new AssertionError("Translator provider did not open and close its in-page details");
                 }
                 tappedProvider = true;
+            }
+        }
+        ViewGroup chatSettings = (ViewGroup) rows.getChildAt(3);
+        for (int i = 0; i < chatSettings.getChildCount(); i++) {
+            View row = chatSettings.getChildAt(i);
+            if (rowType.isInstance(row)) {
+                CharSequence label = ((TextView) getTextView.invoke(row)).getText();
+                foundExclusions |= !expected.startsWith("LOC_ERR") && expected.contentEquals(label);
             }
         }
         if (!foundExclusions || !tappedProvider) {

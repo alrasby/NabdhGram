@@ -33,9 +33,8 @@ check("nabdhAppearanceLanguageMenu(context, content);" in page and
       "Appearance/Language must group existing live fonts, themes and backup")
 check("R.string.NabdhAppearanceLauncher" not in page and
       "R.string.NabdhAppearanceLanguageInfo" not in page and
-      "if (id == 401)" in page and
-      "new NabdhTranslationSettingsActivity()" in page and
-      "presentFragment(translator);" in page,
+      "id == 401 ? new NabdhTranslationSettingsActivity()" in page and
+      "presentFragment(nabdhFeatureDestination(" in page,
       "hide redundant app icon/language rows and open the Translator directly")
 check("NabdhAppearancePickerActivity.ICON_PACKS" in page and
       "NabdhAppearancePickerActivity.EMOJI_SETS" in page and

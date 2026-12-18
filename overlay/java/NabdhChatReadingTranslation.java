@@ -426,6 +426,7 @@ final class NabdhChatReadingTranslation {
             finish();
             refresh();
             chat.nabdhUpdateReadingShortcut();
+            onScrollIdle();
             if (explicit && items.stream().noneMatch(item -> results.containsKey(item.getId()))) {
                 message(R.string.NabdhTranslatorDeviceSkipped);
             }
@@ -439,7 +440,9 @@ final class NabdhChatReadingTranslation {
         String original = item.messageOwner.message;
         translateDevice(original, source, target, excluded, () -> running(token), result -> {
             if (!running(token)) return;
-            if (eligible(item) && TextUtils.equals(original, item.messageOwner.message)) {
+            // A recycled cell can hold another post while ML Kit is working.
+            if (visibleMessages().get(item.getId()) == item
+                    && TextUtils.equals(original, item.messageOwner.message)) {
                 rememberAttempt(item.getId(), original);
                 if (!TextUtils.isEmpty(result)) saveDeviceResult(item.getId(), original, result);
             }
@@ -451,13 +454,20 @@ final class NabdhChatReadingTranslation {
         TLRPC.TL_textWithEntities translated = new TLRPC.TL_textWithEntities();
         translated.text = result;
         results.put(id, new Entry(original, translated));
+        if (results.size() > MAX_RESULTS) {
+            int oldest = results.keySet().iterator().next();
+            results.remove(oldest);
+            attempted.remove(oldest);
+        }
     }
 
     private static void translateDevice(String original, String from, String to, Set<String> excluded,
                                         BooleanSupplier current, Consumer<String> callback) {
         // Both language identification and model inference run on the device.
-        if (!LanguageDetector.hasSupport()) {
-            AndroidUtilities.runOnUIThread(() -> callback.accept(null));
+        if (TextUtils.isEmpty(to) || !LanguageDetector.hasSupport()) {
+            AndroidUtilities.runOnUIThread(() -> {
+                if (current.getAsBoolean()) callback.accept(null);
+            });
             return;
         }
         LanguageDetector.detectLanguage(original, detected -> AndroidUtilities.runOnUIThread(() -> {
@@ -469,18 +479,20 @@ final class NabdhChatReadingTranslation {
                 return;
             }
             translateDevicePair(original, detected, to, current, callback);
-        }), error -> AndroidUtilities.runOnUIThread(() -> callback.accept(null)));
+        }), error -> AndroidUtilities.runOnUIThread(() -> {
+            if (current.getAsBoolean()) callback.accept(null);
+        }));
     }
 
     private static void translateDevicePair(String text, String from, String to,
                                             BooleanSupplier current, Consumer<String> callback) {
-        String source = TranslateLanguage.fromLanguageTag(from.split("[-_]", 2)[0]);
-        String target = TranslateLanguage.fromLanguageTag(to.split("[-_]", 2)[0]);
-        if (source == null || target == null || source.equals(target)) {
-            callback.accept(null);
-            return;
-        }
         try {
+            String source = TranslateLanguage.fromLanguageTag(from.split("[-_]", 2)[0]);
+            String target = TranslateLanguage.fromLanguageTag(to.split("[-_]", 2)[0]);
+            if (source == null || target == null || source.equals(target)) {
+                callback.accept(null);
+                return;
+            }
             RemoteModelManager.getInstance().getDownloadedModels(TranslateRemoteModel.class).addOnCompleteListener(models -> {
                 if (!current.getAsBoolean()) return;
                 if (!models.isSuccessful() || !hasModel(models.getResult(), source) || !hasModel(models.getResult(), target)) {

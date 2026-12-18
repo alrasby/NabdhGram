@@ -5,6 +5,12 @@
 - The optional Play reviewer entry connects to a separately configured HTTPS service. Two dedicated test accounts can exchange messages and accept voice calls. A test assistant supports independent text and audio loopback over the same transport. Production Telegram sign-in and data remain separate.
 - The hosted Render service passed a two-account HTTPS/WebSocket probe for sign-in, bidirectional messages and PCM audio, call lifecycle and assistant loopback. Verify reviewer access, microphone behavior on two devices and a clean install of the intended Play bundle before entering credentials in Play Console. The service uses dedicated sandbox accounts and data.
 
+## Settings search, Smart View and translation follow-up
+
+- NabdhGram settings search opens matching feature pages in the active account. Removed shortcuts for native data, storage, proxy, notification and session settings. Smart View recognizes the active Chats tab in the pinned navigation host.
+- Microsoft Translator and DeepL are optional editors for independently entered personal text. They require a provider API key held in the editor session. Chat posts and captions continue to use Telegram or installed ML Kit models.
+- The Android probe covers localized settings search and provider navigation. Physical-device acceptance still covers Smart View interactions and translation of real scrolling posts and captions with downloaded models. Live external translators require valid provider credentials.
+
 ## Android build reuse
 
 - The owner-signed workflow verifies emulator evidence before dispatching Release. A version-code increase directly after a tested merge can reuse that evidence if the app source and build inputs are otherwise identical. The standalone phone-debug evidence option applies only to debug invocations. Signed candidates still run clean-install and signed-upgrade smoke tests before APK upload.

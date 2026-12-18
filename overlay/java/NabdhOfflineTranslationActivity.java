@@ -30,6 +30,19 @@ import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.NabdhStrings;
 
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import okhttp3.Call;
+import okhttp3.Callback;
+import okhttp3.HttpUrl;
+import okhttp3.MediaType;
+import okhttp3.OkHttpClient;
+import okhttp3.Request;
+import okhttp3.RequestBody;
+import okhttp3.Response;
+
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.Locale;
@@ -53,12 +66,33 @@ public final class NabdhOfflineTranslationActivity extends BaseFragment {
     private boolean busy;
     private int operation;
     private final boolean presetPair;
+    public enum Provider { DEVICE, MICROSOFT, DEEPL }
+    private final Provider provider;
+    private EditText apiKey;
+    private EditText azureRegion;
+    private Call remoteCall;
+
+    private static final class TranslationHttpClient {
+        static final OkHttpClient INSTANCE = new OkHttpClient.Builder()
+                .followRedirects(false).followSslRedirects(false)
+                .callTimeout(20, java.util.concurrent.TimeUnit.SECONDS)
+                .build();
+    }
 
     public NabdhOfflineTranslationActivity() {
         this(null, null);
     }
 
     public NabdhOfflineTranslationActivity(String source, String target) {
+        this(source, target, Provider.DEVICE);
+    }
+
+    public NabdhOfflineTranslationActivity(Provider provider) {
+        this(null, null, provider);
+    }
+
+    private NabdhOfflineTranslationActivity(String source, String target, Provider provider) {
+        this.provider = provider;
         this.source = source;
         this.target = target;
         presetPair = source != null && target != null;
@@ -66,7 +100,11 @@ public final class NabdhOfflineTranslationActivity extends BaseFragment {
 
     @Override
     public View createView(Context context) {
-        actionBar.setTitle(label(context, R.string.NabdhOfflineTitle));
+        actionBar.setTitle(label(context, switch (provider) {
+            case MICROSOFT -> R.string.NabdhMicrosoftTranslator;
+            case DEEPL -> R.string.NabdhDeepLTranslator;
+            case DEVICE -> R.string.NabdhOfflineTitle;
+        }));
         actionBar.setBackButtonImage(R.drawable.ic_ab_back);
         actionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
             @Override
@@ -82,7 +120,11 @@ public final class NabdhOfflineTranslationActivity extends BaseFragment {
         root.setLayoutDirection(LocaleController.isRTL ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
         int padding = AndroidUtilities.dp(18);
         root.setPadding(padding, padding, padding, padding);
-        root.addView(text(context, label(context, R.string.NabdhOfflineIntro)));
+        root.addView(text(context, label(context, switch (provider) {
+            case MICROSOFT -> R.string.NabdhMicrosoftIntro;
+            case DEEPL -> R.string.NabdhDeepLIntro;
+            case DEVICE -> R.string.NabdhOfflineIntro;
+        })));
 
         if (presetPair) {
             root.addView(text(context, label(context, R.string.NabdhReadFrom) + " · " + languageName(source)));
@@ -92,8 +134,16 @@ public final class NabdhOfflineTranslationActivity extends BaseFragment {
             targetButton = button(root, R.string.NabdhReadTo, () -> chooseLanguage(false));
             updateLanguages(context);
         }
-        downloadButton = button(root, R.string.NabdhOfflineDownload, this::confirmDownload);
-        modelsButton = button(root, R.string.NabdhOfflineModels, this::showDownloadedModels);
+        if (provider == Provider.DEVICE) {
+            downloadButton = button(root, R.string.NabdhOfflineDownload, this::confirmDownload);
+            modelsButton = button(root, R.string.NabdhOfflineModels, this::showDownloadedModels);
+        } else {
+            apiKey = credential(root, provider == Provider.MICROSOFT
+                    ? R.string.NabdhMicrosoftKey : R.string.NabdhDeepLKey, true);
+            if (provider == Provider.MICROSOFT) {
+                azureRegion = credential(root, R.string.NabdhMicrosoftRegion, false);
+            }
+        }
 
         input = new EditText(context);
         NabdhToolUi.styleInput(context, input);
@@ -109,7 +159,11 @@ public final class NabdhOfflineTranslationActivity extends BaseFragment {
         authored.setText(label(context, R.string.NabdhPersonalAttest));
         authored.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, getResourceProvider()));
         root.addView(authored);
-        translateButton = button(root, R.string.NabdhOfflineTranslate, this::translate);
+        translateButton = button(root, switch (provider) {
+            case MICROSOFT -> R.string.NabdhMicrosoftTranslate;
+            case DEEPL -> R.string.NabdhDeepLTranslate;
+            case DEVICE -> R.string.NabdhOfflineTranslate;
+        }, this::translate);
         status = text(context, "");
         status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         root.addView(status);
@@ -131,6 +185,24 @@ public final class NabdhOfflineTranslationActivity extends BaseFragment {
         scroll.addView(root);
         fragmentView = scroll;
         return scroll;
+    }
+
+    private EditText credential(LinearLayout layout, int hint, boolean password) {
+        Context context = layout.getContext();
+        EditText field = new EditText(context);
+        NabdhToolUi.styleInput(context, field);
+        field.setSingleLine(true);
+        field.setSaveEnabled(false);
+        if (android.os.Build.VERSION.SDK_INT >= 26) {
+            field.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
+        }
+        field.setInputType(android.text.InputType.TYPE_CLASS_TEXT | (password
+                ? android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+                : android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS));
+        field.setHint(label(context, hint));
+        field.setFilters(new InputFilter[]{new InputFilter.LengthFilter(100)});
+        layout.addView(field);
+        return field;
     }
 
     private Button button(LinearLayout layout, int title, Runnable action) {
@@ -186,6 +258,12 @@ public final class NabdhOfflineTranslationActivity extends BaseFragment {
         Context context = getParentActivity();
         if (context == null || busy) return;
         var languages = languages();
+        if (provider == Provider.DEEPL) {
+            Set<String> supported = Set.of("ar", "bg", "cs", "da", "de", "el", "en", "es", "et", "fi", "fr",
+                    "hu", "id", "it", "ja", "ko", "lt", "lv", "nl", "pl", "pt", "ro", "ru", "sk", "sl",
+                    "sv", "th", "tr", "uk", "vi", "zh");
+            languages.removeIf(code -> !supported.contains(code));
+        }
         CharSequence[] items = new CharSequence[languages.size()];
         for (int i = 0; i < items.length; i++) items[i] = languageName(languages.get(i));
         showDialog(new AlertDialog.Builder(context, getResourceProvider())
@@ -244,6 +322,10 @@ public final class NabdhOfflineTranslationActivity extends BaseFragment {
             return;
         }
         output.setText("");
+        if (provider != Provider.DEVICE) {
+            translateRemotely(original);
+            return;
+        }
         int token = start(R.string.NabdhPersonalWorking);
         try {
             RemoteModelManager.getInstance().getDownloadedModels(TranslateRemoteModel.class)
@@ -263,6 +345,85 @@ public final class NabdhOfflineTranslationActivity extends BaseFragment {
         } catch (RuntimeException unavailable) {
             complete(token, R.string.NabdhOfflineFailed);
         }
+    }
+
+    private void translateRemotely(String text) {
+        String key = apiKey.getText().toString().trim();
+        String region = azureRegion == null ? "" : azureRegion.getText().toString().trim();
+        if (!key.matches("[A-Za-z0-9._~+/=:-]{16,100}") || !region.matches("[A-Za-z0-9-]{0,40}")) {
+            status.setText(label(status.getContext(), provider == Provider.MICROSOFT
+                    ? R.string.NabdhMicrosoftNeedKey : R.string.NabdhDeepLNeedKey));
+            return;
+        }
+        int token = start(R.string.NabdhPersonalWorking);
+        try {
+            Request request = provider == Provider.MICROSOFT
+                    ? microsoftRequest(text, key, region) : deepLRequest(text, key);
+            remoteCall = TranslationHttpClient.INSTANCE.newCall(request);
+            remoteCall.enqueue(new Callback() {
+                @Override public void onFailure(Call call, IOException failure) {
+                    AndroidUtilities.runOnUIThread(() -> finishRemote(token, text, null));
+                }
+
+                @Override public void onResponse(Call call, Response response) {
+                    String translated = null;
+                    try (response) {
+                        if (response.isSuccessful()) {
+                            String body = response.peekBody(65536).string();
+                            JSONObject result = provider == Provider.MICROSOFT
+                                    ? new JSONArray(body).getJSONObject(0) : new JSONObject(body);
+                            translated = result.getJSONArray("translations").getJSONObject(0).getString("text");
+                        }
+                    } catch (IOException | org.json.JSONException unavailable) {
+                        // The request and response can contain private text and credentials.
+                    }
+                    String result = translated;
+                    AndroidUtilities.runOnUIThread(() -> finishRemote(token, text, result));
+                }
+            });
+        } catch (RuntimeException | org.json.JSONException unavailable) {
+            finishRemote(token, text, null);
+        }
+    }
+
+    private Request microsoftRequest(String text, String key, String region) throws org.json.JSONException {
+        HttpUrl endpoint = new HttpUrl.Builder().scheme("https")
+                .host("api.cognitive.microsofttranslator.com").addPathSegment("translate")
+                .addQueryParameter("api-version", "3.0")
+                .addQueryParameter("from", "zh".equals(source) ? "zh-Hans" : source)
+                .addQueryParameter("to", "zh".equals(target) ? "zh-Hans" : target).build();
+        String payload = new JSONArray().put(new JSONObject().put("Text", text)).toString();
+        Request.Builder request = new Request.Builder().url(endpoint)
+                .header("Ocp-Apim-Subscription-Key", key)
+                .post(RequestBody.create(payload, MediaType.get("application/json; charset=utf-8")));
+        if (!region.isEmpty()) request.header("Ocp-Apim-Subscription-Region", region);
+        return request.build();
+    }
+
+    private Request deepLRequest(String text, String key) throws org.json.JSONException {
+        String host = key.endsWith(":fx") ? "api-free.deepl.com" : "api.deepl.com";
+        String targetLanguage = switch (target) {
+            case "en" -> "EN-US";
+            case "pt" -> "PT-PT";
+            case "zh" -> "ZH-HANS";
+            default -> target.toUpperCase(Locale.ROOT);
+        };
+        String payload = new JSONObject().put("text", new JSONArray().put(text))
+                .put("source_lang", source.toUpperCase(Locale.ROOT))
+                .put("target_lang", targetLanguage).toString();
+        return new Request.Builder().url("https://" + host + "/v2/translate")
+                .header("Authorization", "DeepL-Auth-Key " + key)
+                .post(RequestBody.create(payload, MediaType.get("application/json; charset=utf-8"))).build();
+    }
+
+    private void finishRemote(int token, String text, String translation) {
+        if (!live(token)) return;
+        remoteCall = null;
+        if (translation != null && text.equals(input.getText().toString().trim()) && authored.isChecked()) {
+            output.setText(translation);
+        }
+        int error = provider == Provider.MICROSOFT ? R.string.NabdhMicrosoftFailed : R.string.NabdhDeepLFailed;
+        complete(token, translation == null ? error : 0);
     }
 
     private static boolean hasModel(Set<TranslateRemoteModel> models, String language) {
@@ -355,9 +516,11 @@ public final class NabdhOfflineTranslationActivity extends BaseFragment {
         busy = value;
         if (sourceButton != null) sourceButton.setEnabled(!value);
         if (targetButton != null) targetButton.setEnabled(!value);
-        downloadButton.setEnabled(!value);
+        if (downloadButton != null) downloadButton.setEnabled(!value);
+        if (modelsButton != null) modelsButton.setEnabled(!value);
+        if (apiKey != null) apiKey.setEnabled(!value);
+        if (azureRegion != null) azureRegion.setEnabled(!value);
         translateButton.setEnabled(!value);
-        modelsButton.setEnabled(!value);
     }
 
     private void closeTranslator() {
@@ -370,6 +533,9 @@ public final class NabdhOfflineTranslationActivity extends BaseFragment {
     @Override
     public void onFragmentDestroy() {
         operation++;
+        if (remoteCall != null) remoteCall.cancel();
+        remoteCall = null;
+        if (apiKey != null) apiKey.setText("");
         closeTranslator();
         if (input != null) input.setText("");
         if (output != null) output.setText("");
