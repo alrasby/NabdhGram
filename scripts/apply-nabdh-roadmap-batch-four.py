@@ -9,16 +9,6 @@ ui = root / "java/org/telegram/ui"
 template = Path(__file__).resolve().parents[1] / "overlay/java/NabdhVisibilityPrivacy.java"
 (ui / "Components" / template.name).write_bytes(template.read_bytes())
 
-category = ui / "NabdhGramFeatureCategoryActivity.java"
-source = category.read_text(encoding="utf-8")
-anchor = "        } else if (titleRes == R.string.NabdhPrivacyTitle) {"
-if source.count(anchor) != 1:
-    raise SystemExit("Batch 4 privacy menu anchor changed")
-category.write_text(source.replace(anchor, anchor + """
-            nabdhV1Button(context, content, R.string.NabdhPrivacyPermissions,
-                    () -> org.telegram.ui.Components.NabdhVisibilityPrivacy.openPermissions(this));"""),
-    encoding="utf-8")
-
 strings = {
     "NabdhVisibilityPrivacy": ("Visibility Privacy", "خصوصية الظهور"),
     "NabdhVisibilityLastSeen": ("Last seen, online and read time", "آخر ظهور وحالة الاتصال ووقت القراءة"),
@@ -29,6 +19,7 @@ strings = {
         "يمكن لتيليجرام إخفاء المشاهدات الأخيرة والقادمة للقصص عند تفعيل وضع التخفي. الرد على قصة أو التفاعل معها يكشف مشاهدتك لها."),
     "NabdhVisibilityPremium": ("This account needs Telegram Premium to activate Stealth Mode.",
                                "يتطلب تفعيل وضع التخفي اشتراك تيليجرام بريميوم لهذا الحساب."),
+    "NabdhVisibilityViewPremium": ("View Telegram Premium", "عرض تيليجرام بريميوم"),
     "NabdhVisibilityActivate": ("Activate Stealth Mode", "تفعيل وضع التخفي"),
     "NabdhVisibilityTimeLeft": ("Active time left: %1$s", "المدة المتبقية للتخفي: %1$s"),
     "NabdhVisibilityCooldown": ("Time before next activation: %1$s", "الوقت المتبقي قبل إعادة التفعيل: %1$s"),
@@ -38,7 +29,6 @@ strings = {
                                   "لم يؤكد تيليجرام التفعيل. تحقق من الاتصال وأعد فتح وضع التخفي."),
     "NabdhPrivacyNotifications": ("Notification previews", "معاينات الإشعارات"),
     "NabdhPrivacySessions": ("Devices and active sessions", "الأجهزة والجلسات النشطة"),
-    "NabdhPrivacyPermissions": ("Android app permissions", "أذونات التطبيق في أندرويد"),
     "NabdhShieldCompareChecksum": ("Compare SHA-256", "مقارنة بصمة SHA-256"),
     "NabdhShieldChecksumHint": ("Expected SHA-256 from the publisher", "بصمة SHA-256 المتوقعة من الناشر"),
     "NabdhShieldChecksumInvalid": ("Enter a SHA-256 checksum of 64 hexadecimal characters.",

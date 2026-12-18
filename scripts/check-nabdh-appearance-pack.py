@@ -25,12 +25,12 @@ check('android:name="org.telegram.ui.NabdhAppearancePickerActivity"' in manifest
       'android:exported="false"' in
       manifest.split('android:name="org.telegram.ui.NabdhAppearancePickerActivity"')[1].split("/>")[0],
       "native picker must remain an unexported internal screen")
-check("nabdhAppearanceLanguageMenu(context, content);" in page and
-      "titleRes == R.string.NabdhLanguageTitle" in page and
+check("nabdhAppearanceMenu(context, content);" in page and
+      "featureId == 0 && titleRes == R.string.NabdhAppearanceTitle" in page and
       "nabdhFeatureRow(context, content, 601);" in page and
       "nabdhFeatureRow(context, content, 602);" in page and
       "nabdhFeatureRow(context, content, 603);" in page,
-      "Appearance/Language must group existing live fonts, themes and backup")
+      "Appearance must group existing live fonts, themes and backup")
 check("R.string.NabdhAppearanceLauncher" not in page and
       "R.string.NabdhAppearanceLanguageInfo" not in page and
       "id == 401 ? new NabdhTranslationSettingsActivity()" in page and
@@ -42,7 +42,6 @@ check("NabdhAppearancePickerActivity.ICON_PACKS" in page and
       "all three new selection screens must be reachable")
 check("NabdhCompactSettings.header(context, content," in page and
       "NabdhAppearanceTextIcons" in page and "NabdhAppearanceThemesGroup" in page and
-      "NabdhAppearanceLanguageGroup" in page and
       "NabdhAppearanceBackupGroup" in page,
       "visual section grouping is incomplete")
 check("NabdhEmojiPacks" not in picker and
@@ -116,5 +115,5 @@ for language in ("values","values-ar"):
 check("AlarmManager" not in picker and "READ_CONTACTS" not in picker and
       "sendMessage(" not in picker,
       "appearance screen cannot monitor chats or trigger send operations")
-print("PASS: Appearance/Language, native Telegram/Android emoji, four icon styles "
+print("PASS: Appearance, native Telegram/Android emoji, four icon styles "
       "(21 originals plus 63 real first-party vectors) and native notification variants")

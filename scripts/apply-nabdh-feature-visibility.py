@@ -25,11 +25,9 @@ def change(before, after, name):
         raise SystemExit(f"Feature visibility: {name} anchor changed ({n})")
     s = s.replace(before, after, 1)
 
-for feature in (203, 401):
-    before = f"            nabdhFeatureRow(context, content, {feature});"
-    after = (f"            if (org.telegram.ui.Components.NabdhFeatureGates.visible({feature})) "
-             f"nabdhFeatureRow(context, content, {feature});")
-    change(before, after, f"placeholder feature {feature}")
+change("            nabdhFeatureRow(context, content, 203);",
+       "            if (org.telegram.ui.Components.NabdhFeatureGates.visible(203)) "
+       "nabdhFeatureRow(context, content, 203);", "preview help")
 
 chat = """            nabdhV1Button(context, content, R.string.NabdhAiChatLaunch,
                 () -> context.startActivity(new android.content.Intent(
@@ -48,10 +46,11 @@ page.write_text(s, encoding="utf-8")
 # section calls and all private source components, but suppress the row.
 hub = ui / "NabdhGramSettingsActivity.java"
 h = hub.read_text(encoding="utf-8")
-old = "        if (titleRes == R.string.NabdhAppearanceTitle) return;"
-new = old + """
+old = "        final int accent = org.telegram.ui.Components.NabdhDynamicAccent.accent(context,"
+new = """
         if (titleRes == R.string.NabdhIntelligenceTitle &&
-                !org.telegram.ui.Components.NabdhFeatureGates.publicAiEnabled(context)) return;"""
+                !org.telegram.ui.Components.NabdhFeatureGates.publicAiEnabled(context)) return;
+""" + old
 if h.count(old) != 1:
     raise SystemExit(f"Public NabdhAI row gate anchor changed ({h.count(old)})")
 hub.write_text(h.replace(old, new, 1), encoding="utf-8")

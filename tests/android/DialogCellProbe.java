@@ -74,7 +74,7 @@ public final class DialogCellProbe extends Instrumentation {
         }
         if (failure[0] == null) {
             String success = phase == null
-                    ? "DIALOG_CELL_PASS: 500 gesture cycles, 500 render cycles, tray dispatch, native local action transitions, localized productivity tools, all five settings destinations and card insets, settings search, Download Center back action, Smart View navigation host, encrypted Workspace, full centered title with status badge, proxy surface, APK installer intent, Translator settings and provider tap, native translation bar and photo/video captions, transfer card controls and upload windows, offline WebView and Camera2 capture"
+                    ? "DIALOG_CELL_PASS: 500 gesture cycles, 500 render cycles, tray dispatch, native local action transitions, localized productivity tools, all six settings destinations and card insets, settings search, Download Center back action, Smart View navigation host, encrypted Workspace, full centered title with status badge, proxy surface, APK installer intent, Translator settings and provider tap, native translation bar and photo/video captions, transfer card controls and upload windows, offline WebView and Camera2 capture"
                     : "THEME_RESTART_PASS: " + phase;
             result.putString("stream", "\n" + success + "\n");
             finish(Activity.RESULT_OK, result);
@@ -449,8 +449,15 @@ public final class DialogCellProbe extends Instrumentation {
         if (findSettingsOption(home, stealth) == null) {
             throw new AssertionError("Story Stealth Mode missing from the settings home");
         }
-        String[] sections = {"NabdhPrivacyTitle", "NabdhCompactStyleLanguageTitle", "NabdhNetworkTitle",
+        String[] sections = {"NabdhAppearanceTitle", "NabdhLanguageTitle", "NabdhPrivacyTitle", "NabdhNetworkTitle",
                 "NabdhShieldTitle", "NabdhProductivityTitle"};
+        View appearance = findSettingsOption(home, (String) text.invoke(null, context,
+                resources.getField("NabdhAppearanceTitle").getInt(null)));
+        View language = findSettingsOption(home, (String) text.invoke(null, context,
+                resources.getField("NabdhLanguageTitle").getInt(null)));
+        if (!followsSetting(appearance, language)) {
+            throw new AssertionError("Language must be the next card below Appearance");
+        }
         int deferredTitle = resources.getField("NabdhIntelligenceTitle").getInt(null);
         if (findSettingsOption(home, (String) text.invoke(null, context, deferredTitle)) != null) {
             throw new AssertionError("Deferred intelligence section appeared in public settings");
@@ -471,6 +478,13 @@ public final class DialogCellProbe extends Instrumentation {
             page.measure(width, height);
             page.layout(0, 0, page.getMeasuredWidth(), page.getMeasuredHeight());
             if ("NabdhPrivacyTitle".equals(section)) {
+                View scheduled = findSettingsOption(page, (String) text.invoke(null, context,
+                        resources.getField("NabdhHScheduled").getInt(null)));
+                View locks = findSettingsOption(page, (String) text.invoke(null, context,
+                        resources.getField("NabdhChatLockTitle").getInt(null)));
+                if (!followsSetting(scheduled, locks)) {
+                    throw new AssertionError("Chat locks must be the next card below Scheduled messages");
+                }
                 for (String duplicate : new String[]{"NabdhPrivacyNotifications", "NabdhPrivacySessions", "NabdhVisibilityStealth"}) {
                     int id = resources.getField(duplicate).getInt(null);
                     if (findSettingsOption(page, (String) text.invoke(null, context, id)) != null) {
@@ -510,7 +524,13 @@ public final class DialogCellProbe extends Instrumentation {
                     }
                 }
             }
-            if ("NabdhCompactStyleLanguageTitle".equals(section)) {
+            if ("NabdhAppearanceTitle".equals(section)) {
+                String caption = (String) text.invoke(null, context, translationLabel);
+                if (findSettingsOption(page, caption) != null) {
+                    throw new AssertionError("Translator appeared in Appearance");
+                }
+            }
+            if ("NabdhLanguageTitle".equals(section)) {
                 parent.set(destination, navigation);
                 int translationTitle = resources.getField("NabdhHTranslation").getInt(null);
                 View translation = findSettingsOption(page, (String) text.invoke(null, context, translationTitle));
@@ -520,6 +540,13 @@ public final class DialogCellProbe extends Instrumentation {
                 }
             }
         }
+    }
+
+    private static boolean followsSetting(View first, View second) {
+        if (first == null || second == null || !(first.getParent() instanceof ViewGroup)
+                || first.getParent() != second.getParent()) return false;
+        ViewGroup group = (ViewGroup) first.getParent();
+        return group.indexOfChild(second) == group.indexOfChild(first) + 1;
     }
 
     private static View findSettingsOption(View view, String title) {

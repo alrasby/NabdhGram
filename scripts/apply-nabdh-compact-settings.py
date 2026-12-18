@@ -62,10 +62,6 @@ main = java / "NabdhGramSettingsActivity.java"
 source = main.read_text(encoding="utf-8")
 assert source.count("section(context, content, R.string.") == 7, "preserve all seven native-ordered categories"
 section = r'''    private void section(Context context, LinearLayout parent, int titleRes, int descriptionRes) {
-        // Language and Appearance share a single category. Preserve the
-        // original Appearance invocation for pinned-source order contracts,
-        // but never draw a duplicate card.
-        if (titleRes == R.string.NabdhAppearanceTitle) return;
         final int accent = org.telegram.ui.Components.NabdhDynamicAccent.accent(context,
                 Theme.getColor(Theme.key_windowBackgroundWhiteBlueText));
         final int icon = titleRes == R.string.NabdhShieldTitle ? R.drawable.settings_privacy
@@ -79,18 +75,16 @@ section = r'''    private void section(Context context, LinearLayout parent, int
         if (titleRes == R.string.NabdhShieldTitle) summaryRes = R.string.NabdhCompactShield;
         else if (titleRes == R.string.NabdhPrivacyTitle) summaryRes = R.string.NabdhCompactPrivacy;
         else if (titleRes == R.string.NabdhProductivityTitle) summaryRes = R.string.NabdhCompactProductivity;
-        else if (titleRes == R.string.NabdhLanguageTitle) summaryRes = R.string.NabdhCompactStyleLanguage;
+        else if (titleRes == R.string.NabdhLanguageTitle) summaryRes = R.string.NabdhCompactLanguage;
         else if (titleRes == R.string.NabdhNetworkTitle) summaryRes = R.string.NabdhCompactNetwork;
         else if (titleRes == R.string.NabdhIntelligenceTitle) summaryRes = R.string.NabdhCompactIntelligence;
-        if (titleRes == R.string.NabdhPrivacyTitle || titleRes == R.string.NabdhShieldTitle) {
-            int heading = titleRes == R.string.NabdhPrivacyTitle ? R.string.NabdhCompactPreferencesGroup
+        if (titleRes == R.string.NabdhAppearanceTitle || titleRes == R.string.NabdhShieldTitle) {
+            int heading = titleRes == R.string.NabdhAppearanceTitle ? R.string.NabdhCompactPreferencesGroup
                     : R.string.NabdhCompactToolsGroup;
             org.telegram.ui.Components.NabdhCompactSettings.header(context, parent, NabdhStrings.get(context, heading));
         }
         org.telegram.ui.Components.NabdhCompactSettings.row(context, parent,
-                titleRes == R.string.NabdhLanguageTitle
-                        ? NabdhStrings.get(context, R.string.NabdhCompactStyleLanguageTitle)
-                        : NabdhStrings.get(context, titleRes),
+                NabdhStrings.get(context, titleRes),
                 NabdhStrings.get(context, summaryRes), icon, accent,
                 () -> presentFragment(NabdhGramFeatureCategoryActivity.nabdhFeatureDestination(
                         getCurrentAccount(), titleRes, descriptionRes, 0)));
@@ -140,8 +134,10 @@ source = replace_once(source, "    private void section(Context context", r'''  
         if (matchesSettingsTerm(context, R.string.NabdhVisibilityStealth, term)) {
             addStoryStealthRow(context, results);
         }
+        addSearchResults(context, results, term, R.string.NabdhAppearanceTitle, R.string.NabdhAppearanceExplanation,
+                601, 602, 603);
         addSearchResults(context, results, term, R.string.NabdhLanguageTitle, R.string.NabdhLanguageExplanation,
-                401, 402, 601, 602, 603);
+                401, 402);
         addSearchResults(context, results, term, R.string.NabdhPrivacyTitle, R.string.NabdhPrivacyExplanation,
                 201, 203, 202);
         addSearchResults(context, results, term, R.string.NabdhNetworkTitle, R.string.NabdhNetworkExplanation,
@@ -161,10 +157,8 @@ source = replace_once(source, "    private void section(Context context", r'''  
 
     private void addSearchResults(Context context, LinearLayout results, String term,
                                   int sectionTitle, int sectionDescription, int... features) {
-        String category = NabdhStrings.get(context, sectionTitle == R.string.NabdhLanguageTitle
-                ? R.string.NabdhCompactStyleLanguageTitle : sectionTitle);
-        boolean matchesCategory = matchesSettingsTerm(context, sectionTitle, term)
-                || org.telegram.messenger.NabdhSearchText.contains(category, term);
+        String category = NabdhStrings.get(context, sectionTitle);
+        boolean matchesCategory = matchesSettingsTerm(context, sectionTitle, term);
         if (sectionTitle == R.string.NabdhNetworkTitle
                 && (matchesSettingsTerm(context, R.string.NabdhExpandedBrowser, term)
                 || matchesSettingsTerm(context, R.string.NabdhExpandedCamera, term)
@@ -174,6 +168,8 @@ source = replace_once(source, "    private void section(Context context", r'''  
                 && (matchesSettingsTerm(context, R.string.NabdhChatLockTitle, term)
                 || matchesSettingsTerm(context, R.string.NabdhSmartViewTitle, term))
                 || sectionTitle == R.string.NabdhLanguageTitle
+                && matchesSettingsTerm(context, R.string.NabdhSpeechTitle, term)
+                || sectionTitle == R.string.NabdhAppearanceTitle
                 && (matchesSettingsTerm(context, R.string.NabdhAppearanceIconPacks, term)
                 || matchesSettingsTerm(context, R.string.NabdhAppearanceEmojis, term)
                 || matchesSettingsTerm(context, R.string.NabdhAppearanceNotification, term))) {
@@ -183,7 +179,7 @@ source = replace_once(source, "    private void section(Context context", r'''  
                             getCurrentAccount(), sectionTitle, sectionDescription, 0)));
         }
         for (int feature : features) {
-            if (feature != 401 && !org.telegram.ui.Components.NabdhFeatureGates.visible(feature)) continue;
+            if (!org.telegram.ui.Components.NabdhFeatureGates.visible(feature)) continue;
             int title = NabdhGramFeatureCategoryActivity.nabdhDetailTitle(feature);
             int description = NabdhGramFeatureCategoryActivity.nabdhDetailDescription(feature);
             if (!matchesCategory && !matchesSettingsTerm(context, title, term)
@@ -342,28 +338,15 @@ for invariant in ("NabdhShieldTitle", "NabdhHSettingsBackup",
                   "private void addNabdhFeatureMenu(", "private void addPrivacyControls("):
     if invariant not in source:
         raise SystemExit("Compact settings accidentally removed category logic: " + invariant)
-# Language and Appearance become ONE visible category, with original
-# feature IDs and detail routes unchanged. Swipe Actions already exists in
-# Telegram Chats settings; remove our redundant custom navigation row.
+# Native Telegram Chats owns Swipe Actions.
 source = replace_once(source,
-    "            nabdhFeatureRow(context, content, 402);",
-    """            nabdhFeatureRow(context, content, 402);
-            nabdhFeatureRow(context, content, 601);
-            nabdhFeatureRow(context, content, 602);
-            nabdhFeatureRow(context, content, 603);""",
-    "merged Language/Appearance nested destinations")
-source = replace_once(source,
-    """            nabdhExpandedButton(context, content, R.string.NabdhExpandedSwipes,
-                    () -> nabdhChooseChatSwipe(context));""",
-    "            // Swipe preferences remain in Telegram's native Chats settings.",
-    "remove duplicate Swipe Actions control")
-source = replace_once(source,
-    "actionBar.setTitle(NabdhStrings.get(context, featureId == 0 ? titleRes : nabdhDetailTitle(featureId)));",
-    """actionBar.setTitle(NabdhStrings.get(context,
-                featureId == 0 && titleRes == R.string.NabdhLanguageTitle
-                        ? R.string.NabdhCompactStyleLanguageTitle
-                        : (featureId == 0 ? titleRes : nabdhDetailTitle(featureId))));""",
-    "combined category toolbar title")
+    """        if (featureId == 0 && titleRes == R.string.NabdhPrivacyTitle) {
+            nabdhExpandedHeader(context, content);
+            nabdhExpandedButton(context, content, R.string.NabdhExpandedSwipes,
+                    () -> nabdhChooseChatSwipe(context));
+        }
+""",
+    "", "remove duplicate Swipe Actions control and empty group")
 # Explicitly style every Android-native switch/radio/input generated by all
 # V1 overlay modules. This includes Privacy Screen, Voice Clarity, Proxy,
 # font bold controls, AI preferences and Lens; no callback is replaced.
@@ -405,8 +388,6 @@ translations = {
         "PreferencesGroup": "Preferences",
         "ToolsGroup": "Protection and productivity",
         "Appearance": "Fonts, themes and settings backup",
-        "StyleLanguageTitle": "Appearance and language",
-        "StyleLanguage": "Fonts, themes, translation and voice",
         "Intelligence": "Optional private on-device AI tools",
     },
     "values-ar": {
@@ -420,8 +401,6 @@ translations = {
         "PreferencesGroup": "التفضيلات",
         "ToolsGroup": "الحماية والإنتاجية",
         "Appearance": "الخطوط والثيمات ونسخ الإعدادات",
-        "StyleLanguageTitle": "المظهر واللغة",
-        "StyleLanguage": "الخطوط والثيمات والترجمة والصوت",
         "Intelligence": "أدوات ذكاء محلي اختيارية وخاصة",
     },
 }

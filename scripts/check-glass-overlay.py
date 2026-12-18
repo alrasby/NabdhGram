@@ -391,12 +391,6 @@ checks = {
             and "explanation.setText(NabdhStrings.get(context, featureId == 0 ? nabdhCategoryDescription() : nabdhDetailDescription(featureId)));" in feature
             and "addNabdhFeatureMenu(context, content);" in feature
         )
-        or (
-            "featureId == 0 && titleRes == R.string.NabdhLanguageTitle" in feature
-            and "R.string.NabdhCompactStyleLanguageTitle" in feature
-            and "explanation.setText(NabdhStrings.get(context, featureId == 0 ? nabdhCategoryDescription() : nabdhDetailDescription(featureId)));" in feature
-            and "addNabdhFeatureMenu(context, content);" in feature
-        )
     ),
     "appearance settings describe working Glass and fonts": "Choose the application font below." in appearance_en
         and "اختر خط التطبيق أدناه." in appearance_ar
@@ -408,6 +402,12 @@ checks = {
         and "createConfigurationContext(config)" in localized
         and "NabdhStrings.get(context," in settings
         and "NabdhStrings.get(context," in feature,
+    "Smart View uses native history behind the privacy gate":
+        "return showChatPreview(cell);" in dialogs
+        and "!org.telegram.ui.Components.NabdhSmartView.canShowHistory(this, id)" in dialogs
+        and "presentFragmentAsPreviewWithMenu(previewActivity[0] = chatActivity1, previewMenu[0])" in dialogs
+        and "NabdhSmartViewEmpty" not in
+            (ui / "Components/NabdhSmartView.java").read_text(encoding="utf-8"),
     "chat section headings localized": "NabdhStrings.get(context, section == 1" in dialogs,
     "appearance RTL layout": "content.setLayoutDirection(" in feature
         and "LocaleController.isRTL" in feature,

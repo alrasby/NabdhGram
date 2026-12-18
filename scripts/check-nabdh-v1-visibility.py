@@ -13,13 +13,13 @@ def check(ok, reason):
     if not ok:
         raise SystemExit("FAIL V1 feature visibility: " + reason)
 
-check("id != 203 && id != 401" in flags
+check("return id != 203;" in flags
       and "verifiedAiChat(Context context)" in flags
       and "noteVerifiedAiInference(Context context)" in flags
       and "PUBLIC_AI_RELEASE_ACCEPTED = false" in flags
       and "publicAiEnabled(Context context)" in flags,
       "deferred IDs and verified model gate must remain explicit")
-check("203, 401" in patch
+check("NabdhFeatureGates.visible(203)" in patch
       and "NabdhAiChatLaunch" in patch
       and "NabdhFeatureGates.verifiedAiChat(context)" in patch
       and "NabdhGramSettingsActivity.java" in patch
@@ -49,10 +49,10 @@ check("NabdhIntelligenceTitle" in hub and
 native_ai = (ui / "NabdhAiActivity.java").read_text(encoding="utf-8")
 native_gates = (ui / "Components/NabdhFeatureGates.java").read_text(encoding="utf-8")
 check(native_gates == flags, "generated feature gates differ from source")
-for id in (203, 401):
-    check(f"NabdhFeatureGates.visible({id})" in page
-          and f"nabdhFeatureRow(context, content, {id});" in page,
-          f"deferred V2 feature {id} must retain native activation ID")
+check("NabdhFeatureGates.visible(203)" in page and
+      "nabdhFeatureRow(context, content, 203);" in page and
+      "nabdhFeatureRow(context, content, 401);" in page and "NabdhFeatureGates.visible(401)" not in page,
+      "hide the old preview help and expose the working Translator")
 check("NabdhFeatureGates.verifiedAiChat(context)" in page
       and "NabdhFeatureGates.verifiedAiChat(this)" in native_ai,
       "AI Chat placeholder must remain hidden before real inference")

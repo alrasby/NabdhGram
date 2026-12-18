@@ -14,10 +14,8 @@ public final class NabdhFeatureGates {
     private NabdhFeatureGates() {}
 
     public static boolean visible(int id) {
-        // These two detail pages contain only disclosures, not a usable action.
-        // 203 = redundant preview help; 401 = translation settings placeholder.
-        // Native Telegram preview/translation features are NOT disabled.
-        return id != 203 && id != 401;
+        // Smart View runs directly from the dialog list. Hide the old help page.
+        return id != 203;
     }
     /** Show public NabdhAI surfaces only after a real inference AND release QA. */
     public static boolean publicAiEnabled(Context context) {
