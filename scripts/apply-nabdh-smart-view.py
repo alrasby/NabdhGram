@@ -36,16 +36,19 @@ edit(ui / "DialogsActivity.java",
      (click, """                if (view instanceof DialogCell cell && cell.nabdhAvatarCenter(x, y)
                         && nabdhShowSmartView(cell)) return;
 """ + click),
-     (delete_item, """        if (!isCommunityCell && org.telegram.ui.Components.NabdhSmartView.canSchedule(this, dialogId)) {
+     (delete_item, """        if (!isCommunityCell && org.telegram.ui.Components.NabdhSmartView.canComposeScheduled(this, dialogId)) {
             ActionBarMenuSubItem scheduledItem = new ActionBarMenuSubItem(getParentActivity(), false, false);
-            scheduledItem.setTextAndIcon(LocaleController.getString(R.string.NabdhSmartViewSchedule), R.drawable.msg_calendar2);
+            scheduledItem.setTextAndIcon(NabdhStrings.get(getParentActivity(), R.string.NabdhSmartViewComposeScheduled),
+                    R.drawable.msg_calendar2);
             scheduledItem.setMinimumWidth(160);
             final int previewAccount = getCurrentAccount();
+            final long previewOwner = getUserConfig().getClientUserId();
             scheduledItem.setOnClickListener(view -> {
                 finishPreviewFragment();
                 AndroidUtilities.runOnUIThread(() -> {
-                    if (getCurrentAccount() == previewAccount && nabdhIsSmartViewHost()) {
-                        org.telegram.ui.Components.NabdhSmartView.openChat(this, dialogId, true);
+                    if (getCurrentAccount() == previewAccount && getUserConfig().getClientUserId() == previewOwner
+                            && nabdhIsSmartViewHost()) {
+                        org.telegram.ui.Components.NabdhSmartView.openScheduledComposer(this, dialogId);
                     }
                 }, 350);
             });
@@ -130,6 +133,18 @@ edit(ui / "Cells/DialogCell.java",
         if (!smartViewCenterDown && rightFragmentOpenedProgress == 0 && !isTopic && !isShareToStoryCell
                 && storyParams.checkOnTouchEvent(event, this)) {"""))
 
+anchor = """            if (!backward && firstOpen) {
+                if (chatActivityEnterView != null && (threadMessageObject != null"""
+edit(ui / "ChatActivity.java", (anchor, """            if (!backward && firstOpen) {
+                if (chatMode == MODE_SCHEDULED && getArguments().getBoolean("nabdh_compose_scheduled")
+                        && chatActivityEnterView != null && chatActivityEnterView.isShown()
+                        && chatActivityEnterView.getEditField() != null
+                        && chatActivityEnterView.getEditField().isEnabled()) {
+                    chatActivityEnterView.setFieldFocused();
+                    chatActivityEnterView.openKeyboard();
+                }
+                if (chatActivityEnterView != null && (threadMessageObject != null"""))
+
 template = Path(__file__).resolve().parents[1] / "overlay/java/NabdhSmartView.java"
 (ui / "Components" / template.name).write_bytes(template.read_bytes())
 
@@ -138,6 +153,7 @@ strings = {
     "NabdhSmartViewProtected": ("This chat is locked.", "هذه المحادثة مقفلة."),
     "NabdhSmartViewUnavailable": ("Preview is unavailable for this chat.", "المعاينة غير متاحة لهذه المحادثة."),
     "NabdhSmartViewOpen": ("Open chat", "فتح المحادثة"),
+    "NabdhSmartViewComposeScheduled": ("Schedule a message", "إرسال رسالة مجدولة"),
     "NabdhSmartViewSchedule": ("Scheduled messages", "الرسائل المجدولة"),
     "NabdhSmartViewSelect": ("Select", "تحديد"),
     "NabdhSmartViewRead": ("Mark as read", "تحديد كمقروء"),

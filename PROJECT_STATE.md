@@ -17,7 +17,8 @@
 - Network and media places Location previews and Media Guardian after Downloads and transfers. Proxy banner has its own controls. Download Center keeps a visible back action and lets system Back close its standalone screen.
 - Smart View opens the existing native floating ChatActivity preview with themed bubbles, media, and contextual actions. History can load from Telegram without marking the chat read. Locked and protected chats keep their privacy gate. Story Stealth Mode is on the settings home and uses Telegram's server eligibility and cooldown. Accounts without Premium can open Telegram's official eligibility screen.
 
-Appearance and Language are separate adjacent cards. Chat locks immediately follows Scheduled messages, and the system app permissions shortcut was removed.
+- Appearance and Language are separate adjacent cards. Chat locks immediately follows Scheduled messages, and the system app permissions shortcut was removed.
+- Smart View has a localized scheduling action for eligible chats. It opens Telegram's native scheduled-message composer, with the existing date picker and send flow. Verify the gesture, unread count, media previews and date picker on a signed-in Android device.
 
 ## Android build reuse
 
