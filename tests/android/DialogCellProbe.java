@@ -501,8 +501,13 @@ public final class DialogCellProbe extends Instrumentation {
             throw new AssertionError("Translator title did not follow the app language");
         }
 
-        int exclusions = strings.getField("DoNotTranslate").getInt(null);
-        String expected = (String) locale.getMethod("getString", int.class).invoke(null, exclusions);
+        for (String nativeSetting : new String[]{"DoNotTranslate", "ShowTranslateButton", "ShowTranslateChatButton"}) {
+            int id = strings.getField(nativeSetting).getInt(null);
+            String label = (String) locale.getMethod("getString", int.class).invoke(null, id);
+            if (hasTextLabel(view, label)) {
+                throw new AssertionError("Native language setting was duplicated in Translator: " + nativeSetting);
+            }
+        }
         ViewGroup rows = (ViewGroup) view.getChildAt(0);
         ViewGroup messages = (ViewGroup) rows.getChildAt(1);
         Class<?> decoration = loader.loadClass("org.telegram.ui.Components.NabdhGlassRowDecoration");
@@ -511,7 +516,6 @@ public final class DialogCellProbe extends Instrumentation {
         }
         Method getTextView = rowType.getMethod("getTextView");
         String providerTitle = arabic ? "مزود ترجمة المحادثات" : "Chat translation provider";
-        boolean foundExclusions = false;
         boolean tappedProvider = false;
         for (int i = 0; i < messages.getChildCount(); i++) {
             View row = messages.getChildAt(i);
@@ -539,17 +543,20 @@ public final class DialogCellProbe extends Instrumentation {
                 tappedProvider = true;
             }
         }
-        ViewGroup chatSettings = (ViewGroup) rows.getChildAt(3);
-        for (int i = 0; i < chatSettings.getChildCount(); i++) {
-            View row = chatSettings.getChildAt(i);
-            if (rowType.isInstance(row)) {
-                CharSequence label = ((TextView) getTextView.invoke(row)).getText();
-                foundExclusions |= !expected.startsWith("LOC_ERR") && expected.contentEquals(label);
+        if (!tappedProvider) {
+            throw new AssertionError("Translator is missing its conversation provider");
+        }
+    }
+
+    private static boolean hasTextLabel(View view, String label) {
+        if (view instanceof TextView && label.contentEquals(((TextView) view).getText())) return true;
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                if (hasTextLabel(group.getChildAt(i), label)) return true;
             }
         }
-        if (!foundExclusions || !tappedProvider) {
-            throw new AssertionError("Translator is missing the provider or excluded-language setting");
-        }
+        return false;
     }
 
     private void exerciseSettingsCardInsets(Context context, ClassLoader loader, boolean rtl) throws Exception {

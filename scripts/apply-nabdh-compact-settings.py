@@ -180,6 +180,8 @@ source = replace_once(source, "    private void section(Context context", r'''  
     private boolean matchesSearchAliases(Context context, int feature, String term) {
         int[] labels = switch (feature) {
             case 401 -> new int[]{R.string.NabdhTranslatorDeviceProvider, R.string.NabdhTranslatorManagePacks,
+                    R.string.NabdhTranslatorType, R.string.NabdhReadDisplayBoth, R.string.NabdhTranslatorProvider,
+                    R.string.NabdhTranslatorAuto, R.string.NabdhTranslatorKeepFormatting, R.string.NabdhTranslatorShortcut,
                     R.string.NabdhOfflineTitle, R.string.NabdhMicrosoftTranslator, R.string.NabdhDeepLTranslator};
             case 501 -> new int[]{R.string.NabdhDownloadBoost, R.string.NabdhUploadBoost,
                     R.string.NabdhDownloadCenter, R.string.NabdhFileFinder, R.string.NabdhMapPreviewsTitle};

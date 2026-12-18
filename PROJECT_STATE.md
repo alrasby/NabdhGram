@@ -7,7 +7,7 @@
 
 ## Settings search, Smart View and translation follow-up
 
-- NabdhGram settings search opens matching feature pages in the active account. Removed shortcuts for native data, storage, proxy, notification and session settings. Smart View recognizes the active Chats tab in the pinned navigation host.
+- NabdhGram settings search opens matching feature pages in the active account. Removed shortcuts for native data, storage, proxy, notification, session and language settings. Smart View recognizes the active Chats tab in the pinned navigation host.
 - Microsoft Translator and DeepL are optional editors for independently entered personal text. They require a provider API key held in the editor session. Chat posts and captions continue to use Telegram or installed ML Kit models.
 - The Android probe covers localized settings search and provider navigation. Physical-device acceptance still covers Smart View interactions and translation of real scrolling posts and captions with downloaded models. Live external translators require valid provider credentials.
 

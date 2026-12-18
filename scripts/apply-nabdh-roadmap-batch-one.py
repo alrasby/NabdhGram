@@ -424,26 +424,26 @@ language_source = replace_once(language_source, anchor, """                    s
 //                    if (translationModels != null) {""")
 language_source = replace_once(language_source,
     "        return getMessagesController().getTranslateController().isFeatureAvailable();",
-    """        if (getMessagesController().isTranslationsManualEnabled()) {
+    """        if (NabdhTranslationSettingsActivity.hasChatReadingProvider(currentAccount)) {
             return org.telegram.messenger.MessagesController.getMainSettings(currentAccount)
                     .getBoolean(NabdhTranslationSettingsActivity.ENTIRE_CHAT, true);
         }
         return getMessagesController().getTranslateController().isFeatureAvailable();""")
 anchor = "                        if (value && !getUserConfig().isPremium()) {"
-language_source = replace_once(language_source, anchor, """                        if (getMessagesController().isTranslationsManualEnabled()) {
+language_source = replace_once(language_source, anchor, """                        if (NabdhTranslationSettingsActivity.hasChatReadingProvider(currentAccount)) {
                             NabdhTranslationSettingsActivity.setEntireChatEnabled(currentAccount, value);
                         } else if (value && !getUserConfig().isPremium()) {""")
 anchor = "                        getMessagesController().getTranslateController().setChatTranslateEnabled(value);"
-language_source = replace_once(language_source, anchor, """                        if (!getMessagesController().isTranslationsManualEnabled()) {
+language_source = replace_once(language_source, anchor, """                        if (!NabdhTranslationSettingsActivity.hasChatReadingProvider(currentAccount)) {
                             getMessagesController().getTranslateController().setChatTranslateEnabled(value);
                         }""")
 anchor = "getMessagesController().isTranslationsAutoEnabled() && !getMessagesController().premiumFeaturesBlocked()"
 if language_source.count(anchor) != 2:
     raise SystemExit("LanguageSelectActivity: changed whole-chat row anchors")
-language_source = language_source.replace(anchor, "getMessagesController().isTranslationsManualEnabled() || (" + anchor + ")")
+language_source = language_source.replace(anchor, "NabdhTranslationSettingsActivity.hasChatReadingProvider(currentAccount) || (" + anchor + ")")
 language_source = replace_once(language_source,
     "cell.setCheckBoxIcon(!getUserConfig().isPremium() ? R.drawable.permission_locked : 0);",
-    """cell.setCheckBoxIcon(!getMessagesController().isTranslationsManualEnabled() && !getUserConfig().isPremium()
+    """cell.setCheckBoxIcon(!NabdhTranslationSettingsActivity.hasChatReadingProvider(currentAccount) && !getUserConfig().isPremium()
                                 ? R.drawable.permission_locked : 0);""")
 language_settings.write_text(language_source)
 

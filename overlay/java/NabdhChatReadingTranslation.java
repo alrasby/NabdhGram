@@ -74,12 +74,8 @@ final class NabdhChatReadingTranslation {
                 && !NabdhChatLock.isLocked(chat.getContext(), chat.getCurrentAccount(), chat.getDialogId());
     }
 
-    private boolean telegramAvailable() {
-        return MessagesController.getInstance(chat.getCurrentAccount()).isTranslationsManualEnabled();
-    }
-
     private boolean chatProviderAvailable() {
-        return onDeviceSelected() || telegramAvailable();
+        return NabdhTranslationSettingsActivity.hasChatReadingProvider(chat.getCurrentAccount());
     }
 
     private boolean onDeviceSelected() {
