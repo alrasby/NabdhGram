@@ -88,7 +88,10 @@ section = r'''    private void section(Context context, LinearLayout parent, int
                 NabdhStrings.get(context, summaryRes), icon, accent,
                 () -> presentFragment(NabdhGramFeatureCategoryActivity.nabdhFeatureDestination(
                         getCurrentAccount(), titleRes, descriptionRes, 0)));
-        if (titleRes == R.string.NabdhPrivacyTitle) addStoryStealthRow(context, parent);
+        if (titleRes == R.string.NabdhPrivacyTitle) {
+            addStoryStealthRow(context, parent);
+            addQuietStoriesRow(context, parent);
+        }
     }
 
     private void addStoryStealthRow(Context context, LinearLayout parent) {
@@ -97,6 +100,14 @@ section = r'''    private void section(Context context, LinearLayout parent, int
                 NabdhStrings.get(context, R.string.NabdhVisibilityStealthSummary),
                 R.drawable.msg_stories_stealth2,
                 () -> org.telegram.ui.Components.NabdhVisibilityPrivacy.showStories(this));
+    }
+
+    private void addQuietStoriesRow(Context context, LinearLayout parent) {
+        org.telegram.ui.Components.NabdhCompactSettings.row(context, parent,
+                NabdhStrings.get(context, R.string.NabdhQuietStories),
+                NabdhStrings.get(context, R.string.NabdhQuietStoriesSummary),
+                R.drawable.msg_stories_stealth2,
+                () -> org.telegram.ui.Components.NabdhVisibilityPrivacy.showQuietStories(this));
     }'''
 source = replace_method(
     source,
@@ -133,6 +144,9 @@ source = replace_once(source, "    private void section(Context context", r'''  
         if (!searching) return;
         if (matchesSettingsTerm(context, R.string.NabdhVisibilityStealth, term)) {
             addStoryStealthRow(context, results);
+        }
+        if (matchesSettingsTerm(context, R.string.NabdhQuietStories, term)) {
+            addQuietStoriesRow(context, results);
         }
         addSearchResults(context, results, term, R.string.NabdhAppearanceTitle, R.string.NabdhAppearanceExplanation,
                 601, 602, 603);

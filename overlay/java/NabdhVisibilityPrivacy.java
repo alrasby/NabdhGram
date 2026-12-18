@@ -20,6 +20,27 @@ import java.util.Locale;
 public final class NabdhVisibilityPrivacy {
     private NabdhVisibilityPrivacy() {}
 
+    private static final String QUIET_STORIES = "nabdh_quiet_stories";
+
+    public static boolean quietStoriesEnabled() {
+        return MessagesController.getGlobalMainSettings().getBoolean(QUIET_STORIES, false);
+    }
+
+    public static void showQuietStories(BaseFragment fragment) {
+        Activity activity = fragment.getParentActivity();
+        if (activity == null) return;
+        boolean enabled = quietStoriesEnabled();
+        String on = NabdhStrings.get(activity, R.string.NabdhQuietStoriesOn);
+        String off = NabdhStrings.get(activity, R.string.NabdhQuietStoriesOff);
+        fragment.showDialog(new AlertDialog.Builder(activity, fragment.getResourceProvider())
+                .setTitle(NabdhStrings.get(activity, R.string.NabdhQuietStories))
+                .setItems(new String[]{enabled ? "✓ " + on : on, enabled ? off : "✓ " + off},
+                        (dialog, which) -> MessagesController.getGlobalMainSettings().edit()
+                                .putBoolean(QUIET_STORIES, which == 0).apply())
+                .setNegativeButton(NabdhStrings.get(activity, R.string.NabdhV1Close), null)
+                .create());
+    }
+
     public static void showStories(BaseFragment fragment) {
         Activity activity = fragment.getParentActivity();
         if (activity == null) return;

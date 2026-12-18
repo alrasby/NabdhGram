@@ -149,17 +149,33 @@ public final class NabdhSmartView {
                 && (!ChatObject.isChannel(chat) || chat.megagroup || ChatObject.canPost(chat));
     }
 
+    public static boolean canComposeScheduled(DialogsActivity parent, long dialogId) {
+        if (!canShowHistory(parent, dialogId) || !canSchedule(parent, dialogId)) return false;
+        return dialogId > 0 || ChatObject.canSendPlain(parent.getMessagesController().getChat(-dialogId));
+    }
+
+    public static void openScheduledComposer(DialogsActivity parent, long dialogId) {
+        if (canComposeScheduled(parent, dialogId)) {
+            openChat(parent, dialogId, true, true);
+        }
+    }
+
     private void navigate(boolean scheduled) {
         if (!current()) return;
         openChat(parent, dialogId, scheduled);
     }
 
     public static void openChat(DialogsActivity parent, long dialogId, boolean scheduled) {
+        openChat(parent, dialogId, scheduled, false);
+    }
+
+    private static void openChat(DialogsActivity parent, long dialogId, boolean scheduled, boolean compose) {
         if (parent.getParentActivity() == null || parent.isFinished || scheduled && !canSchedule(parent, dialogId)) return;
         Bundle args = new Bundle();
         args.putLong(dialogId > 0 ? "user_id" : "chat_id", Math.abs(dialogId));
         if (!parent.getMessagesController().checkCanOpenChat(args, parent)) return;
         if (scheduled) args.putInt("chatMode", ChatActivity.MODE_SCHEDULED);
+        if (compose) args.putBoolean("nabdh_compose_scheduled", true);
         ChatActivity page = new ChatActivity(args);
         page.setCurrentAccount(parent.getCurrentAccount());
         parent.presentFragment(page);
