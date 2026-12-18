@@ -2,6 +2,7 @@ package org.telegram.ui.Components;
 
 import android.app.Activity;
 import android.os.Bundle;
+import android.text.InputFilter;
 import android.text.InputType;
 import android.text.TextUtils;
 import android.view.Gravity;
@@ -17,6 +18,8 @@ import org.telegram.messenger.DialogObject;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.R;
+import org.telegram.messenger.SendMessagesHelper;
+import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BottomSheet;
@@ -65,7 +68,7 @@ public final class NabdhSmartView {
     }
 
     private boolean current() {
-        return parent.getParentActivity() == activity && !activity.isFinishing()
+        return parent.getParentActivity() == activity && !activity.isFinishing() && !activity.isDestroyed()
                 && parent.getCurrentAccount() == account && parent.getUserConfig().getClientUserId() == owner
                 && parent.nabdhIsSmartViewHost();
     }
@@ -151,13 +154,95 @@ public final class NabdhSmartView {
 
     public static boolean canComposeScheduled(DialogsActivity parent, long dialogId) {
         if (!canShowHistory(parent, dialogId) || !canSchedule(parent, dialogId)) return false;
-        return dialogId > 0 || ChatObject.canSendPlain(parent.getMessagesController().getChat(-dialogId));
+        MessagesController controller = parent.getMessagesController();
+        if (controller.blockePeers.indexOfKey(dialogId) >= 0) return false;
+        if (dialogId < 0) return ChatObject.canSendPlain(controller.getChat(-dialogId));
+
+        TLRPC.User user = controller.getUser(dialogId);
+        TLRPC.UserFull full = controller.getUserFull(dialogId);
+        return dialogId == parent.getUserConfig().getClientUserId() || parent.getUserConfig().isPremium()
+                || (!user.contact_require_premium && (full == null || !full.contact_require_premium));
     }
 
     public static void openScheduledComposer(DialogsActivity parent, long dialogId) {
         if (canComposeScheduled(parent, dialogId)) {
-            openChat(parent, dialogId, true, true);
+            new NabdhSmartView(parent, dialogId, null, null).composeScheduled("");
         }
+    }
+
+    private boolean canSubmitScheduled() {
+        return current() && owner != 0 && account == org.telegram.messenger.UserConfig.selectedAccount
+                && canComposeScheduled(parent, dialogId);
+    }
+
+    private void composeScheduled(String draft) {
+        if (!canSubmitScheduled()) return;
+
+        LinearLayout content = column();
+        content.setPadding(dp(20), dp(4), dp(20), dp(4));
+        TextView recipient = text(DialogObject.getName(account, dialogId), 14, Theme.key_dialogTextGray);
+        recipient.setGravity(LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT);
+        recipient.setPadding(dp(4), 0, dp(4), dp(8));
+        content.addView(recipient);
+
+        EditText input = new EditText(activity);
+        input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE
+                | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        input.setGravity(Gravity.TOP | (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT));
+        input.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);
+        input.setMinLines(3);
+        input.setMaxLines(6);
+        input.setTextSize(16);
+        input.setTextColor(color(Theme.key_dialogTextBlack));
+        input.setHintTextColor(color(Theme.key_dialogTextGray));
+        input.setHint(label(R.string.NabdhSmartViewScheduleBody));
+        input.setPadding(dp(14), dp(12), dp(14), dp(12));
+        input.setBackground(Theme.createRoundRectDrawable(dp(16), color(Theme.key_windowBackgroundGray)));
+        input.setFilters(new InputFilter[]{new InputFilter.LengthFilter(parent.getMessagesController().getMaxMessageLength())});
+        input.setText(draft);
+        input.setSelection(input.length());
+        content.addView(input, new LinearLayout.LayoutParams(-1, -2));
+
+        AlertDialog compose = new AlertDialog.Builder(activity, parent.getResourceProvider())
+                .setTitle(label(R.string.NabdhSmartViewComposeScheduled))
+                .setView(content)
+                .setNegativeButton(LocaleController.getString(R.string.Cancel), (dialog, which) -> dialog.dismiss())
+                .setPositiveButton(label(R.string.NabdhSmartViewScheduleChooseDate), null)
+                .create();
+        compose.setDismissDialogByButtons(false);
+        if (parent.showDialog(compose) == null) return;
+        compose.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(view -> {
+            if (!canSubmitScheduled()) {
+                compose.dismiss();
+                notice(R.string.NabdhSmartViewScheduleUnavailable);
+                return;
+            }
+            String body = SendMessagesHelper.getTrimmedString(input.getText().toString());
+            if (TextUtils.isEmpty(body)) {
+                input.setError(label(R.string.NabdhSmartViewScheduleBody));
+                input.requestFocus();
+                return;
+            }
+            AndroidUtilities.hideKeyboard(input);
+            compose.dismiss();
+            AndroidUtilities.runOnUIThread(() -> chooseScheduledDate(body));
+        });
+    }
+
+    private void chooseScheduledDate(String body) {
+        if (!canSubmitScheduled()) return;
+        AlertsCreator.createScheduleDatePickerDialog(activity, dialogId,
+                (notify, date, repeat) -> {
+                    if (!canSubmitScheduled() || date <= ConnectionsManager.getInstance(account).getCurrentTime()) {
+                        notice(R.string.NabdhSmartViewScheduleUnavailable);
+                        return;
+                    }
+                    SendMessagesHelper.prepareSendingText(parent.getAccountInstance(), body, dialogId,
+                            notify, date, repeat, 0);
+                    notice(R.string.NabdhSmartViewScheduleSubmitted);
+                },
+                () -> AndroidUtilities.runOnUIThread(() -> composeScheduled(body)),
+                parent.getResourceProvider());
     }
 
     private void navigate(boolean scheduled) {
@@ -166,16 +251,11 @@ public final class NabdhSmartView {
     }
 
     public static void openChat(DialogsActivity parent, long dialogId, boolean scheduled) {
-        openChat(parent, dialogId, scheduled, false);
-    }
-
-    private static void openChat(DialogsActivity parent, long dialogId, boolean scheduled, boolean compose) {
         if (parent.getParentActivity() == null || parent.isFinished || scheduled && !canSchedule(parent, dialogId)) return;
         Bundle args = new Bundle();
         args.putLong(dialogId > 0 ? "user_id" : "chat_id", Math.abs(dialogId));
         if (!parent.getMessagesController().checkCanOpenChat(args, parent)) return;
         if (scheduled) args.putInt("chatMode", ChatActivity.MODE_SCHEDULED);
-        if (compose) args.putBoolean("nabdh_compose_scheduled", true);
         ChatActivity page = new ChatActivity(args);
         page.setCurrentAccount(parent.getCurrentAccount());
         parent.presentFragment(page);

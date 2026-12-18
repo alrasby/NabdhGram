@@ -153,17 +153,30 @@ edit(ui / "Cells/DialogCell.java",
         if (!smartViewCenterDown && rightFragmentOpenedProgress == 0 && !isTopic && !isShareToStoryCell
                 && storyParams.checkOnTouchEvent(event, this)) {"""))
 
-anchor = """            if (!backward && firstOpen) {
-                if (chatActivityEnterView != null && (threadMessageObject != null"""
-edit(ui / "ChatActivity.java", (anchor, """            if (!backward && firstOpen) {
-                if (chatMode == MODE_SCHEDULED && getArguments().getBoolean("nabdh_compose_scheduled")
-                        && chatActivityEnterView != null && chatActivityEnterView.isShown()
-                        && chatActivityEnterView.getEditField() != null
-                        && chatActivityEnterView.getEditField().isEnabled()) {
-                    chatActivityEnterView.setFieldFocused();
-                    chatActivityEnterView.openKeyboard();
-                }
-                if (chatActivityEnterView != null && (threadMessageObject != null"""))
+anchor = """                    emptyViewContainer.addView(emptyView, new FrameLayout.LayoutParams(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER));"""
+edit(ui / "ChatActivity.java", (anchor, """                    if (chatMode == MODE_SCHEDULED) {
+                        LinearLayout scheduledCard = new LinearLayout(getContext());
+                        scheduledCard.setOrientation(LinearLayout.VERTICAL);
+                        scheduledCard.setGravity(Gravity.CENTER);
+                        scheduledCard.setPadding(AndroidUtilities.dp(20), AndroidUtilities.dp(16),
+                                AndroidUtilities.dp(20), AndroidUtilities.dp(16));
+                        scheduledCard.setBackground(org.telegram.ui.Components.NabdhGlassRowDecoration.newCardBackground());
+                        emptyView.setBackground(null);
+                        emptyView.setPadding(0, 0, 0, 0);
+                        ThemeBind.textColor(emptyView, Theme.key_windowBackgroundWhiteBlackText, getResourceProvider());
+                        scheduledCard.addView(emptyView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT));
+                        TextView tip = new TextView(getContext());
+                        tip.setText(NabdhStrings.get(getContext(), R.string.NabdhScheduledEmptyHint));
+                        tip.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
+                        tip.setGravity(Gravity.CENTER);
+                        tip.setPadding(0, AndroidUtilities.dp(6), 0, 0);
+                        ThemeBind.textColor(tip, Theme.key_windowBackgroundWhiteGrayText2, getResourceProvider());
+                        scheduledCard.addView(tip, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+                        emptyViewContainer.addView(scheduledCard, LayoutHelper.createFrame(
+                                LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER, 24, 0, 24, 0));
+                    } else {
+    """ + anchor + """
+                    }"""))
 
 template = Path(__file__).resolve().parents[1] / "overlay/java/NabdhSmartView.java"
 (ui / "Components" / template.name).write_bytes(template.read_bytes())
@@ -175,6 +188,11 @@ strings = {
     "NabdhSmartViewOpen": ("Open chat", "فتح المحادثة"),
     "NabdhSmartViewRemindReply": ("Remind me to reply", "ذكّرني بالرد"),
     "NabdhSmartViewComposeScheduled": ("Schedule a message", "إرسال رسالة مجدولة"),
+    "NabdhSmartViewScheduleBody": ("Write a message", "اكتب رسالة"),
+    "NabdhSmartViewScheduleChooseDate": ("Choose date and time", "اختيار التاريخ والوقت"),
+    "NabdhSmartViewScheduleUnavailable": ("Scheduling is unavailable in this chat.", "الجدولة غير متاحة في هذه المحادثة."),
+    "NabdhSmartViewScheduleSubmitted": ("Scheduling request sent to Telegram.", "أُرسل طلب الجدولة إلى تيليجرام."),
+    "NabdhScheduledEmptyHint": ("Write a message below to choose when it will be sent.", "اكتب رسالة أدناه لاختيار موعد إرسالها."),
     "NabdhSmartViewSchedule": ("Scheduled messages", "الرسائل المجدولة"),
     "NabdhSmartViewSelect": ("Select", "تحديد"),
     "NabdhSmartViewRead": ("Mark as read", "تحديد كمقروء"),

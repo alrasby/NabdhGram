@@ -18,9 +18,11 @@
 - Smart View opens the existing native floating ChatActivity preview with themed bubbles, media, and contextual actions. History can load from Telegram without marking the chat read. Locked and protected chats keep their privacy gate. Story Stealth Mode is on the settings home and uses Telegram's server eligibility and cooldown. Accounts without Premium can open Telegram's official eligibility screen.
 
 - Appearance and Language are separate adjacent cards. Chat locks immediately follows Scheduled messages, and the system app permissions shortcut was removed.
-- Smart View has a localized scheduling action for eligible chats. It opens Telegram's native scheduled-message composer, with the existing date picker and send flow. Verify the gesture, unread count, media previews and date picker on a signed-in Android device.
+- Smart View has a localized scheduling action for eligible chats. It opens a themed editor over the chat list, then Telegram's native date picker and scheduled send flow. Verify the gesture, unread count, media previews and date picker on a signed-in Android device.
 
 - Quiet Stories is an opt-in device preference for published photo and video stories. It keeps navigation manual and starts videos with a Play button. Smart View can create an account-local reply reminder through the existing notification scheduler. Validate playback and notification delivery with a signed-in Android account.
+
+- The scheduled-list empty state uses a themed card and a compose hint. The chat-translation options use the settings card renderer with separate titles and values for languages and bubble display.
 
 ## Android build reuse
 

@@ -1,9 +1,11 @@
 package org.telegram.ui;
 
+import android.content.Context;
 import android.content.SharedPreferences;
 import android.graphics.Rect;
 import android.text.TextUtils;
 import android.view.View;
+import android.widget.LinearLayout;
 
 import com.google.mlkit.common.model.RemoteModelManager;
 import com.google.mlkit.nl.translate.TranslateLanguage;
@@ -32,6 +34,7 @@ import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.Cells.ChatMessageCell;
 import org.telegram.ui.Components.NabdhChatLock;
+import org.telegram.ui.Components.NabdhCompactSettings;
 import org.telegram.ui.Components.NabdhMessageTools;
 import org.telegram.ui.Components.NabdhOfflineTranslationActivity;
 import org.telegram.ui.Components.RecyclerListView;
@@ -197,65 +200,96 @@ final class NabdhChatReadingTranslation {
         if (localSource == null) localSource = NabdhOfflineTranslationActivity.defaultSource();
         if (localTarget == null) localTarget = NabdhOfflineTranslationActivity.defaultTarget(localSource);
 
-        CharSequence[] actions = {
-                (!localEngine ? "✓  " : "") + label(deviceProvider ? R.string.NabdhTranslatorDeviceProvider : R.string.NabdhReadEngineTelegram),
-                (localEngine ? "✓  " : "") + label(R.string.NabdhReadEngineLocal),
-                label(R.string.NabdhReadFrom) + "  ·  " + (localEngine
-                        ? NabdhOfflineTranslationActivity.languageName(localSource)
-                        : source == null ? label(R.string.NabdhReadAuto) : TranslateAlert2.languageName(source)),
-                label(R.string.NabdhReadTo) + "  ·  " + (localEngine
-                        ? NabdhOfflineTranslationActivity.languageName(localTarget) : TranslateAlert2.languageName(target)),
-                label(localEngine ? R.string.NabdhReadOpenLocal
-                        : followScroll ? R.string.NabdhReadFollowing : R.string.NabdhReadTranslation),
+        Context context = chat.getParentActivity();
+        if (context == null) return;
+        LinearLayout content = new LinearLayout(context);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setPadding(AndroidUtilities.dp(12), 0, AndroidUtilities.dp(12), 0);
+        AlertDialog chooser = dialog().setTitle(label(R.string.NabdhReadTitle))
+                .setMessage(label(localEngine ? R.string.NabdhReadLocalScope
+                        : deviceProvider ? R.string.NabdhTranslatorDeviceInfo : R.string.NabdhReadExplain))
+                .setView(content)
+                .setNegativeButton(label(R.string.NabdhV1Close), null).create();
+
+        NabdhCompactSettings.header(context, content, label(R.string.NabdhTranslatorProvider));
+        translationRow(context, content, chooser, 0,
+                (!localEngine ? "✓  " : "") + label(deviceProvider
+                        ? R.string.NabdhTranslatorDeviceProvider : R.string.NabdhReadEngineTelegram),
+                null, R.drawable.msg_translate);
+        translationRow(context, content, chooser, 1, (localEngine ? "✓  " : "")
+                + label(R.string.NabdhReadEngineLocal), null, R.drawable.msg_translate);
+
+        translationRow(context, content, chooser, 2, label(R.string.NabdhReadFrom),
+                localEngine ? NabdhOfflineTranslationActivity.languageName(localSource)
+                        : source == null ? label(R.string.NabdhReadAuto) : TranslateAlert2.languageName(source),
+                R.drawable.msg_language);
+        translationRow(context, content, chooser, 3, label(R.string.NabdhReadTo),
+                localEngine ? NabdhOfflineTranslationActivity.languageName(localTarget)
+                        : TranslateAlert2.languageName(target), R.drawable.msg_language);
+
+        translationRow(context, content, chooser, 4, label(localEngine ? R.string.NabdhReadOpenLocal
+                : followScroll ? R.string.NabdhReadFollowing : R.string.NabdhReadTranslation),
+                null, R.drawable.msg_translate);
+        translationRow(context, content, chooser, 5,
                 label(shortcutEnabled() ? R.string.NabdhReadHideShortcut : R.string.NabdhReadShowShortcut),
-                localEngine ? null : label(showOriginal ? R.string.NabdhReadDisplayBoth : R.string.NabdhReadDisplayTranslation),
-                localEngine || (!followScroll && results.isEmpty()) ? null : label(R.string.NabdhReadOriginal)
-        };
-        int actionCount = localEngine ? 6 : actions[7] == null ? 7 : 8;
-        if (actionCount != actions.length) actions = java.util.Arrays.copyOf(actions, actionCount);
-        chat.showDialog(dialog().setTitle(label(R.string.NabdhReadTitle))
-                .setMessage(label(localEngine ? R.string.NabdhReadLocalScope : deviceProvider ? R.string.NabdhTranslatorDeviceInfo : R.string.NabdhReadExplain))
-                .setItems(actions, (d, which) -> AndroidUtilities.runOnUIThread(() -> {
-                    if (!chooserVisible()) return;
-                    switch (which) {
-                        case 0, 1 -> {
-                            if (which == 0 && !chatProviderAvailable()) {
-                                message(R.string.NabdhReadTelegramUnavailable);
-                                return;
-                            }
-                            if (localEngine != (which == 1)) {
-                                clear();
-                                localEngine = which == 1;
-                                MessagesController.getMainSettings(chat.getCurrentAccount()).edit()
-                                        .putBoolean(NabdhTranslationSettingsActivity.LOCAL_ENGINE, localEngine).apply();
-                                chat.nabdhUpdateReadingShortcut();
-                            }
-                            show();
-                        }
-                        case 2, 3 -> {
-                            if (localEngine) chooseLocal(which == 2);
-                            else if (chatProviderAvailable()) choose(which == 2);
-                            else message(R.string.NabdhReadTelegramUnavailable);
-                        }
-                        case 4 -> {
-                            if (localEngine) openLocal();
-                            else if (chatProviderAvailable()) {
-                                if (followScroll) translateVisible(true);
-                                else toggleReading();
-                            } else message(R.string.NabdhReadTelegramUnavailable);
-                        }
-                        case 5 -> {
-                            boolean visible = !shortcutEnabled();
-                            MessagesController.getMainSettings(chat.getCurrentAccount()).edit()
-                                    .putBoolean(NabdhTranslationSettingsActivity.SHOW_SHORTCUT, visible).apply();
-                            chat.nabdhUpdateReadingShortcut();
-                            show();
-                        }
-                        case 6 -> chooseDisplay();
-                        case 7 -> stopTranslation();
-                    }
-                }))
-                .setNegativeButton(label(R.string.NabdhV1Close), null).create());
+                null, R.drawable.msg_settings_old);
+        if (!localEngine) {
+            translationRow(context, content, chooser, 6, label(R.string.NabdhReadDisplay),
+                    label(showOriginal ? R.string.NabdhReadDisplayBoth : R.string.NabdhReadDisplayTranslation), 0);
+            if (followScroll || !results.isEmpty()) {
+                translationRow(context, content, chooser, 7, label(R.string.NabdhReadOriginal), null, 0);
+            }
+        }
+        chat.showDialog(chooser);
+    }
+
+    private void translationRow(Context context, LinearLayout content, AlertDialog chooser,
+                                int item, String title, String subtitle, int icon) {
+        NabdhCompactSettings.row(context, content, title, subtitle, icon, () -> {
+            chooser.dismiss();
+            AndroidUtilities.runOnUIThread(() -> selectTranslationOption(item));
+        });
+    }
+
+    private void selectTranslationOption(int item) {
+        if (!chooserVisible()) return;
+        switch (item) {
+            case 0, 1 -> {
+                if (item == 0 && !chatProviderAvailable()) {
+                    message(R.string.NabdhReadTelegramUnavailable);
+                    return;
+                }
+                if (localEngine != (item == 1)) {
+                    clear();
+                    localEngine = item == 1;
+                    MessagesController.getMainSettings(chat.getCurrentAccount()).edit()
+                            .putBoolean(NabdhTranslationSettingsActivity.LOCAL_ENGINE, localEngine).apply();
+                    chat.nabdhUpdateReadingShortcut();
+                }
+                show();
+            }
+            case 2, 3 -> {
+                if (localEngine) chooseLocal(item == 2);
+                else if (chatProviderAvailable()) choose(item == 2);
+                else message(R.string.NabdhReadTelegramUnavailable);
+            }
+            case 4 -> {
+                if (localEngine) openLocal();
+                else if (chatProviderAvailable()) {
+                    if (followScroll) translateVisible(true);
+                    else toggleReading();
+                } else message(R.string.NabdhReadTelegramUnavailable);
+            }
+            case 5 -> {
+                boolean visible = !shortcutEnabled();
+                MessagesController.getMainSettings(chat.getCurrentAccount()).edit()
+                        .putBoolean(NabdhTranslationSettingsActivity.SHOW_SHORTCUT, visible).apply();
+                chat.nabdhUpdateReadingShortcut();
+                show();
+            }
+            case 6 -> chooseDisplay();
+            case 7 -> stopTranslation();
+        }
     }
 
     private void chooseDisplay() {
