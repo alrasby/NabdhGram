@@ -36,8 +36,7 @@ manifest.write_text(m, encoding="utf-8")
 
 category = ui / "NabdhGramFeatureCategoryActivity.java"
 c = category.read_text(encoding="utf-8")
-anchor = """            nabdhExpandedButton(context, content, R.string.NabdhExpandedSwipes,
-                    () -> nabdhChooseChatSwipe(context));"""
+anchor = "            nabdhFeatureRow(context, content, 202);"
 c = once(c, anchor, anchor + """
             nabdhExpandedButton(context, content, R.string.NabdhChatLockTitle,
                     () -> context.startActivity(new android.content.Intent(

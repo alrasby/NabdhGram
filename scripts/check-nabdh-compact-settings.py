@@ -29,19 +29,21 @@ route_checks = {
 }
 check(all(route_checks.values()),
       "grouped tool route missing: " + repr(route_checks))
-check("if (titleRes == R.string.NabdhAppearanceTitle) return;" in hub and
-      "R.string.NabdhCompactStyleLanguageTitle" in hub and
-      "nabdhFeatureRow(context, content, 601);" in page and
-      "nabdhFeatureRow(context, content, 602);" in page and
-      "nabdhFeatureRow(context, content, 603);" in page,
-      "Appearance and Language must share one visible category without losing fonts, themes or backup")
+appearance = "section(context, content, R.string.NabdhAppearanceTitle, R.string.NabdhAppearanceExplanation);"
+language = "section(context, content, R.string.NabdhLanguageTitle, R.string.NabdhLanguageExplanation);"
+check(appearance + "\n        " + language in hub and
+      "if (titleRes == R.string.NabdhAppearanceTitle) return;" not in hub and
+      "nabdhAppearanceMenu(context, content);" in page,
+      "Appearance and Language must have consecutive, separate cards")
+check("nabdhFeatureRow(context, content, 202);\n            nabdhExpandedButton(context, content, R.string.NabdhChatLockTitle," in page,
+      "Chat locks must immediately follow Scheduled messages")
 check("nabdhExpandedButton(context, content, R.string.NabdhExpandedSwipes" not in page,
       "duplicate Swipe Actions option must not be shown in NabdhGram settings")
 check("setIsSearchField(true)" in hub and "NabdhSearchText.normalize(query)" in hub and
       "presentFragment(NabdhGramFeatureCategoryActivity.nabdhFeatureDestination(" in hub,
       "the settings search must open live feature destinations")
 for duplicate in ("NabdhV1DataSettings", "NabdhV1CacheSettings", "NabdhV1ProxySettings",
-                  "NabdhPrivacyNotifications", "NabdhPrivacySessions"):
+                  "NabdhPrivacyNotifications", "NabdhPrivacySessions", "NabdhPrivacyPermissions"):
     check("R.string." + duplicate not in page, "native settings shortcut shown twice: " + duplicate)
 check(page.count("NabdhToolUi.styleToggle(context, ") >= 6 and
       "NabdhToolUi.styleInput(context, " in page,
@@ -93,7 +95,7 @@ for lang in ("values", "values-ar"):
     keys = [n.get("name") for n in nodes]
     required = {"NabdhCompact" + suffix for suffix in (
         "Shield", "Privacy", "Productivity", "Language", "Network", "Appearance",
-        "StyleLanguageTitle", "StyleLanguage", "Intelligence", "Search", "NoResults")}
+        "PreferencesGroup", "ToolsGroup", "Intelligence", "Search", "NoResults")}
     check(required.issubset(keys) and len(set(keys)) == len(keys) and
           all((n.text or "").strip() for n in nodes),
           "incomplete " + lang + " summaries or search labels")
@@ -101,4 +103,4 @@ check("markDialogAsRead(" not in renderer and
       "MessagesController" not in renderer and
       "NabdhAiCoreService" not in renderer,
       "renderer must not touch Telegram or AI logic")
-print("PASS: six visible grouped settings categories with merged Appearance/Language, original tool routes, no duplicate Swipe Actions")
+print("PASS: grouped settings with independent Appearance and Language, original tool routes, no duplicate Swipe Actions")

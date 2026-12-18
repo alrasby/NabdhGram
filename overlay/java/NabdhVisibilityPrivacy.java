@@ -1,9 +1,6 @@
 package org.telegram.ui.Components;
 
 import android.app.Activity;
-import android.content.Intent;
-import android.net.Uri;
-import android.provider.Settings;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.MessagesController;
@@ -15,19 +12,13 @@ import org.telegram.tgnet.tl.TL_stories;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.NabdhStrings;
+import org.telegram.ui.PremiumPreviewFragment;
+import org.telegram.ui.Components.Premium.PremiumFeatureBottomSheet;
 
 import java.util.Locale;
 
 public final class NabdhVisibilityPrivacy {
     private NabdhVisibilityPrivacy() {}
-
-    public static void openPermissions(BaseFragment fragment) {
-        Activity activity = fragment.getParentActivity();
-        if (activity == null) return;
-        Intent intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                Uri.fromParts("package", activity.getPackageName(), null));
-        if (intent.resolveActivity(activity.getPackageManager()) != null) activity.startActivity(intent);
-    }
 
     public static void showStories(BaseFragment fragment) {
         Activity activity = fragment.getParentActivity();
@@ -76,6 +67,15 @@ public final class NabdhVisibilityPrivacy {
                     });
                 });
             });
+        } else {
+            builder.setPositiveButton(NabdhStrings.get(activity, R.string.NabdhVisibilityViewPremium),
+                    (dialog, which) -> AndroidUtilities.runOnUIThread(() -> {
+                        if (fragment.getParentActivity() != activity || !fragment.isLastFragment()
+                                || fragment.getCurrentAccount() != account
+                                || fragment.getUserConfig().getClientUserId() != userId) return;
+                        fragment.showDialog(new PremiumFeatureBottomSheet(fragment,
+                                PremiumPreviewFragment.PREMIUM_FEATURE_STORIES, false));
+                    }));
         }
         AlertDialog dialog = builder.create();
         if (fragment.showDialog(dialog) == null) return;

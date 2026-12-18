@@ -29,6 +29,9 @@ click = """                if (clickSelectsDialog()) {
 delete_item = """        if (!isCommunityCell) {
             ActionBarMenuSubItem deleteItem = new ActionBarMenuSubItem(getParentActivity(), false, true);"""
 edit(ui / "DialogsActivity.java",
+     ("""            final ChatActivity chatActivity1 = new ChatActivity(args);""",
+      """            final ChatActivity chatActivity1 = new ChatActivity(args);
+            chatActivity1.setCurrentAccount(getCurrentAccount());"""),
      (long_press, """        if (view instanceof DialogCell cell && nabdhShowSmartView(cell)) return true;"""),
      (click, """                if (view instanceof DialogCell cell && cell.nabdhAvatarCenter(x, y)
                         && nabdhShowSmartView(cell)) return;
@@ -47,6 +50,25 @@ edit(ui / "DialogsActivity.java",
                 }, 350);
             });
             previewMenu[0].addView(scheduledItem);
+        }
+
+        if (!isCommunityCell && nabdhCanShowSmartView(cell)) {
+            ActionBarMenuSubItem lockItem = new ActionBarMenuSubItem(getParentActivity(), false, false);
+            lockItem.setTextAndIcon(NabdhStrings.get(getParentActivity(), R.string.NabdhSmartViewLock),
+                    R.drawable.nabdh_tool_lock);
+            lockItem.setMinimumWidth(160);
+            final int previewAccount = getCurrentAccount();
+            final long previewOwner = getUserConfig().getClientUserId();
+            lockItem.setOnClickListener(view -> {
+                finishPreviewFragment();
+                AndroidUtilities.runOnUIThread(() -> {
+                    if (getCurrentAccount() == previewAccount && getUserConfig().getClientUserId() == previewOwner
+                            && nabdhIsSmartViewHost()) {
+                        org.telegram.ui.Components.NabdhSmartView.requestLock(this, dialogId);
+                    }
+                }, 350);
+            });
+            previewMenu[0].addView(lockItem);
         }
 
 """ + delete_item),
@@ -68,14 +90,17 @@ edit(ui / "DialogsActivity.java",
 
     private boolean nabdhShowSmartView(DialogCell cell) {
         if (!nabdhCanShowSmartView(cell)) return false;
-        long id = cell.getDialogId();
-        return org.telegram.ui.Components.NabdhSmartView.show(this, id, () -> {
-            if (cell.getDialogId() == id && nabdhCanShowSmartView(cell)) showOrUpdateActionMode(id, cell);
-        }, cell.getHasUnread() ? () -> markAsRead(id) : null);
+        return showChatPreview(cell);
     }
 
 """ + anchor + """
-        if (nabdhShowSmartView(cell)) return true;"""))
+        long id = cell.getDialogId();
+        if (!cell.isDialogFolder() && !cell.isDialogCommunity() && !DialogObject.isEncryptedDialog(id)
+                && !org.telegram.ui.Components.NabdhSmartView.canShowHistory(this, id)) {
+            return nabdhCanShowSmartView(cell) && org.telegram.ui.Components.NabdhSmartView.showProtected(this, id, () -> {
+                if (cell.getDialogId() == id && nabdhCanShowSmartView(cell)) showOrUpdateActionMode(id, cell);
+            }, cell.getHasUnread() ? () -> markAsRead(id) : null);
+        }"""))
 
 anchor = "    public DialogsActivity getDialogsActivity() {"
 edit(ui / "MainTabsActivity.java", (anchor, """    boolean nabdhShowsDialogs(DialogsActivity dialogs) {
@@ -110,8 +135,6 @@ template = Path(__file__).resolve().parents[1] / "overlay/java/NabdhSmartView.ja
 
 strings = {
     "NabdhSmartViewTitle": ("Smart View", "المعاينة الذكية"),
-    "NabdhSmartViewCached": ("Loading local preview…", "جارٍ تحميل المعاينة المحلية…"),
-    "NabdhSmartViewEmpty": ("No messages are available for local preview. Open the chat to load more.", "لا توجد رسائل متاحة للمعاينة المحلية. افتح المحادثة لتحميل المزيد."),
     "NabdhSmartViewProtected": ("This chat is locked.", "هذه المحادثة مقفلة."),
     "NabdhSmartViewUnavailable": ("Preview is unavailable for this chat.", "المعاينة غير متاحة لهذه المحادثة."),
     "NabdhSmartViewOpen": ("Open chat", "فتح المحادثة"),

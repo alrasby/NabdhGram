@@ -1,10 +1,8 @@
 #!/usr/bin/env python3
 """Mirror Telegram's native section order for NabdhGram's overlapping settings.
 
-Telegram 13.2.2 native order is Chat, Privacy, Notifications, Data,
-Folders, Devices, Power, Language. NabdhGram must NOT duplicate native
-pages for categories it does not extend. The corresponding categories are
-Chat/Appearance, Privacy, Data/Network, Language; Nabdh-only additions follow.
+Appearance and Language remain adjacent on the main screen. Privacy,
+Network, and the NabdhGram tool categories follow.
 
 Preserves feature IDs, detail navigation, icons, Glass drawing and preferences.
 Runs after Liquid Glass adds the seventh (Intelligence) entry.
@@ -14,9 +12,9 @@ import sys
 
 CATEGORIES = {
     "Appearance": ("NabdhAppearanceTitle", "NabdhAppearanceExplanation"),
+    "Language": ("NabdhLanguageTitle", "NabdhLanguageExplanation"),
     "Privacy": ("NabdhPrivacyTitle", "NabdhPrivacyExplanation"),
     "Network": ("NabdhNetworkTitle", "NabdhNetworkExplanation"),
-    "Language": ("NabdhLanguageTitle", "NabdhLanguageExplanation"),
     "Shield": ("NabdhShieldTitle", "NabdhShieldExplanation"),
     "Productivity": ("NabdhProductivityTitle", "NabdhProductivityExplanation"),
     "Intelligence": ("NabdhIntelligenceTitle", "NabdhIntelligenceDescription"),
@@ -84,13 +82,13 @@ if __name__ == "__main__":
                   ).read_text(encoding="utf-8")
         if order_in(source) != ORDER:
             raise SystemExit("FAIL: NabdhGram Settings do not match native Telegram relative order")
-        print("PASS: native Telegram order preserved in NabdhGram navigation")
+        print("PASS: NabdhGram Appearance and Language followed by other sections")
     elif len(sys.argv) == 2:
         target = (Path(sys.argv[1]) /
                   "TMessagesProj/src/main/java/org/telegram/ui/NabdhGramSettingsActivity.java")
         source = target.read_text(encoding="utf-8")
         target.write_text(rewrite(source), encoding="utf-8")
-        print("PASS: NabdhGram settings mirror Telegram's main feature sequence")
+        print("PASS: NabdhGram settings keep Appearance and Language adjacent")
     else:
         raise SystemExit(
             "Usage: apply-nabdh-settings-order.py [--self-test|--verify TELEGRAM_SOURCE|TELEGRAM_SOURCE]")

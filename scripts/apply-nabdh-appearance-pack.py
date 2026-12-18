@@ -66,8 +66,8 @@ s = page.read_text(encoding="utf-8")
 entry = """        if (featureId == 0) {
             addNabdhFeatureMenu(context, content);
         }"""
-replacement = """        if (featureId == 0 && titleRes == R.string.NabdhLanguageTitle) {
-            nabdhAppearanceLanguageMenu(context, content);
+replacement = """        if (featureId == 0 && titleRes == R.string.NabdhAppearanceTitle) {
+            nabdhAppearanceMenu(context, content);
         } else if (featureId == 0) {
             addNabdhFeatureMenu(context, content);
         }"""
@@ -80,7 +80,7 @@ methods = r'''    private void nabdhAppearancePicker(Context context, String kin
         context.startActivity(intent);
     }
 
-    private void nabdhAppearanceLanguageMenu(Context context, LinearLayout content) {
+    private void nabdhAppearanceMenu(Context context, LinearLayout content) {
         org.telegram.ui.Components.NabdhCompactSettings.header(context, content,
                 NabdhStrings.get(context, R.string.NabdhAppearanceTextIcons));
         nabdhFeatureRow(context, content, 601);
@@ -106,11 +106,6 @@ methods = r'''    private void nabdhAppearancePicker(Context context, String kin
         nabdhFeatureRow(context, content, 602);
 
         org.telegram.ui.Components.NabdhCompactSettings.header(context, content,
-                NabdhStrings.get(context, R.string.NabdhAppearanceLanguageGroup));
-        nabdhFeatureRow(context, content, 401);
-        nabdhFeatureRow(context, content, 402);
-
-        org.telegram.ui.Components.NabdhCompactSettings.header(context, content,
                 NabdhStrings.get(context, R.string.NabdhAppearanceBackupGroup));
         nabdhFeatureRow(context, content, 603);
     }
@@ -129,7 +124,6 @@ messages = {
         "NabdhAppearanceNotification": "Notification icon",
         "NabdhAppearanceNotificationInfo": "Independent monochrome status icon",
         "NabdhAppearanceThemesGroup": "Themes and colors",
-        "NabdhAppearanceLanguageGroup": "Translation and voice",
         "NabdhAppearanceBackupGroup": "Settings backup",
     },
     "values-ar": {
@@ -141,7 +135,6 @@ messages = {
         "NabdhAppearanceNotification": "أيقونة الإشعارات",
         "NabdhAppearanceNotificationInfo": "أيقونة مستقلة وأحادية اللون لشريط الحالة",
         "NabdhAppearanceThemesGroup": "الثيمات والألوان",
-        "NabdhAppearanceLanguageGroup": "الترجمة والصوت",
         "NabdhAppearanceBackupGroup": "نسخ الإعدادات",
     }
 }

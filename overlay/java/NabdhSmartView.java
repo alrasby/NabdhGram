@@ -8,21 +8,15 @@ import android.view.Gravity;
 import android.view.View;
 import android.widget.EditText;
 import android.widget.LinearLayout;
-import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
-import org.telegram.SQLite.SQLiteCursor;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ChatObject;
 import org.telegram.messenger.DialogObject;
-import org.telegram.messenger.FileLoader;
 import org.telegram.messenger.LocaleController;
-import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.MessagesController;
-import org.telegram.messenger.MessagesStorage;
 import org.telegram.messenger.R;
-import org.telegram.tgnet.NativeByteBuffer;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BottomSheet;
@@ -32,14 +26,7 @@ import org.telegram.ui.DialogsActivity;
 import org.telegram.ui.NabdhChatLockActivity;
 import org.telegram.ui.NabdhStrings;
 
-import java.io.File;
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.LinkedHashMap;
-import java.util.Collections;
-import java.util.List;
-
-/** Read-only preview of locally cached messages, with explicit navigation actions. */
+/** Privacy gate and local actions for the native floating conversation preview. */
 public final class NabdhSmartView {
     private final DialogsActivity parent;
     private final Activity activity;
@@ -60,7 +47,17 @@ public final class NabdhSmartView {
         this.markRead = markRead;
     }
 
-    public static boolean show(DialogsActivity parent, long dialogId, Runnable select, Runnable markRead) {
+    public static boolean canShowHistory(DialogsActivity parent, long dialogId) {
+        return NabdhMessageTools.canAccess(parent, dialogId);
+    }
+
+    public static void requestLock(DialogsActivity parent, long dialogId) {
+        if (parent.getParentActivity() != null && canShowHistory(parent, dialogId)) {
+            new NabdhSmartView(parent, dialogId, null, null).changeLock(false);
+        }
+    }
+
+    public static boolean showProtected(DialogsActivity parent, long dialogId, Runnable select, Runnable markRead) {
         if (parent.getParentActivity() == null || dialogId == 0
                 || DialogObject.isEncryptedDialog(dialogId)
                 || (!DialogObject.isUserDialog(dialogId) && !DialogObject.isChatDialog(dialogId))) return false;
@@ -76,7 +73,6 @@ public final class NabdhSmartView {
     private boolean open() {
         if (!current()) return false;
         boolean locked = NabdhChatLock.isLocked(activity, account, dialogId);
-        boolean showMessages = !locked && NabdhMessageTools.canAccess(parent, dialogId);
         LinearLayout root = column();
         root.setPadding(dp(20), dp(8), dp(20), dp(16));
         root.setLayoutDirection(LocaleController.isRTL ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
@@ -109,24 +105,13 @@ public final class NabdhSmartView {
         heading.addView(title, new LinearLayout.LayoutParams(0, -2, 1f));
         root.addView(heading);
 
-        LinearLayout messages = column();
-        messages.setPadding(dp(12), dp(10), dp(12), dp(10));
-        TextView status = text(label(showMessages ? R.string.NabdhSmartViewCached :
-                locked ? R.string.NabdhSmartViewProtected : R.string.NabdhSmartViewUnavailable),
+        TextView status = text(label(locked ? R.string.NabdhSmartViewProtected : R.string.NabdhSmartViewUnavailable),
                 14, Theme.key_dialogTextGray);
-        messages.addView(status);
-        ScrollView scroll = new ScrollView(activity) {
-            @Override protected void onMeasure(int w, int h) {
-                int limit = Math.min(dp(260), AndroidUtilities.displaySize.y / 3);
-                super.onMeasure(w, MeasureSpec.makeMeasureSpec(limit, MeasureSpec.AT_MOST));
-            }
-        };
-        scroll.addView(messages);
-        scroll.setBackground(Theme.createRoundRectDrawable(dp(18), color(Theme.key_windowBackgroundGray)));
-        LinearLayout.LayoutParams preview = new LinearLayout.LayoutParams(-1, -2);
-        preview.topMargin = dp(12);
-        preview.bottomMargin = dp(8);
-        root.addView(scroll, preview);
+        status.setPadding(dp(12), dp(12), dp(12), dp(12));
+        status.setBackground(Theme.createRoundRectDrawable(dp(16), color(Theme.key_windowBackgroundGray)));
+        LinearLayout.LayoutParams notice = new LinearLayout.LayoutParams(-1, -2);
+        notice.topMargin = dp(12);
+        root.addView(status, notice);
 
         LinearLayout primary = new LinearLayout(activity);
         primary.addView(action(R.string.NabdhSmartViewOpen, () -> navigate(false)), new LinearLayout.LayoutParams(0, dp(48), 1f));
@@ -143,147 +128,7 @@ public final class NabdhSmartView {
 
         sheet = new BottomSheet.Builder(activity, false, parent.getResourceProvider()).setCustomView(root).create();
         if (parent.showDialog(sheet) == null) return false;
-        if (showMessages) load(messages, status);
         return true;
-    }
-
-    private void load(LinearLayout container, TextView status) {
-        ArrayList<TLRPC.Message> cachedDialogHeads = new ArrayList<>();
-        var dialogHeads = MessagesController.getInstance(account).dialogMessage.get(dialogId);
-        if (dialogHeads != null) {
-            for (MessageObject head : dialogHeads) {
-                if (head != null && head.messageOwner != null && head.getDialogId() == dialogId) {
-                    cachedDialogHeads.add(head.messageOwner);
-                }
-            }
-        }
-        MessagesStorage storage = MessagesStorage.getInstance(account);
-        boolean forum = MessagesController.getInstance(account).isForum(dialogId);
-        storage.getStorageQueue().postRunnable(() -> {
-            List<TLRPC.Message> data = new ArrayList<>();
-            SQLiteCursor cursor = null;
-            try {
-                String table = forum ? "messages_topics m JOIN topics t ON t.did = m.uid AND t.topic_id = m.topic_id"
-                        : "messages_v2 m";
-                cursor = storage.getDatabase().queryFinalized("SELECT m.mid, m.date, m.data FROM " + table
-                        + " WHERE m.uid = " + dialogId + " AND m.mid > 0 AND m.ttl = 0"
-                        + (forum ? " AND t.hidden = 0" : "") + " ORDER BY m.date DESC, m.mid DESC LIMIT 16");
-                while (cursor.next()) {
-                    NativeByteBuffer bytes = cursor.byteBufferValue(2);
-                    if (bytes == null) continue;
-                    try {
-                        TLRPC.Message message = TLRPC.Message.TLdeserialize(bytes, bytes.readInt32(false), false);
-                        if (message == null) continue;
-                        message.id = cursor.intValue(0);
-                        message.date = cursor.intValue(1);
-                        message.dialog_id = dialogId;
-                        data.add(message);
-                    } finally {
-                        bytes.reuse();
-                    }
-                }
-            } catch (Exception unavailable) {
-                data.clear();
-            } finally {
-                if (cursor != null) cursor.dispose();
-            }
-            AndroidUtilities.runOnUIThread(() -> {
-                LinkedHashMap<Integer, TLRPC.Message> candidates = new LinkedHashMap<>();
-                for (TLRPC.Message head : cachedDialogHeads) candidates.put(head.id, head);
-                for (TLRPC.Message stored : data) candidates.putIfAbsent(stored.id, stored);
-                ArrayList<TLRPC.Message> ordered = new ArrayList<>(candidates.values());
-                ordered.sort(Comparator.<TLRPC.Message>comparingInt(message -> message.date)
-                        .thenComparingInt(message -> message.id).reversed());
-                render(container, status, ordered);
-            });
-        });
-    }
-
-    private void render(LinearLayout container, TextView status, List<TLRPC.Message> data) {
-        if (!current() || !sheet.isShowing()) return;
-        if (!NabdhMessageTools.canAccess(parent, dialogId)) {
-            status.setText(label(R.string.NabdhSmartViewProtected));
-            return;
-        }
-        List<MessageObject> allowed = new ArrayList<>();
-        for (TLRPC.Message raw : data) {
-            if (NabdhMessageTools.hasTextSpoiler(raw)) continue;
-            MessageObject message = new MessageObject(account, raw, false, false);
-            if (message.getDialogId() == dialogId && NabdhMessageTools.canUse(parent, message)
-                    && (!TextUtils.isEmpty(raw.message) || mediaLabel(message) != 0)) {
-                allowed.add(message);
-            }
-            if (allowed.size() == 4) break;
-        }
-        if (allowed.isEmpty()) {
-            status.setText(label(R.string.NabdhSmartViewEmpty));
-            return;
-        }
-        status.setVisibility(View.GONE);
-        Collections.reverse(allowed);
-        for (MessageObject message : allowed) {
-            TLRPC.Message raw = message.messageOwner;
-            String excerpt = raw.message == null ? "" : raw.message.trim();
-            if (excerpt.length() > 320) excerpt = excerpt.substring(0, 320) + "…";
-            LinearLayout bubble = column();
-            bubble.setPadding(dp(12), dp(7), dp(12), dp(8));
-            bubble.setBackground(Theme.createRoundRectDrawable(dp(14),
-                    color(raw.out ? Theme.key_chat_outBubble : Theme.key_chat_inBubble)));
-            var media = cachedThumbnail(message);
-            if (media != null) {
-                BackupImageView thumbnail = new BackupImageView(activity);
-                thumbnail.setRoundRadius(dp(10));
-                thumbnail.setImage(media.getAbsolutePath(), "240_140", (android.graphics.drawable.Drawable) null);
-                bubble.addView(thumbnail, new LinearLayout.LayoutParams(-1, dp(100)));
-            }
-            int mediaTitle = mediaLabel(message);
-            if (mediaTitle != 0) {
-                TextView kind = text(LocaleController.getString(mediaTitle), 13, Theme.key_dialogTextGray);
-                kind.setTypeface(AndroidUtilities.bold());
-                bubble.addView(kind);
-            }
-            if (!excerpt.isEmpty()) {
-                TextView content = text(excerpt, 15, raw.out ? Theme.key_chat_messageTextOut : Theme.key_chat_messageTextIn);
-                content.setMaxLines(4);
-                content.setEllipsize(TextUtils.TruncateAt.END);
-                bubble.addView(content);
-            }
-            var day = LocaleController.getInstance().getFormatterDay();
-            TextView time = text(day.format((long) raw.date * 1000), 11,
-                    raw.out ? Theme.key_chat_outTimeText : Theme.key_chat_inTimeText);
-            time.setGravity(Gravity.END);
-            bubble.addView(time);
-            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
-            params.setMarginStart(dp(raw.out ? 22 : 0));
-            params.setMarginEnd(dp(raw.out ? 0 : 22));
-            params.topMargin = dp(5);
-            container.addView(bubble, params);
-        }
-    }
-
-    private static int mediaLabel(MessageObject message) {
-        if (message.isPhoto()) return R.string.AttachPhoto;
-        if (message.isVideo() || message.isRoundVideo()) return R.string.AttachVideo;
-        if (message.getDocument() != null) return R.string.AttachDocument;
-        return 0;
-    }
-
-    private File cachedThumbnail(MessageObject message) {
-        var photo = message.getPhoto();
-        var document = message.getDocument();
-        if (!message.isPhoto() && !message.isVideo() && !message.isRoundVideo()) return null;
-        var sizes = photo != null ? photo.sizes : document != null ? document.thumbs : null;
-        if (sizes == null || sizes.isEmpty()) return null;
-        var size = FileLoader.getClosestPhotoSizeWithSize(sizes, dp(240));
-        if (size == null) return null;
-        FileLoader loader = FileLoader.getInstance(account);
-        File thumbnail = loader.getPathToAttach(size, null, true, false);
-        if (thumbnail.isFile()) return thumbnail;
-        if (message.isPhoto()) {
-            File photoFile = loader.getPathToMessage(message.messageOwner, false);
-            if (photoFile.isFile()) return photoFile;
-        }
-        return null;
     }
 
     private boolean canSchedule() {

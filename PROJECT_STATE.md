@@ -15,7 +15,9 @@
 
 - The chat Files tab has a direct Android document-provider row for videos, documents and mixed multi-selection. Restricted flows still have their single-item constraints. Validate a real mixed attachment on a phone and in a slow-mode chat.
 - Network and media places Location previews and Media Guardian after Downloads and transfers. Proxy banner has its own controls. Download Center keeps a visible back action and lets system Back close its standalone screen.
-- Smart View reports the dialog unread count separately from content available for local preview and displays eligible cached media. Story Stealth Mode is on the settings home and uses Telegram's server eligibility and cooldown.
+- Smart View opens the existing native floating ChatActivity preview with themed bubbles, media, and contextual actions. History can load from Telegram without marking the chat read. Locked and protected chats keep their privacy gate. Story Stealth Mode is on the settings home and uses Telegram's server eligibility and cooldown. Accounts without Premium can open Telegram's official eligibility screen.
+
+Appearance and Language are separate adjacent cards. Chat locks immediately follows Scheduled messages, and the system app permissions shortcut was removed.
 
 ## Android build reuse
 
@@ -24,7 +26,7 @@
 
 ## Translator settings entry
 
-- The Translator page obtains shared language labels from Telegram's language packs. NabdhGram labels continue to use the app's localized resources. The Appearance and Language translation row opens the Translator directly. Its cards follow the active theme. The Android probe opens the page and taps the provider details in English and Arabic.
+- The Translator page obtains shared language labels from Telegram's language packs. NabdhGram labels continue to use the app's localized resources. The Language translation row opens the Translator directly. Its cards follow the active theme. The Android probe opens the page and taps the provider details in English and Arabic.
 
 ## Chat translation providers
 
