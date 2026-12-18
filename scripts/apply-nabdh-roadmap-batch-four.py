@@ -15,8 +15,6 @@ anchor = "        } else if (titleRes == R.string.NabdhPrivacyTitle) {"
 if source.count(anchor) != 1:
     raise SystemExit("Batch 4 privacy menu anchor changed")
 category.write_text(source.replace(anchor, anchor + """
-            nabdhV1Button(context, content, R.string.NabdhVisibilityStealth,
-                    () -> org.telegram.ui.Components.NabdhVisibilityPrivacy.showStories(this));
             nabdhV1Button(context, content, R.string.NabdhPrivacyPermissions,
                     () -> org.telegram.ui.Components.NabdhVisibilityPrivacy.openPermissions(this));"""),
     encoding="utf-8")
@@ -25,6 +23,7 @@ strings = {
     "NabdhVisibilityPrivacy": ("Visibility Privacy", "خصوصية الظهور"),
     "NabdhVisibilityLastSeen": ("Last seen, online and read time", "آخر ظهور وحالة الاتصال ووقت القراءة"),
     "NabdhVisibilityStealth": ("Story Stealth Mode", "وضع التخفي في القصص"),
+    "NabdhVisibilityStealthSummary": ("Hide story views with Telegram Premium", "إخفاء مشاهدة القصص مع تيليجرام بريميوم"),
     "NabdhVisibilityStoryWarning": (
         "Telegram can hide recent and upcoming story views when you activate Stealth Mode. Replies and reactions still reveal that you viewed the story.",
         "يمكن لتيليجرام إخفاء المشاهدات الأخيرة والقادمة للقصص عند تفعيل وضع التخفي. الرد على قصة أو التفاعل معها يكشف مشاهدتك لها."),

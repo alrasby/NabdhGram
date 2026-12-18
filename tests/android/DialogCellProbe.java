@@ -428,6 +428,11 @@ public final class DialogCellProbe extends Instrumentation {
             }
         }
         query.setText("");
+        int stealthId = resources.getField("NabdhVisibilityStealth").getInt(null);
+        String stealth = (String) text.invoke(null, context, stealthId);
+        if (findSettingsOption(home, stealth) == null) {
+            throw new AssertionError("Story Stealth Mode missing from the settings home");
+        }
         String[] sections = {"NabdhPrivacyTitle", "NabdhCompactStyleLanguageTitle", "NabdhNetworkTitle",
                 "NabdhShieldTitle", "NabdhProductivityTitle"};
         int deferredTitle = resources.getField("NabdhIntelligenceTitle").getInt(null);
@@ -450,10 +455,42 @@ public final class DialogCellProbe extends Instrumentation {
             page.measure(width, height);
             page.layout(0, 0, page.getMeasuredWidth(), page.getMeasuredHeight());
             if ("NabdhPrivacyTitle".equals(section)) {
-                for (String duplicate : new String[]{"NabdhPrivacyNotifications", "NabdhPrivacySessions"}) {
+                for (String duplicate : new String[]{"NabdhPrivacyNotifications", "NabdhPrivacySessions", "NabdhVisibilityStealth"}) {
                     int id = resources.getField(duplicate).getInt(null);
                     if (findSettingsOption(page, (String) text.invoke(null, context, id)) != null) {
                         throw new AssertionError("Native setting duplicated in NabdhGram settings: " + duplicate);
+                    }
+                }
+            }
+            if ("NabdhNetworkTitle".equals(section)) {
+                parent.set(destination, navigation);
+                String[] order = {"NabdhHData", "NabdhMapPreviewsTitle", "NabdhMediaGuardian", "NabdhHProxy"};
+                ViewGroup networkRows = (ViewGroup) ((ViewGroup) page).getChildAt(0);
+                int previous = -1;
+                for (String key : order) {
+                    String label = (String) text.invoke(null, context, resources.getField(key).getInt(null));
+                    View option = findSettingsOption(networkRows, label);
+                    if (option == null) throw new AssertionError("Missing network setting " + key);
+                    View directChild = option;
+                    while (directChild.getParent() instanceof View && directChild.getParent() != networkRows) {
+                        directChild = (View) directChild.getParent();
+                    }
+                    int index = networkRows.indexOfChild(directChild);
+                    // Settings rows may share a group. Their laid-out Y coordinates preserve visual order.
+                    int y = index * 10000 + option.getTop();
+                    if (y <= previous) throw new AssertionError("Incorrect network settings order: " + key);
+                    previous = y;
+                }
+                View proxyRow = findSettingsOption(page, (String) text.invoke(null, context,
+                        resources.getField("NabdhHProxy").getInt(null)));
+                opened[0] = null;
+                proxyRow.performClick();
+                if (!category.isInstance(opened[0])) throw new AssertionError("Proxy banner destination missing");
+                toolbar.set(opened[0], toolbarType.getConstructor(Context.class).newInstance(context));
+                View proxy = (View) category.getMethod("createView", Context.class).invoke(opened[0], context);
+                for (String sibling : new String[]{"NabdhMapPreviewsTitle", "NabdhMediaGuardian"}) {
+                    if (findSettingsOption(proxy, (String) text.invoke(null, context, resources.getField(sibling).getInt(null))) != null) {
+                        throw new AssertionError("Duplicated media setting under Proxy banner: " + sibling);
                     }
                 }
             }
@@ -641,6 +678,20 @@ public final class DialogCellProbe extends Instrumentation {
                 throw new AssertionError("Image picker did not request a single image from Android");
             }
         }
+        Method normalize = picker.getMethod("normalizeDocuments", Intent.class, int.class);
+        android.net.Uri first = android.net.Uri.parse("content://fixture/photo.jpg");
+        android.content.ClipData selection = android.content.ClipData.newRawUri("files", first);
+        for (String name : new String[]{"video.mp4", "paper.pdf", "archive.zip", "audio.ogg", "notes.txt"}) {
+            selection.addItem(new android.content.ClipData.Item(android.net.Uri.parse("content://fixture/" + name)));
+        }
+        Intent pickResult = new Intent().setData(first);
+        pickResult.setClipData(selection);
+        Intent normalized = (Intent) normalize.invoke(null, pickResult, Integer.MAX_VALUE);
+        if (normalized == null || normalized.getData() != null || normalized.getClipData().getItemCount() != 6
+                || normalize.invoke(null, pickResult, 1) != null) {
+            throw new AssertionError("Mixed documents lost a URI or bypassed a single-item chat restriction");
+        }
+
         ApkSourceActivity legacy = new ApkSourceActivity(app);
         legacy.missingPhotoPicker = true;
         legacy.missingDocumentPicker = true;

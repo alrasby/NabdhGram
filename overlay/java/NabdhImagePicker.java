@@ -50,6 +50,37 @@ public final class NabdhImagePicker {
                 intent -> fragment.startActivityForResult(intent, requestCode), type, maxItems);
     }
 
+    public static boolean openDocuments(BaseFragment fragment, int requestCode, boolean multiple) {
+        if (fragment.getParentActivity() == null) return false;
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT)
+                .addCategory(Intent.CATEGORY_OPENABLE)
+                .setType("*/*")
+                .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, multiple);
+        try {
+            fragment.startActivityForResult(intent, requestCode);
+            return true;
+        } catch (ActivityNotFoundException missingProvider) {
+            return false;
+        }
+    }
+
+    /** Standardize providers that return a primary URI together with the rest of the selection. */
+    public static Intent normalizeDocuments(Intent result, int limit) {
+        ArrayList<Uri> uris = selectedUris(result, limit);
+        if (uris == null || uris.isEmpty()) return null;
+        Intent normalized = new Intent(result);
+        if (uris.size() == 1) {
+            normalized.setClipData(null);
+            normalized.setData(uris.get(0));
+        } else {
+            ClipData selection = ClipData.newRawUri(null, uris.get(0));
+            for (int i = 1; i < uris.size(); i++) selection.addItem(new ClipData.Item(uris.get(i)));
+            normalized.setData(null);
+            normalized.setClipData(selection);
+        }
+        return normalized;
+    }
+
     /** Returns a single granted URI, scoped to the activity that launched the picker. */
     public static boolean openForResult(Activity activity, Utilities.Callback<Uri> callback) {
         return openMediaForResult(activity, true, false, callback);

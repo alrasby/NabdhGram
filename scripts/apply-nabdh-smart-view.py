@@ -110,8 +110,8 @@ template = Path(__file__).resolve().parents[1] / "overlay/java/NabdhSmartView.ja
 
 strings = {
     "NabdhSmartViewTitle": ("Smart View", "المعاينة الذكية"),
-    "NabdhSmartViewCached": ("Recent messages on this device", "أحدث الرسائل المحفوظة على هذا الجهاز"),
-    "NabdhSmartViewEmpty": ("There are no recent text messages on this device.", "لا توجد رسائل نصية حديثة محفوظة على هذا الجهاز."),
+    "NabdhSmartViewCached": ("Loading local preview…", "جارٍ تحميل المعاينة المحلية…"),
+    "NabdhSmartViewEmpty": ("No messages are available for local preview. Open the chat to load more.", "لا توجد رسائل متاحة للمعاينة المحلية. افتح المحادثة لتحميل المزيد."),
     "NabdhSmartViewProtected": ("This chat is locked.", "هذه المحادثة مقفلة."),
     "NabdhSmartViewUnavailable": ("Preview is unavailable for this chat.", "المعاينة غير متاحة لهذه المحادثة."),
     "NabdhSmartViewOpen": ("Open chat", "فتح المحادثة"),

@@ -91,7 +91,7 @@ replace("""        if (titleRes == R.string.NabdhShieldTitle ||
         } else if (featureId == 101 || featureId == 103 || featureId == 301 ||
                    featureId == 302 || featureId == 303) {
             addNabdhV1Tools(context, content);
-        } else if (featureId == 501 || featureId == 502 || featureId == 503) {
+        } else if (featureId == 501 || featureId == 503) {
             addNabdhNetworkTools(context, content);
         }""", "category-to-detail routing")
 
@@ -157,7 +157,6 @@ methods = r'''    private int nabdhCategoryDescription() {
             case 401: return R.string.NabdhHTranslation;
             case 402: return R.string.NabdhHVoice;
             case 501: return R.string.NabdhHData;
-            case 502: return R.string.NabdhHStorage;
             case 503: return R.string.NabdhHProxy;
             case 601: return R.string.NabdhHFonts;
             case 602: return R.string.NabdhHThemes;
@@ -179,7 +178,6 @@ methods = r'''    private int nabdhCategoryDescription() {
             case 401: return R.string.NabdhHTranslationDescription;
             case 402: return R.string.NabdhHVoiceDescription;
             case 501: return R.string.NabdhHDataDescription;
-            case 502: return R.string.NabdhHStorageDescription;
             case 503: return R.string.NabdhHProxyDescription;
             case 601: return R.string.NabdhHFontsDescription;
             case 602: return R.string.NabdhHThemesDescription;
@@ -205,7 +203,6 @@ methods = r'''    private int nabdhCategoryDescription() {
             nabdhFeatureRow(context, content, 402);
         } else if (titleRes == R.string.NabdhNetworkTitle) {
             nabdhFeatureRow(context, content, 501);
-            nabdhFeatureRow(context, content, 502);
             nabdhFeatureRow(context, content, 503);
         } else if (titleRes == R.string.NabdhAppearanceTitle) {
             nabdhFeatureRow(context, content, 601);
@@ -413,8 +410,6 @@ locales = {
         "NabdhHVoiceDescription": "Optional gentle boost for voice messages is available below. Noise removal and advanced clarity DSP remain in development.",
         "NabdhHData": "Downloads and transfers",
         "NabdhHDataDescription": "Open the download tools and adjust large-file transfer speed.",
-        "NabdhHStorage": "Media privacy",
-        "NabdhHStorageDescription": "Check photo metadata before sharing.",
         "NabdhHProxy": "Proxy banner",
         "NabdhHProxyDescription": "Choose whether to show the proxy sponsor banner.",
         "NabdhHFonts": "Fonts, size and weight",
@@ -458,8 +453,6 @@ locales = {
         "NabdhHVoiceDescription": "يتوفر أدناه تعزيز اختياري خفيف لصوت الرسائل. إزالة الضوضاء ومعالجة الوضوح المتقدمة قيد التطوير.",
         "NabdhHData": "التنزيل ونقل الملفات",
         "NabdhHDataDescription": "افتح أدوات التنزيل واضبط سرعة نقل الملفات الكبيرة.",
-        "NabdhHStorage": "خصوصية الوسائط",
-        "NabdhHStorageDescription": "افحص البيانات الوصفية للصور قبل مشاركتها.",
         "NabdhHProxy": "لافتة البروكسي",
         "NabdhHProxyDescription": "اختر ما إذا كنت تريد إظهار لافتة راعي البروكسي.",
         "NabdhHFonts": "الخطوط والحجم والوزن",

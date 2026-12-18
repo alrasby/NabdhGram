@@ -359,6 +359,12 @@ source = replace_once(chat.read_text(encoding="utf-8"), """                Uri u
                 boolean isVideo = mimeType == null || mimeType.equals("application/octet-stream")
                         ? uri.toString().contains("video") : mimeType.startsWith("video/");
                 if (isVideo) {""")
+source = insert_after(source, """    public void startDocumentSelectActivity() {
+""", """        if (canUseNabdhScopedGallery()) {
+            if (!ChatObject.canSendDocument(currentChat) || !isNabdhMediaUnlocked()) return;
+            if (NabdhImagePicker.openDocuments(this, 21, nabdhPickerLimit() > 1)) return;
+        }
+""")
 source = insert_after(source, """    private String startVideoEdit;
 """, """    private android.os.CancellationSignal nabdhMediaImport;
     private ArrayList<Uri> nabdhPendingMediaSelection;
@@ -384,7 +390,21 @@ source = insert_after(source, """    public void onPause() {
         }
 """)
 source = insert_after(source, """    public void onActivityResultFragment(int requestCode, int resultCode, Intent data) {
-""", """        if (requestCode == NabdhImagePicker.CHAT_MEDIA_REQUEST
+""", """        if (requestCode == 21 && resultCode == Activity.RESULT_OK && canUseNabdhScopedGallery()) {
+            if (!ChatObject.canSendDocument(currentChat) || !isNabdhMediaUnlocked()) return;
+            Intent normalized = NabdhImagePicker.normalizeDocuments(data, nabdhPickerLimit() == 1 ? 1 : Integer.MAX_VALUE);
+            if (normalized == null) {
+                showAttachmentError();
+                return;
+            }
+            handleNabdhAttachmentResult(requestCode, resultCode, normalized);
+            return;
+        }
+        handleNabdhAttachmentResult(requestCode, resultCode, data);
+    }
+
+    private void handleNabdhAttachmentResult(int requestCode, int resultCode, Intent data) {
+        if (requestCode == NabdhImagePicker.CHAT_MEDIA_REQUEST
                 || requestCode == NabdhImagePicker.CHAT_MEDIA_DOCUMENT_REQUEST) {
             if (resultCode == Activity.RESULT_OK) {
                 nabdhPendingMediaAsDocuments = requestCode == NabdhImagePicker.CHAT_MEDIA_DOCUMENT_REQUEST;
@@ -803,6 +823,27 @@ source = replace_between(documents.read_text(encoding="utf-8"),
 """, """                    } else if (item.icon == R.drawable.files_music) {
 """, """                    if (item.icon == R.drawable.files_gallery) {
                         openNabdhDocumentGallery();
+""")
+source = replace_once(source, """                if (!BuildVars.NO_SCOPED_STORAGE && (item.icon == R.drawable.files_storage || item.icon == R.drawable.files_internal) && !isExternalStorageManager) {
+""", """                if (item.icon == R.drawable.files_storage && item.file == null
+                        || !BuildVars.NO_SCOPED_STORAGE
+                        && (item.icon == R.drawable.files_storage || item.icon == R.drawable.files_internal)
+                        && !isExternalStorageManager) {
+""")
+source = replace_once(source, """        ListItem fs;
+        try {
+""", """        if (parentAlert != null && parentAlert.usesChatDocumentGallery() && !canSelectOnlyImageFiles
+                && !isSoundPicker && !parentAlert.isPollAttach) {
+            listAdapter.items.removeIf(item -> item.icon == R.drawable.files_storage || item.icon == R.drawable.files_internal);
+            ListItem browse = new ListItem();
+            browse.title = LocaleController.getString(R.string.Files);
+            browse.subtitle = LocaleController.getString(R.string.InternalFolderInfo);
+            browse.icon = R.drawable.files_storage;
+            listAdapter.items.add(0, browse);
+        }
+
+        ListItem fs;
+        try {
 """)
 source = replace_once(source, """    private void sendSelectedPhotos(HashMap<Object, Object> photos, ArrayList<Object> order, boolean notify, int scheduleDate) {
 """, """    private android.os.CancellationSignal nabdhDocumentImport;

@@ -96,7 +96,7 @@ check("apply-nabdh-v1-hierarchy.py Telegram-upstream" in workflow,
 for contract in ("featureId == 0", "nabdhFeatureRow", "NabdhHShieldOverview",
                  "NabdhHAppearanceOverview", "featureId == 601",
                  "featureId == 201", "featureId == 301", "featureId == 302",
-                 "featureId == 303", "featureId == 501", "featureId == 502",
+                 "featureId == 303", "featureId == 501",
                  "featureId == 503", "NabdhGlassRowDecoration.newCardBackground()",
                  "ACTION_OPEN_DOCUMENT", "NabdhFileGuard.inspect",
                  "NabdhHChooseFile", "featureId == 103"):
@@ -196,7 +196,7 @@ for contract in ("private final int featureId;", "addNabdhFeatureMenu(context, c
                  "nabdhFeatureRow(context, content, 601);",
                  "if (featureId == 601)", "if (featureId == 201)",
                  "if (featureId == 302)", "if (featureId == 303)",
-                 "if (featureId == 501)", "if (featureId == 502)",
+                 "if (featureId == 501)",
                  "if (featureId == 503)", "featureId == 103",
                  "NabdhFileGuard.inspect"):
     check(contract in page, "generated hierarchy missing: " + contract)

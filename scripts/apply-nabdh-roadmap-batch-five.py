@@ -191,12 +191,13 @@ edit(settings, (anchor, """        if (featureId == 402) {
             addNabdhVoiceBoost(context, content);
             nabdhV1Button(context, content, R.string.NabdhVoiceSpeed,
                     () -> NabdhBatchFiveSettings.chooseVoiceSpeed(this));
-        } else if (featureId == 502) {
-            nabdhV1Button(context, content, R.string.NabdhMediaGuardian,
-                    () -> NabdhBatchFiveSettings.showMediaGuardian(this));
         }"""),
+    ("            nabdhFeatureRow(context, content, 501);", """            nabdhFeatureRow(context, content, 501);
+            nabdhV1Button(context, content, R.string.NabdhMediaGuardian,
+                    () -> NabdhBatchFiveSettings.showMediaGuardian(this));"""),
     ("""        super.onActivityResultFragment(requestCode, resultCode, data);""", """        super.onActivityResultFragment(requestCode, resultCode, data);
-        if (featureId == 502 && requestCode == NabdhBatchFiveSettings.SELECT_PHOTO) {
+        if (featureId == 0 && titleRes == R.string.NabdhNetworkTitle
+                && requestCode == NabdhBatchFiveSettings.SELECT_PHOTO) {
             if (!nabdhMediaSharePending && resultCode == android.app.Activity.RESULT_OK
                     && data != null && data.getData() != null && getParentActivity() != null) {
                 nabdhMediaSharePending = true;
