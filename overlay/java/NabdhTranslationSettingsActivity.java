@@ -8,6 +8,8 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
+import java.util.regex.Pattern;
+
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MessagesController;
@@ -162,8 +164,29 @@ public final class NabdhTranslationSettingsActivity extends BaseFragment {
         refresh.run();
     }
 
+    private static final Pattern LANGUAGE_TAG = Pattern.compile("[A-Za-z]{2,8}(?:[-_][A-Za-z0-9]{1,8})*");
+
+    static String validLanguage(String code) {
+        return code != null && LANGUAGE_TAG.matcher(code).matches()
+                && !"auto".equalsIgnoreCase(code) && !"und".equalsIgnoreCase(code) ? code : null;
+    }
+
+    static String storedLanguage(SharedPreferences preferences, String key) {
+        try {
+            return validLanguage(preferences.getString(key, null));
+        } catch (ClassCastException invalidPreference) {
+            return null;
+        }
+    }
+
     static int autoMode(SharedPreferences preferences) {
-        return preferences.getInt(AUTO_MODE, preferences.getBoolean(REMEMBER_CHAT, false) ? AUTO_RESUME : AUTO_OFF);
+        Object legacy = preferences.getAll().get(REMEMBER_CHAT);
+        int fallback = Boolean.TRUE.equals(legacy) ? AUTO_RESUME : AUTO_OFF;
+        try {
+            return preferences.getInt(AUTO_MODE, fallback);
+        } catch (ClassCastException invalidPreference) {
+            return fallback;
+        }
     }
 
     private void addAutoModeRow(LinearLayout rows) {
@@ -184,9 +207,9 @@ public final class NabdhTranslationSettingsActivity extends BaseFragment {
     private void addTargetRow(LinearLayout rows) {
         TextSettingsCell row = addRow(rows, R.string.NabdhTranslatorTarget, () -> {});
         Runnable refresh = () -> {
-            String target = preferences().getString(DEFAULT_TARGET, null);
+            String target = TranslateAlert2.languageName(storedLanguage(preferences(), DEFAULT_TARGET));
             row.setTextAndValue(label(R.string.NabdhTranslatorTarget),
-                    target == null ? label(R.string.NabdhTranslatorDefault) : TranslateAlert2.languageName(target), true);
+                    target == null ? label(R.string.NabdhTranslatorDefault) : target, true);
         };
         row.setOnClickListener(view -> {
             var languages = TranslateController.getLanguages();

@@ -136,10 +136,10 @@ source = replace_once(source, anchor, """        boolean showNabdhReading = nabd
 anchor = "            topPanelLayout.setViewVisible(translateButton, showTranslate, animated);"
 source = replace_once(source, anchor, """            topPanelLayout.setViewVisible(nabdhReadingBar, showNabdhReading, animated);
             topPanelLayout.setViewVisible(translateButton, showTranslate && !showNabdhReading, animated);""")
-anchor = "    public void onResume() {\n        super.onResume();"
+anchor = "        if (chatActivityEnterView != null) {\n            chatActivityEnterView.onResume();\n        }"
 source = replace_once(source, anchor, anchor + "\n        nabdhReading.onResume();")
 anchor = "    public void onPause() {"
-source = replace_once(source, anchor, anchor + "\n        nabdhReading.clear();")
+source = replace_once(source, anchor, anchor + "\n        nabdhReading.onPause();")
 anchor = "                    final ChatMessageCell messageCell = (ChatMessageCell) view;\n                    MessageObject.GroupedMessages groupedMessages = getValidGroupedMessage(message);"
 source = replace_once(source, anchor, "                    nabdhReading.bind(message);\n" + anchor)
 anchor = "            public void onScrollStateChanged(RecyclerView recyclerView, int newState) {\n                if (newState == RecyclerView.SCROLL_STATE_IDLE) {"

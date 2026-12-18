@@ -207,26 +207,24 @@ public final class NabdhSmartView {
                 .setTitle(label(R.string.NabdhSmartViewComposeScheduled))
                 .setView(content)
                 .setNegativeButton(LocaleController.getString(R.string.Cancel), (dialog, which) -> dialog.dismiss())
-                .setPositiveButton(label(R.string.NabdhSmartViewScheduleChooseDate), null)
-                .create();
+                .setPositiveButton(label(R.string.NabdhSmartViewScheduleChooseDate), (dialog, which) -> {
+                    if (!canSubmitScheduled()) {
+                        dialog.dismiss();
+                        notice(R.string.NabdhSmartViewScheduleUnavailable);
+                        return;
+                    }
+                    String body = SendMessagesHelper.getTrimmedString(input.getText().toString());
+                    if (TextUtils.isEmpty(body)) {
+                        input.setError(label(R.string.NabdhSmartViewScheduleBody));
+                        input.requestFocus();
+                        return;
+                    }
+                    AndroidUtilities.hideKeyboard(input);
+                    dialog.dismiss();
+                    AndroidUtilities.runOnUIThread(() -> chooseScheduledDate(body));
+                }).create();
         compose.setDismissDialogByButtons(false);
-        if (parent.showDialog(compose) == null) return;
-        compose.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(view -> {
-            if (!canSubmitScheduled()) {
-                compose.dismiss();
-                notice(R.string.NabdhSmartViewScheduleUnavailable);
-                return;
-            }
-            String body = SendMessagesHelper.getTrimmedString(input.getText().toString());
-            if (TextUtils.isEmpty(body)) {
-                input.setError(label(R.string.NabdhSmartViewScheduleBody));
-                input.requestFocus();
-                return;
-            }
-            AndroidUtilities.hideKeyboard(input);
-            compose.dismiss();
-            AndroidUtilities.runOnUIThread(() -> chooseScheduledDate(body));
-        });
+        parent.showDialog(compose);
     }
 
     private void chooseScheduledDate(String body) {

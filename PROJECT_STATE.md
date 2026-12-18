@@ -24,6 +24,8 @@
 
 - The scheduled-list empty state uses a themed card and a compose hint. The chat-translation options use the settings card renderer with separate titles and values for languages and bubble display.
 
+- The signed 74349 smoke run reported no crash on API 35, with clean installation and upgrade from 74339. A phone crash was reported during chat and settings navigation, without a stack trace. The follow-up stops translation redraws during pause, guards malformed saved translation languages, and retains emulator crash evidence even when launch fails, including native crash process markers and Android exit reasons.
+
 ## Android build reuse
 
 - The owner-signed workflow verifies emulator evidence before dispatching Release. A version-code increase directly after a tested merge can reuse that evidence if the app source and build inputs are otherwise identical. The standalone phone-debug evidence option applies only to debug invocations. Signed candidates still run clean-install and signed-upgrade smoke tests before APK upload.

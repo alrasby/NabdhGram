@@ -266,6 +266,37 @@ public final class DialogCellProbe extends Instrumentation {
 
         Class<?> model = loader.loadClass("org.telegram.messenger.MessageObject");
         Class<?> reader = loader.loadClass("org.telegram.ui.NabdhChatReadingTranslation");
+        Method sameLanguage = reader.getDeclaredMethod("sameLanguage", String.class, String.class);
+        sameLanguage.setAccessible(true);
+        for (String invalid : new String[]{null, "_", "-", "", "und", "auto"}) {
+            if (Boolean.TRUE.equals(sameLanguage.invoke(null, invalid, "en"))
+                    || Boolean.TRUE.equals(sameLanguage.invoke(null, "en", invalid))) {
+                throw new AssertionError("Invalid saved translation language was accepted");
+            }
+        }
+        if (!Boolean.TRUE.equals(sameLanguage.invoke(null, "pt_BR", "pt-PT"))) {
+            throw new AssertionError("Regional language matching changed");
+        }
+        Class<?> settings = loader.loadClass("org.telegram.ui.NabdhTranslationSettingsActivity");
+        Method storedLanguage = settings.getDeclaredMethod("storedLanguage", android.content.SharedPreferences.class, String.class);
+        storedLanguage.setAccessible(true);
+        android.content.SharedPreferences saved = context.getSharedPreferences("nabdh_translation_regression_probe", Context.MODE_PRIVATE);
+        try {
+            saved.edit().putInt("target", 3).commit();
+            if (storedLanguage.invoke(null, saved, "target") != null) {
+                throw new AssertionError("Non-string translation language was accepted");
+            }
+            saved.edit().putString("target", "_").commit();
+            if (storedLanguage.invoke(null, saved, "target") != null) {
+                throw new AssertionError("Malformed translation language was accepted");
+            }
+            saved.edit().putString("target", "zh-Hant-TW").commit();
+            if (!"zh-Hant-TW".equals(storedLanguage.invoke(null, saved, "target"))) {
+                throw new AssertionError("Valid language script and region were lost");
+            }
+        } finally {
+            saved.edit().clear().commit();
+        }
         Method eligibleType = reader.getDeclaredMethod("isTextOrCaptionType", int.class);
         eligibleType.setAccessible(true);
         for (String kind : new String[]{"TYPE_TEXT", "TYPE_FILE", "TYPE_GIF", "TYPE_VOICE"}) {

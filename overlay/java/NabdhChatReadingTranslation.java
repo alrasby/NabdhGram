@@ -15,6 +15,7 @@ import com.google.mlkit.nl.translate.Translator;
 import com.google.mlkit.nl.translate.TranslatorOptions;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
@@ -66,6 +67,7 @@ final class NabdhChatReadingTranslation {
     private AlertDialog progress;
     private boolean followScroll;
     private boolean activeBatch;
+    private boolean refreshAfterPause;
 
     NabdhChatReadingTranslation(ChatActivity chat) { this.chat = chat; }
 
@@ -140,7 +142,8 @@ final class NabdhChatReadingTranslation {
 
     private void initPreferences() {
         var preferences = preferences();
-        source = LanguageDetector.hasSupport() ? preferences.getString(dialogKey("source"), null) : null;
+        source = LanguageDetector.hasSupport()
+                ? NabdhTranslationSettingsActivity.storedLanguage(preferences, dialogKey("source")) : null;
         target = savedTarget(preferences);
         deviceProvider = onDeviceSelected();
         localEngine = !chatProviderAvailable() || preferences.getBoolean(NabdhTranslationSettingsActivity.LOCAL_ENGINE, false);
@@ -153,8 +156,14 @@ final class NabdhChatReadingTranslation {
     }
 
     private String savedTarget(SharedPreferences preferences) {
-        String fallback = preferences.getString(NabdhTranslationSettingsActivity.DEFAULT_TARGET, TranslateAlert2.getToLanguage());
-        String language = preferences.getString(dialogKey("target"), fallback);
+        String language = NabdhTranslationSettingsActivity.storedLanguage(preferences, dialogKey("target"));
+        if (language == null) {
+            language = NabdhTranslationSettingsActivity.storedLanguage(preferences,
+                    NabdhTranslationSettingsActivity.DEFAULT_TARGET);
+        }
+        if (language == null) {
+            language = NabdhTranslationSettingsActivity.validLanguage(TranslateAlert2.getToLanguage());
+        }
         return TextUtils.isEmpty(TranslateAlert2.languageName(language)) ? "en" : language;
     }
 
@@ -168,8 +177,16 @@ final class NabdhChatReadingTranslation {
             localEngine = false;
             followScroll = true;
         }
+        if (refreshAfterPause) {
+            refreshAfterPause = false;
+            refresh();
+        }
         chat.nabdhUpdateReadingShortcut();
         onScrollIdle();
+    }
+
+    void onPause() {
+        refreshAfterPause |= reset();
     }
 
     void toggleReading() {
@@ -439,7 +456,7 @@ final class NabdhChatReadingTranslation {
                 return;
             }
         }
-        Set<String> excluded = Set.copyOf(RestrictedLanguagesSelectActivity.getRestrictedLanguages());
+        Set<String> excluded = restrictedLanguages();
         if (deviceProvider) {
             translateDeviceBatch(token, new ArrayList<>(messages.values()), excluded, 0);
         } else if (source == null && excluded.isEmpty()) {
@@ -595,9 +612,16 @@ final class NabdhChatReadingTranslation {
         }));
     }
 
+    private static Set<String> restrictedLanguages() {
+        Set<String> excluded = new HashSet<>(RestrictedLanguagesSelectActivity.getRestrictedLanguages());
+        excluded.removeIf(code -> NabdhTranslationSettingsActivity.validLanguage(code) == null);
+        return excluded;
+    }
+
     private static boolean sameLanguage(String a, String b) {
-        return b != null && TranslateController.normalizeLanguage(a).split("[-_]", 2)[0]
-                .equalsIgnoreCase(TranslateController.normalizeLanguage(b).split("[-_]", 2)[0]);
+        return NabdhTranslationSettingsActivity.validLanguage(a) != null
+                && NabdhTranslationSettingsActivity.validLanguage(b) != null
+                && a.split("[-_]", 2)[0].equalsIgnoreCase(b.split("[-_]", 2)[0]);
     }
 
     private boolean running(int token) {
@@ -697,7 +721,7 @@ final class NabdhChatReadingTranslation {
             cancelSingle();
             int token = singleGeneration;
             String original = item.messageOwner.message;
-            translateDevice(original, source, target, Set.copyOf(RestrictedLanguagesSelectActivity.getRestrictedLanguages()),
+            translateDevice(original, source, target, restrictedLanguages(),
                     () -> token == singleGeneration && onDeviceSelected() && chooserVisible(), result -> {
                 if (token != singleGeneration || !onDeviceSelected() || !chooserVisible()
                         || !eligible(item) || !TextUtils.equals(original, item.messageOwner.message)) return;
@@ -775,6 +799,12 @@ final class NabdhChatReadingTranslation {
     }
 
     void clear() {
+        if (reset()) refresh();
+        chat.nabdhUpdateReadingShortcut();
+    }
+
+    private boolean reset() {
+        boolean hadAppliedTranslations = !applied.isEmpty();
         followScroll = false;
         AndroidUtilities.cancelRunOnUIThread(nextVisible);
         cancelSingle();
@@ -783,8 +813,7 @@ final class NabdhChatReadingTranslation {
         attempted.clear();
         for (MessageObject item : new ArrayList<>(applied.keySet())) item.nabdhSetReadingTranslation(null, false);
         applied.clear();
-        refresh();
-        chat.nabdhUpdateReadingShortcut();
+        return hadAppliedTranslations;
     }
 
     private void cancelRequest() {
