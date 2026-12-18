@@ -19,6 +19,7 @@ import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.R;
 import org.telegram.messenger.SendMessagesHelper;
+import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BottomSheet;
@@ -67,7 +68,7 @@ public final class NabdhSmartView {
     }
 
     private boolean current() {
-        return parent.getParentActivity() == activity && !activity.isFinishing()
+        return parent.getParentActivity() == activity && !activity.isFinishing() && !activity.isDestroyed()
                 && parent.getCurrentAccount() == account && parent.getUserConfig().getClientUserId() == owner
                 && parent.nabdhIsSmartViewHost();
     }
@@ -232,7 +233,7 @@ public final class NabdhSmartView {
         if (!canSubmitScheduled()) return;
         AlertsCreator.createScheduleDatePickerDialog(activity, dialogId,
                 (notify, date, repeat) -> {
-                    if (!canSubmitScheduled() || date <= 0) {
+                    if (!canSubmitScheduled() || date <= ConnectionsManager.getInstance(account).getCurrentTime()) {
                         notice(R.string.NabdhSmartViewScheduleUnavailable);
                         return;
                     }
