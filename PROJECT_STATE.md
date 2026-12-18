@@ -11,6 +11,12 @@
 - Microsoft Translator, DeepL and Yandex Translate are optional editors for independently entered personal text. They require a provider API key held in the editor session. Chat posts and captions continue to use Telegram or installed ML Kit models.
 - The Android probe covers localized settings search and provider navigation. Physical-device acceptance still covers Smart View interactions and translation of real scrolling posts and captions with downloaded models. Live external translators require valid provider credentials.
 
+## Attachment and settings navigation follow-up
+
+- The chat Files tab has a direct Android document-provider row for videos, documents and mixed multi-selection. Restricted flows still have their single-item constraints. Validate a real mixed attachment on a phone and in a slow-mode chat.
+- Network and media places Location previews and Media Guardian after Downloads and transfers. Proxy banner has its own controls. Download Center keeps a visible back action and lets system Back close its standalone screen.
+- Smart View reports the dialog unread count separately from content available for local preview and displays eligible cached media. Story Stealth Mode is on the settings home and uses Telegram's server eligibility and cooldown.
+
 ## Android build reuse
 
 - The owner-signed workflow verifies emulator evidence before dispatching Release. A version-code increase directly after a tested merge can reuse that evidence if the app source and build inputs are otherwise identical. The standalone phone-debug evidence option applies only to debug invocations. Signed candidates still run clean-install and signed-upgrade smoke tests before APK upload.

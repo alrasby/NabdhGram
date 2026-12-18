@@ -34,7 +34,7 @@ replace(settings, language, language + """            nabdhV1Button(context, con
                 presentFragment(screen);
             });
 """)
-network = "            addNabdhNetworkTools(context, content);"
+network = "            nabdhFeatureRow(context, content, 501);"
 replace(settings, network, network + """
             nabdhV1Button(context, content, R.string.NabdhMapPreviewsTitle, () -> {
                 int account = getCurrentAccount();

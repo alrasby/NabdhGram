@@ -71,9 +71,41 @@ edit("ui/DialogsActivity.java", (anchor, anchor + """
             showSearch(true, true, false, true);
 """ + start))
 
-route = '        } else if (featureId == 501 || featureId == 502 || featureId == 503) {'
+edit("ui/Components/FragmentSearchField.java",
+     ("    private final ImageView searchIcon;", """    private final ImageView searchIcon;
+
+    private boolean nabdhBackEnabled;
+
+    public void setNabdhBackAction(Runnable goBack) {
+        nabdhBackEnabled = true;
+        searchIcon.setImageResource(R.drawable.ic_ab_back);
+        FragmentFloatingButton.setAnimatedVisibility(searchIcon, 1f);
+        searchIcon.setScaleX(LocaleController.isRTL ? -1 : 1);
+        searchIcon.setLayoutParams(LayoutHelper.createFrame(48, 40,
+                Gravity.CENTER_VERTICAL | (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT)));
+        searchIcon.setContentDescription(LocaleController.getString(R.string.AccDescrGoBack));
+        searchIcon.setOnClickListener(view -> goBack.run());
+    }"""),
+     ("            FragmentFloatingButton.setAnimatedVisibility(searchIcon, factor);",
+      "            if (!nabdhBackEnabled) FragmentFloatingButton.setAnimatedVisibility(searchIcon, factor);"))
+edit("ui/DialogsActivity.java",
+     ("        fragmentSearchField.setPadding(dp(4), dp(4), dp(4), dp(4));",
+      """        if (nabdhOpenDownloads) {
+            fragmentSearchField.setNabdhBackAction(this::finishFragment);
+        }
+        fragmentSearchField.setPadding(dp(4), dp(4), dp(4), dp(4));"""),
+     ("            fragmentSearchField.editText.clearFocus();\n            fragmentSearchFieldWatcher.toggleSearch(false);",
+      """            fragmentSearchField.editText.clearFocus();
+            if (!nabdhOpenDownloads) fragmentSearchFieldWatcher.toggleSearch(false);"""),
+     ("        } else if (animatorSearchVisible.getValue()) {\n            if (invoked) {",
+      """        } else if (nabdhOpenDownloads) {
+            return super.onBackPressed(invoked);
+        } else if (animatorSearchVisible.getValue()) {
+            if (invoked) {"""))
+
+route = '        } else if (featureId == 501 || featureId == 503) {'
 edit("ui/NabdhGramFeatureCategoryActivity.java",
-     (route, """        } else if (featureId == 501 || featureId == 502 || featureId == 503) {
+     (route, """        } else if (featureId == 501 || featureId == 503) {
             if (featureId == 501) {
                 nabdhV1Button(context, content, R.string.NabdhDownloadCenter, () -> {
                     DialogsActivity downloads = new DialogsActivity(null);

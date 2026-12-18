@@ -16,6 +16,7 @@ import org.telegram.SQLite.SQLiteCursor;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ChatObject;
 import org.telegram.messenger.DialogObject;
+import org.telegram.messenger.FileLoader;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.MessagesController;
@@ -31,11 +32,14 @@ import org.telegram.ui.DialogsActivity;
 import org.telegram.ui.NabdhChatLockActivity;
 import org.telegram.ui.NabdhStrings;
 
+import java.io.File;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.Collections;
 import java.util.List;
 
-/** Read-only preview of locally cached text, with explicit navigation actions. */
+/** Read-only preview of locally cached messages, with explicit navigation actions. */
 public final class NabdhSmartView {
     private final DialogsActivity parent;
     private final Activity activity;
@@ -98,12 +102,15 @@ public final class NabdhSmartView {
         name.setSingleLine(true);
         name.setEllipsize(TextUtils.TruncateAt.END);
         title.addView(name);
-        title.addView(text(label(R.string.NabdhSmartViewTitle), 13, Theme.key_dialogTextGray));
+        TLRPC.Dialog dialog = controller.dialogs_dict.get(dialogId);
+        int unread = dialog == null ? 0 : dialog.unread_count;
+        title.addView(text(unread > 0 ? LocaleController.formatPluralString("NewMessages", unread)
+                : label(R.string.NabdhSmartViewTitle), 13, Theme.key_dialogTextGray));
         heading.addView(title, new LinearLayout.LayoutParams(0, -2, 1f));
         root.addView(heading);
 
         LinearLayout messages = column();
-        messages.setPadding(dp(10), dp(8), dp(10), dp(8));
+        messages.setPadding(dp(12), dp(10), dp(12), dp(10));
         TextView status = text(label(showMessages ? R.string.NabdhSmartViewCached :
                 locked ? R.string.NabdhSmartViewProtected : R.string.NabdhSmartViewUnavailable),
                 14, Theme.key_dialogTextGray);
@@ -141,6 +148,15 @@ public final class NabdhSmartView {
     }
 
     private void load(LinearLayout container, TextView status) {
+        ArrayList<TLRPC.Message> cachedDialogHeads = new ArrayList<>();
+        var dialogHeads = MessagesController.getInstance(account).dialogMessage.get(dialogId);
+        if (dialogHeads != null) {
+            for (MessageObject head : dialogHeads) {
+                if (head != null && head.messageOwner != null && head.getDialogId() == dialogId) {
+                    cachedDialogHeads.add(head.messageOwner);
+                }
+            }
+        }
         MessagesStorage storage = MessagesStorage.getInstance(account);
         boolean forum = MessagesController.getInstance(account).isForum(dialogId);
         storage.getStorageQueue().postRunnable(() -> {
@@ -157,8 +173,7 @@ public final class NabdhSmartView {
                     if (bytes == null) continue;
                     try {
                         TLRPC.Message message = TLRPC.Message.TLdeserialize(bytes, bytes.readInt32(false), false);
-                        if (message == null || TextUtils.isEmpty(message.message) || message.media != null
-                                && !(message.media instanceof TLRPC.TL_messageMediaEmpty)) continue;
+                        if (message == null) continue;
                         message.id = cursor.intValue(0);
                         message.date = cursor.intValue(1);
                         message.dialog_id = dialogId;
@@ -172,7 +187,15 @@ public final class NabdhSmartView {
             } finally {
                 if (cursor != null) cursor.dispose();
             }
-            AndroidUtilities.runOnUIThread(() -> render(container, status, data));
+            AndroidUtilities.runOnUIThread(() -> {
+                LinkedHashMap<Integer, TLRPC.Message> candidates = new LinkedHashMap<>();
+                for (TLRPC.Message head : cachedDialogHeads) candidates.put(head.id, head);
+                for (TLRPC.Message stored : data) candidates.putIfAbsent(stored.id, stored);
+                ArrayList<TLRPC.Message> ordered = new ArrayList<>(candidates.values());
+                ordered.sort(Comparator.<TLRPC.Message>comparingInt(message -> message.date)
+                        .thenComparingInt(message -> message.id).reversed());
+                render(container, status, ordered);
+            });
         });
     }
 
@@ -182,11 +205,13 @@ public final class NabdhSmartView {
             status.setText(label(R.string.NabdhSmartViewProtected));
             return;
         }
-        List<TLRPC.Message> allowed = new ArrayList<>();
+        List<MessageObject> allowed = new ArrayList<>();
         for (TLRPC.Message raw : data) {
-            if (!NabdhMessageTools.hasTextSpoiler(raw)
-                    && NabdhMessageTools.canUse(parent, new MessageObject(account, raw, false, false))) {
-                allowed.add(raw);
+            if (NabdhMessageTools.hasTextSpoiler(raw)) continue;
+            MessageObject message = new MessageObject(account, raw, false, false);
+            if (message.getDialogId() == dialogId && NabdhMessageTools.canUse(parent, message)
+                    && (!TextUtils.isEmpty(raw.message) || mediaLabel(message) != 0)) {
+                allowed.add(message);
             }
             if (allowed.size() == 4) break;
         }
@@ -194,18 +219,35 @@ public final class NabdhSmartView {
             status.setText(label(R.string.NabdhSmartViewEmpty));
             return;
         }
+        status.setVisibility(View.GONE);
         Collections.reverse(allowed);
-        for (TLRPC.Message raw : allowed) {
-            String excerpt = raw.message.trim();
+        for (MessageObject message : allowed) {
+            TLRPC.Message raw = message.messageOwner;
+            String excerpt = raw.message == null ? "" : raw.message.trim();
             if (excerpt.length() > 320) excerpt = excerpt.substring(0, 320) + "…";
             LinearLayout bubble = column();
             bubble.setPadding(dp(12), dp(7), dp(12), dp(8));
             bubble.setBackground(Theme.createRoundRectDrawable(dp(14),
                     color(raw.out ? Theme.key_chat_outBubble : Theme.key_chat_inBubble)));
-            TextView content = text(excerpt, 15, raw.out ? Theme.key_chat_messageTextOut : Theme.key_chat_messageTextIn);
-            content.setMaxLines(4);
-            content.setEllipsize(TextUtils.TruncateAt.END);
-            bubble.addView(content);
+            var media = cachedThumbnail(message);
+            if (media != null) {
+                BackupImageView thumbnail = new BackupImageView(activity);
+                thumbnail.setRoundRadius(dp(10));
+                thumbnail.setImage(media.getAbsolutePath(), "240_140", (android.graphics.drawable.Drawable) null);
+                bubble.addView(thumbnail, new LinearLayout.LayoutParams(-1, dp(100)));
+            }
+            int mediaTitle = mediaLabel(message);
+            if (mediaTitle != 0) {
+                TextView kind = text(LocaleController.getString(mediaTitle), 13, Theme.key_dialogTextGray);
+                kind.setTypeface(AndroidUtilities.bold());
+                bubble.addView(kind);
+            }
+            if (!excerpt.isEmpty()) {
+                TextView content = text(excerpt, 15, raw.out ? Theme.key_chat_messageTextOut : Theme.key_chat_messageTextIn);
+                content.setMaxLines(4);
+                content.setEllipsize(TextUtils.TruncateAt.END);
+                bubble.addView(content);
+            }
             var day = LocaleController.getInstance().getFormatterDay();
             TextView time = text(day.format((long) raw.date * 1000), 11,
                     raw.out ? Theme.key_chat_outTimeText : Theme.key_chat_inTimeText);
@@ -217,6 +259,31 @@ public final class NabdhSmartView {
             params.topMargin = dp(5);
             container.addView(bubble, params);
         }
+    }
+
+    private static int mediaLabel(MessageObject message) {
+        if (message.isPhoto()) return R.string.AttachPhoto;
+        if (message.isVideo() || message.isRoundVideo()) return R.string.AttachVideo;
+        if (message.getDocument() != null) return R.string.AttachDocument;
+        return 0;
+    }
+
+    private File cachedThumbnail(MessageObject message) {
+        var photo = message.getPhoto();
+        var document = message.getDocument();
+        if (!message.isPhoto() && !message.isVideo() && !message.isRoundVideo()) return null;
+        var sizes = photo != null ? photo.sizes : document != null ? document.thumbs : null;
+        if (sizes == null || sizes.isEmpty()) return null;
+        var size = FileLoader.getClosestPhotoSizeWithSize(sizes, dp(240));
+        if (size == null) return null;
+        FileLoader loader = FileLoader.getInstance(account);
+        File thumbnail = loader.getPathToAttach(size, null, true, false);
+        if (thumbnail.isFile()) return thumbnail;
+        if (message.isPhoto()) {
+            File photoFile = loader.getPathToMessage(message.messageOwner, false);
+            if (photoFile.isFile()) return photoFile;
+        }
+        return null;
     }
 
     private boolean canSchedule() {

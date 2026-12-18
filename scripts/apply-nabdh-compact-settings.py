@@ -94,6 +94,15 @@ section = r'''    private void section(Context context, LinearLayout parent, int
                 NabdhStrings.get(context, summaryRes), icon, accent,
                 () -> presentFragment(NabdhGramFeatureCategoryActivity.nabdhFeatureDestination(
                         getCurrentAccount(), titleRes, descriptionRes, 0)));
+        if (titleRes == R.string.NabdhPrivacyTitle) addStoryStealthRow(context, parent);
+    }
+
+    private void addStoryStealthRow(Context context, LinearLayout parent) {
+        org.telegram.ui.Components.NabdhCompactSettings.row(context, parent,
+                NabdhStrings.get(context, R.string.NabdhVisibilityStealth),
+                NabdhStrings.get(context, R.string.NabdhVisibilityStealthSummary),
+                R.drawable.msg_stories_stealth2,
+                () -> org.telegram.ui.Components.NabdhVisibilityPrivacy.showStories(this));
     }'''
 source = replace_method(
     source,
@@ -128,12 +137,15 @@ source = replace_once(source, "    private void section(Context context", r'''  
         }
         results.removeAllViews();
         if (!searching) return;
+        if (matchesSettingsTerm(context, R.string.NabdhVisibilityStealth, term)) {
+            addStoryStealthRow(context, results);
+        }
         addSearchResults(context, results, term, R.string.NabdhLanguageTitle, R.string.NabdhLanguageExplanation,
                 401, 402, 601, 602, 603);
         addSearchResults(context, results, term, R.string.NabdhPrivacyTitle, R.string.NabdhPrivacyExplanation,
                 201, 203, 202);
         addSearchResults(context, results, term, R.string.NabdhNetworkTitle, R.string.NabdhNetworkExplanation,
-                501, 502, 503);
+                501, 503);
         addSearchResults(context, results, term, R.string.NabdhShieldTitle, R.string.NabdhShieldExplanation,
                 101, 102, 103);
         addSearchResults(context, results, term, R.string.NabdhProductivityTitle, R.string.NabdhProductivityExplanation,
@@ -155,7 +167,9 @@ source = replace_once(source, "    private void section(Context context", r'''  
                 || org.telegram.messenger.NabdhSearchText.contains(category, term);
         if (sectionTitle == R.string.NabdhNetworkTitle
                 && (matchesSettingsTerm(context, R.string.NabdhExpandedBrowser, term)
-                || matchesSettingsTerm(context, R.string.NabdhExpandedCamera, term))
+                || matchesSettingsTerm(context, R.string.NabdhExpandedCamera, term)
+                || matchesSettingsTerm(context, R.string.NabdhMediaGuardian, term)
+                || matchesSettingsTerm(context, R.string.NabdhMapPreviewsTitle, term))
                 || sectionTitle == R.string.NabdhPrivacyTitle
                 && (matchesSettingsTerm(context, R.string.NabdhChatLockTitle, term)
                 || matchesSettingsTerm(context, R.string.NabdhSmartViewTitle, term))
@@ -190,7 +204,7 @@ source = replace_once(source, "    private void section(Context context", r'''  
                     R.string.NabdhOfflineTitle, R.string.NabdhMicrosoftTranslator, R.string.NabdhDeepLTranslator,
                     R.string.NabdhYandexTranslator};
             case 501 -> new int[]{R.string.NabdhDownloadBoost, R.string.NabdhUploadBoost,
-                    R.string.NabdhDownloadCenter, R.string.NabdhFileFinder, R.string.NabdhMapPreviewsTitle};
+                    R.string.NabdhDownloadCenter, R.string.NabdhFileFinder};
             default -> new int[0];
         };
         for (int label : labels) {
@@ -226,7 +240,6 @@ row = r'''    private void nabdhFeatureRow(Context context, LinearLayout content
                 : id == 401 ? R.drawable.nabdh_alt_language
                 : id == 402 ? R.drawable.nabdh_alt_ai
                 : id == 501 ? R.drawable.nabdh_alt_network
-                : id == 502 ? R.drawable.nabdh_alt_productivity
                 : id == 503 ? R.drawable.nabdh_alt_shield
                 : id == 601 ? R.drawable.nabdh_alt_language
                 : id == 602 ? R.drawable.nabdh_alt_shield
