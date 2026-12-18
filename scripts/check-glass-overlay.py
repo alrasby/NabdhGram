@@ -37,6 +37,8 @@ appearance_ar = (root / "TMessagesProj/src/main/res/values-ar/nabdhgram_settings
 # The launcher label and MTProto session name are two different paths.
 connections = (root / "TMessagesProj/src/main/java/org/telegram/tgnet/ConnectionsManager.java").read_text(encoding="utf-8")
 login_source = (ui / "LoginActivity.java").read_text(encoding="utf-8")
+smart_view = (ui / "Components/NabdhSmartView.java").read_text(encoding="utf-8")
+scheduled_action = smart_view.split("public static void openScheduledComposer", 1)[-1].split("private void navigate", 1)[0]
 checks = {
     "login exposes native language and proxy options before connecting":
         "nabdhLanguageButtonView.setImageResource(R.drawable.nabdh_login_language)" in login_source
@@ -406,8 +408,13 @@ checks = {
         "return showChatPreview(cell);" in dialogs
         and "!org.telegram.ui.Components.NabdhSmartView.canShowHistory(this, id)" in dialogs
         and "presentFragmentAsPreviewWithMenu(previewActivity[0] = chatActivity1, previewMenu[0])" in dialogs
-        and "NabdhSmartViewEmpty" not in
-            (ui / "Components/NabdhSmartView.java").read_text(encoding="utf-8"),
+        and "NabdhSmartViewEmpty" not in smart_view,
+    "Smart View schedules confirmed text without opening a chat":
+        "NabdhSmartView.openScheduledComposer(this, dialogId)" in dialogs
+        and 'composeScheduled("")' in scheduled_action
+        and "AlertsCreator.createScheduleDatePickerDialog(activity, dialogId" in scheduled_action
+        and "SendMessagesHelper.prepareSendingText(" in scheduled_action
+        and "openChat(" not in scheduled_action and "presentFragment(" not in scheduled_action,
     "chat section headings localized": "NabdhStrings.get(context, section == 1" in dialogs,
     "appearance RTL layout": "content.setLayoutDirection(" in feature
         and "LocaleController.isRTL" in feature,
