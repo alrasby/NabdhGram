@@ -74,7 +74,7 @@ public final class DialogCellProbe extends Instrumentation {
         }
         if (failure[0] == null) {
             String success = phase == null
-                    ? "DIALOG_CELL_PASS: 500 gesture cycles, 500 render cycles, tray dispatch, native local action transitions, localized productivity tools, all five settings destinations and card insets, settings search, Smart View navigation host, encrypted Workspace, full centered title with status badge, proxy surface, APK installer intent, Translator settings and provider tap, native translation bar and photo/video captions, transfer card controls and upload windows, offline WebView and Camera2 capture"
+                    ? "DIALOG_CELL_PASS: 500 gesture cycles, 500 render cycles, tray dispatch, native local action transitions, localized productivity tools, all five settings destinations and card insets, settings search, Download Center back action, Smart View navigation host, encrypted Workspace, full centered title with status badge, proxy surface, APK installer intent, Translator settings and provider tap, native translation bar and photo/video captions, transfer card controls and upload windows, offline WebView and Camera2 capture"
                     : "THEME_RESTART_PASS: " + phase;
             result.putString("stream", "\n" + success + "\n");
             finish(Activity.RESULT_OK, result);
@@ -218,6 +218,21 @@ public final class DialogCellProbe extends Instrumentation {
         top[0] = dialogs;
         if (!Boolean.TRUE.equals(allows.invoke(dialogs))) {
             throw new AssertionError("Smart View rejected a standalone dialogs list");
+        }
+    }
+
+    private void exerciseDownloadBackControl(Context context, ClassLoader loader, boolean rtl) throws Exception {
+        Class<?> fieldType = loader.loadClass("org.telegram.ui.Components.FragmentSearchField");
+        Class<?> theme = loader.loadClass("org.telegram.ui.ActionBar.Theme$ResourcesProvider");
+        Object searchField = fieldType.getConstructor(Context.class, theme).newInstance(context, null);
+        boolean[] returned = {false};
+        fieldType.getMethod("setNabdhBackAction", Runnable.class).invoke(searchField, (Runnable) () -> returned[0] = true);
+        Field searchIcon = fieldType.getDeclaredField("searchIcon");
+        searchIcon.setAccessible(true);
+        View back = (View) searchIcon.get(searchField);
+        if (back.getVisibility() != View.VISIBLE || back.getScaleX() != (rtl ? -1f : 1f)
+                || !back.performClick() || !returned[0]) {
+            throw new AssertionError("Download Center back action is missing or points the wrong way");
         }
     }
 
@@ -380,6 +395,7 @@ public final class DialogCellProbe extends Instrumentation {
                     throw new AssertionError("Telegram's translation error is unavailable in " + language);
                 }
                 exerciseSettingsNavigation(app, loader);
+                exerciseDownloadBackControl(app, loader, arabic);
                 exerciseSettingsCardInsets(app, loader, arabic);
                 exerciseTranslatorSettings(app, loader, arabic);
             }

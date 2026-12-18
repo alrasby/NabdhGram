@@ -79,6 +79,7 @@ edit("ui/Components/FragmentSearchField.java",
     public void setNabdhBackAction(Runnable goBack) {
         nabdhBackEnabled = true;
         searchIcon.setImageResource(R.drawable.ic_ab_back);
+        FragmentFloatingButton.setAnimatedVisibility(searchIcon, 1f);
         searchIcon.setScaleX(LocaleController.isRTL ? -1 : 1);
         searchIcon.setLayoutParams(LayoutHelper.createFrame(48, 40,
                 Gravity.CENTER_VERTICAL | (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT)));
@@ -86,7 +87,7 @@ edit("ui/Components/FragmentSearchField.java",
         searchIcon.setOnClickListener(view -> goBack.run());
     }"""),
      ("            FragmentFloatingButton.setAnimatedVisibility(searchIcon, factor);",
-      "            FragmentFloatingButton.setAnimatedVisibility(searchIcon, nabdhBackEnabled ? 1f : factor);"))
+      "            if (!nabdhBackEnabled) FragmentFloatingButton.setAnimatedVisibility(searchIcon, factor);"))
 edit("ui/DialogsActivity.java",
      ("        fragmentSearchField.setPadding(dp(4), dp(4), dp(4), dp(4));",
       """        if (nabdhOpenDownloads) {
