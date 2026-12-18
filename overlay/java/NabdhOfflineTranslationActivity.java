@@ -66,7 +66,7 @@ public final class NabdhOfflineTranslationActivity extends BaseFragment {
     private boolean busy;
     private int operation;
     private final boolean presetPair;
-    public enum Provider { DEVICE, MICROSOFT, DEEPL }
+    public enum Provider { DEVICE, MICROSOFT, DEEPL, YANDEX }
     private final Provider provider;
     private EditText apiKey;
     private EditText azureRegion;
@@ -103,6 +103,7 @@ public final class NabdhOfflineTranslationActivity extends BaseFragment {
         actionBar.setTitle(label(context, switch (provider) {
             case MICROSOFT -> R.string.NabdhMicrosoftTranslator;
             case DEEPL -> R.string.NabdhDeepLTranslator;
+            case YANDEX -> R.string.NabdhYandexTranslator;
             case DEVICE -> R.string.NabdhOfflineTitle;
         }));
         actionBar.setBackButtonImage(R.drawable.ic_ab_back);
@@ -123,6 +124,7 @@ public final class NabdhOfflineTranslationActivity extends BaseFragment {
         root.addView(text(context, label(context, switch (provider) {
             case MICROSOFT -> R.string.NabdhMicrosoftIntro;
             case DEEPL -> R.string.NabdhDeepLIntro;
+            case YANDEX -> R.string.NabdhYandexIntro;
             case DEVICE -> R.string.NabdhOfflineIntro;
         })));
 
@@ -138,8 +140,12 @@ public final class NabdhOfflineTranslationActivity extends BaseFragment {
             downloadButton = button(root, R.string.NabdhOfflineDownload, this::confirmDownload);
             modelsButton = button(root, R.string.NabdhOfflineModels, this::showDownloadedModels);
         } else {
-            apiKey = credential(root, provider == Provider.MICROSOFT
-                    ? R.string.NabdhMicrosoftKey : R.string.NabdhDeepLKey, true);
+            apiKey = credential(root, switch (provider) {
+                case MICROSOFT -> R.string.NabdhMicrosoftKey;
+                case DEEPL -> R.string.NabdhDeepLKey;
+                case YANDEX -> R.string.NabdhYandexKey;
+                case DEVICE -> throw new IllegalStateException("Local translator has no API key");
+            }, true);
             if (provider == Provider.MICROSOFT) {
                 azureRegion = credential(root, R.string.NabdhMicrosoftRegion, false);
             }
@@ -162,6 +168,7 @@ public final class NabdhOfflineTranslationActivity extends BaseFragment {
         translateButton = button(root, switch (provider) {
             case MICROSOFT -> R.string.NabdhMicrosoftTranslate;
             case DEEPL -> R.string.NabdhDeepLTranslate;
+            case YANDEX -> R.string.NabdhYandexTranslate;
             case DEVICE -> R.string.NabdhOfflineTranslate;
         }, this::translate);
         status = text(context, "");
@@ -351,14 +358,22 @@ public final class NabdhOfflineTranslationActivity extends BaseFragment {
         String key = apiKey.getText().toString().trim();
         String region = azureRegion == null ? "" : azureRegion.getText().toString().trim();
         if (!key.matches("[A-Za-z0-9._~+/=:-]{16,100}") || !region.matches("[A-Za-z0-9-]{0,40}")) {
-            status.setText(label(status.getContext(), provider == Provider.MICROSOFT
-                    ? R.string.NabdhMicrosoftNeedKey : R.string.NabdhDeepLNeedKey));
+            status.setText(label(status.getContext(), switch (provider) {
+                case MICROSOFT -> R.string.NabdhMicrosoftNeedKey;
+                case DEEPL -> R.string.NabdhDeepLNeedKey;
+                case YANDEX -> R.string.NabdhYandexNeedKey;
+                case DEVICE -> throw new IllegalStateException("Local translator has no API key");
+            }));
             return;
         }
         int token = start(R.string.NabdhPersonalWorking);
         try {
-            Request request = provider == Provider.MICROSOFT
-                    ? microsoftRequest(text, key, region) : deepLRequest(text, key);
+            Request request = switch (provider) {
+                case MICROSOFT -> microsoftRequest(text, key, region);
+                case DEEPL -> deepLRequest(text, key);
+                case YANDEX -> yandexRequest(text, key);
+                case DEVICE -> throw new IllegalStateException("Local translator makes no remote request");
+            };
             remoteCall = TranslationHttpClient.INSTANCE.newCall(request);
             remoteCall.enqueue(new Callback() {
                 @Override public void onFailure(Call call, IOException failure) {
@@ -416,13 +431,28 @@ public final class NabdhOfflineTranslationActivity extends BaseFragment {
                 .post(RequestBody.create(payload, MediaType.get("application/json; charset=utf-8"))).build();
     }
 
+    private Request yandexRequest(String text, String key) throws org.json.JSONException {
+        String payload = new JSONObject().put("texts", new JSONArray().put(text))
+                .put("sourceLanguageCode", source)
+                .put("targetLanguageCode", target)
+                .put("format", "PLAIN_TEXT").toString();
+        return new Request.Builder().url("https://translate.api.cloud.yandex.net/translate/v2/translate")
+                .header("Authorization", "Api-Key " + key)
+                .post(RequestBody.create(payload, MediaType.get("application/json; charset=utf-8"))).build();
+    }
+
     private void finishRemote(int token, String text, String translation) {
         if (!live(token)) return;
         remoteCall = null;
         if (translation != null && text.equals(input.getText().toString().trim()) && authored.isChecked()) {
             output.setText(translation);
         }
-        int error = provider == Provider.MICROSOFT ? R.string.NabdhMicrosoftFailed : R.string.NabdhDeepLFailed;
+        int error = switch (provider) {
+            case MICROSOFT -> R.string.NabdhMicrosoftFailed;
+            case DEEPL -> R.string.NabdhDeepLFailed;
+            case YANDEX -> R.string.NabdhYandexFailed;
+            case DEVICE -> throw new IllegalStateException("Local translator has no remote result");
+        };
         complete(token, translation == null ? error : 0);
     }
 

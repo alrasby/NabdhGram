@@ -157,7 +157,7 @@ public final class DialogCellProbe extends Instrumentation {
                 }
                 View upload = card.getChildAt(2);
                 upload.performClick();
-                if (!prefs.getBoolean(uploadKey, false) || !Integer.valueOf(24).equals(window.invoke(operation))) {
+                if (!prefs.getBoolean(uploadKey, false) || !Integer.valueOf(32).equals(window.invoke(operation))) {
                     throw new AssertionError("Upload switch did not expand the in-flight request window");
                 }
                 Field slow = operationType.getDeclaredField("slowNetwork");
@@ -419,11 +419,13 @@ public final class DialogCellProbe extends Instrumentation {
         android.widget.EditText query = (android.widget.EditText) search.getClass()
                 .getMethod("getSearchField").invoke(search);
         int translationLabel = resources.getField("NabdhHTranslation").getInt(null);
-        int packLabel = resources.getField("NabdhTranslatorManagePacks").getInt(null);
-        query.setText((String) text.invoke(null, context, packLabel));
-        View match = findSettingsOption(home, (String) text.invoke(null, context, translationLabel));
-        if (match == null || !match.performClick() || !translator.isInstance(opened[0])) {
-            throw new AssertionError("Settings search did not open the matching Translator");
+        for (String setting : new String[]{"NabdhTranslatorManagePacks", "NabdhYandexTranslator"}) {
+            int label = resources.getField(setting).getInt(null);
+            query.setText((String) text.invoke(null, context, label));
+            View match = findSettingsOption(home, (String) text.invoke(null, context, translationLabel));
+            if (match == null || !match.performClick() || !translator.isInstance(opened[0])) {
+                throw new AssertionError("Settings search did not open the Translator for " + setting);
+            }
         }
         query.setText("");
         String[] sections = {"NabdhPrivacyTitle", "NabdhCompactStyleLanguageTitle", "NabdhNetworkTitle",

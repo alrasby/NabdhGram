@@ -83,10 +83,12 @@ public final class NabdhTranslationSettingsActivity extends BaseFragment {
             models.setCurrentAccount(currentAccount);
             presentFragment(models);
         });
+        addRow(packs, R.string.NabdhOfflineTitle, () -> openPersonalTranslator(Provider.DEVICE));
+
         LinearLayout personal = addSection(rows, label(R.string.NabdhTranslatorPersonalText));
-        addRow(personal, R.string.NabdhOfflineTitle, () -> openPersonalTranslator(Provider.DEVICE));
         addRow(personal, R.string.NabdhMicrosoftTranslator, () -> openPersonalTranslator(Provider.MICROSOFT));
         addRow(personal, R.string.NabdhDeepLTranslator, () -> openPersonalTranslator(Provider.DEEPL));
+        addRow(personal, R.string.NabdhYandexTranslator, () -> openPersonalTranslator(Provider.YANDEX));
         return scroll;
     }
 

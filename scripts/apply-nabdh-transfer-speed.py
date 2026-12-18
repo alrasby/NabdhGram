@@ -88,7 +88,7 @@ edit(download, anchor, """        boolean slow = ApplicationLoader.isConnectionS
         if (boost == NabdhTransferSpeed.FAST) {
             requestLimit += requestLimit / 2;
         } else if (boost == NabdhTransferSpeed.ULTRA) {
-            requestLimit *= 2;
+            requestLimit = 2 * requestLimit + requestLimit / 2;
         }""")
 edit(download, "                && ApplicationLoader.isConnectionSlow()) {", "                && slow) {")
 edit(download, "                flags |= ConnectionsManager.RequestFlagDownloadByteBudget;", """                flags |= ConnectionsManager.RequestFlagDownloadByteBudget;
@@ -118,7 +118,7 @@ edit(native / "DownloadRequestBudget.h",
     "    bool acquire(uint32_t dc, bool small, uint32_t bytes) {",
     """    bool acquire(uint32_t dc, bool small, uint32_t bytes, bool fast = false, bool ultra = false) {
         // All modes share the same accounting bucket for this DC and lane.
-        const uint32_t window = small ? limit : ultra ? 2 * limit : fast ? limit + limit / 2 : limit;""")
+        const uint32_t window = small ? limit : ultra ? 2 * limit + limit / 2 : fast ? limit + limit / 2 : limit;""")
 edit(native / "DownloadRequestBudget.h", "if (bytes > limit || current > limit - bytes)",
      "if (bytes > window || current > window - bytes)")
 anchor = "                    if (!downloadBudget.acquire(datacenterId, (request->requestFlags & RequestFlagSmallDownload) != 0, bytes)) {"

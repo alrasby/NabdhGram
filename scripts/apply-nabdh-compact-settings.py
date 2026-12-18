@@ -82,6 +82,11 @@ section = r'''    private void section(Context context, LinearLayout parent, int
         else if (titleRes == R.string.NabdhLanguageTitle) summaryRes = R.string.NabdhCompactStyleLanguage;
         else if (titleRes == R.string.NabdhNetworkTitle) summaryRes = R.string.NabdhCompactNetwork;
         else if (titleRes == R.string.NabdhIntelligenceTitle) summaryRes = R.string.NabdhCompactIntelligence;
+        if (titleRes == R.string.NabdhPrivacyTitle || titleRes == R.string.NabdhShieldTitle) {
+            int heading = titleRes == R.string.NabdhPrivacyTitle ? R.string.NabdhCompactPreferencesGroup
+                    : R.string.NabdhCompactToolsGroup;
+            org.telegram.ui.Components.NabdhCompactSettings.header(context, parent, NabdhStrings.get(context, heading));
+        }
         org.telegram.ui.Components.NabdhCompactSettings.row(context, parent,
                 titleRes == R.string.NabdhLanguageTitle
                         ? NabdhStrings.get(context, R.string.NabdhCompactStyleLanguageTitle)
@@ -182,7 +187,8 @@ source = replace_once(source, "    private void section(Context context", r'''  
             case 401 -> new int[]{R.string.NabdhTranslatorDeviceProvider, R.string.NabdhTranslatorManagePacks,
                     R.string.NabdhTranslatorType, R.string.NabdhReadDisplayBoth, R.string.NabdhTranslatorProvider,
                     R.string.NabdhTranslatorAuto, R.string.NabdhTranslatorKeepFormatting, R.string.NabdhTranslatorShortcut,
-                    R.string.NabdhOfflineTitle, R.string.NabdhMicrosoftTranslator, R.string.NabdhDeepLTranslator};
+                    R.string.NabdhOfflineTitle, R.string.NabdhMicrosoftTranslator, R.string.NabdhDeepLTranslator,
+                    R.string.NabdhYandexTranslator};
             case 501 -> new int[]{R.string.NabdhDownloadBoost, R.string.NabdhUploadBoost,
                     R.string.NabdhDownloadCenter, R.string.NabdhFileFinder, R.string.NabdhMapPreviewsTitle};
             default -> new int[0];
@@ -383,6 +389,8 @@ translations = {
         "Network": "Transfer speed, media tools and proxy banner",
         "Search": "Search NabdhGram settings",
         "NoResults": "No matching settings",
+        "PreferencesGroup": "Preferences",
+        "ToolsGroup": "Protection and productivity",
         "Appearance": "Fonts, themes and settings backup",
         "StyleLanguageTitle": "Appearance and language",
         "StyleLanguage": "Fonts, themes, translation and voice",
@@ -396,6 +404,8 @@ translations = {
         "Network": "سرعة النقل وأدوات الوسائط ولافتة البروكسي",
         "Search": "البحث في إعدادات نبض جرام",
         "NoResults": "لا توجد إعدادات مطابقة",
+        "PreferencesGroup": "التفضيلات",
+        "ToolsGroup": "الحماية والإنتاجية",
         "Appearance": "الخطوط والثيمات ونسخ الإعدادات",
         "StyleLanguageTitle": "المظهر واللغة",
         "StyleLanguage": "الخطوط والثيمات والترجمة والصوت",
