@@ -56,6 +56,7 @@ public final class DialogCellProbe extends Instrumentation {
                     exerciseApkAttachment();
                     exerciseProductivityLocale();
                     exerciseSmartViewHost();
+                    exerciseDetachedSettingsCallbacks();
                     exerciseTranslationSurface();
                     exerciseTransferSpeedCard();
                     exerciseCastAccess();
@@ -74,7 +75,7 @@ public final class DialogCellProbe extends Instrumentation {
         }
         if (failure[0] == null) {
             String success = phase == null
-                    ? "DIALOG_CELL_PASS: 500 gesture cycles, 500 render cycles, tray dispatch, native local action transitions, localized productivity tools, all six settings destinations and card insets, settings search with Quiet Stories, Download Center back action, Smart View navigation host, encrypted Workspace, full centered title with status badge, proxy surface, APK installer intent, Translator settings and provider tap, native translation bar and photo/video captions, transfer card controls and upload windows, offline WebView and Camera2 capture"
+                    ? "DIALOG_CELL_PASS: 500 gesture cycles, 500 render cycles, tray dispatch, native local action transitions, localized productivity tools, all six settings destinations and card insets, settings search with Quiet Stories, Download Center back action, Smart View navigation host, detached theme/settings callbacks, encrypted Workspace, full centered title with status badge, proxy surface, APK installer intent, Translator settings and provider tap, native translation bar and photo/video captions, transfer card controls and upload windows, offline WebView and Camera2 capture"
                     : "THEME_RESTART_PASS: " + phase;
             result.putString("stream", "\n" + success + "\n");
             finish(Activity.RESULT_OK, result);
@@ -234,6 +235,24 @@ public final class DialogCellProbe extends Instrumentation {
                 || !back.performClick() || !returned[0]) {
             throw new AssertionError("Download Center back action is missing or points the wrong way");
         }
+    }
+
+    private void exerciseDetachedSettingsCallbacks() throws Exception {
+        ClassLoader loader = getTargetContext().getClassLoader();
+        Class<?> settingsType = loader.loadClass("org.telegram.ui.SettingsActivity");
+        Object settings = settingsType.getConstructor().newInstance();
+        Method header = settingsType.getDeclaredMethod("setActionBarVisibilityFactor", float.class);
+        header.setAccessible(true);
+        Method update = settingsType.getDeclaredMethod("updateActionBarVisible", boolean.class, boolean.class);
+        update.setAccessible(true);
+        header.invoke(settings, 0.5f);
+        update.invoke(settings, false, true);
+
+        Class<?> tabsType = loader.loadClass("org.telegram.ui.MainTabsActivity");
+        Class<?> pagerType = loader.loadClass("org.telegram.ui.ViewPagerActivity");
+        Method clearHidden = pagerType.getDeclaredMethod("clearAllHiddenFragments");
+        clearHidden.setAccessible(true);
+        clearHidden.invoke(tabsType.getConstructor().newInstance());
     }
 
     private void exerciseTranslationSurface() throws Exception {

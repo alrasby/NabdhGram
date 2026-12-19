@@ -26,6 +26,8 @@
 
 - The signed 74349 smoke run reported no crash on API 35, with clean installation and upgrade from 74339. A phone crash was reported during chat and settings navigation, without a stack trace. The follow-up stops translation redraws during pause, guards malformed saved translation languages, and retains emulator crash evidence even when launch fails, including native crash process markers and Android exit reasons.
 
+- A follow-up recording shows the exit after applying Emerald Night in Saved Messages, returning to Chats, and tapping Settings. Theme rebuilds now cancel the old settings header animation, skip callbacks for cleared views, and keep pages that are visible during a pager transition. The Android probe exercises callbacks on detached settings and tab views. The phone did not provide an exception trace.
+
 ## Android build reuse
 
 - The owner-signed workflow verifies emulator evidence before dispatching Release. A version-code increase directly after a tested merge can reuse that evidence if the app source and build inputs are otherwise identical. The standalone phone-debug evidence option applies only to debug invocations. Signed candidates still run clean-install and signed-upgrade smoke tests before APK upload.
