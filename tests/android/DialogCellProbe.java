@@ -56,6 +56,7 @@ public final class DialogCellProbe extends Instrumentation {
                     exerciseApkAttachment();
                     exerciseProductivityLocale();
                     exerciseSmartViewHost();
+                    exerciseDetachedSettingsCallbacks();
                     exerciseTranslationSurface();
                     exerciseTransferSpeedCard();
                     exerciseCastAccess();
@@ -74,7 +75,7 @@ public final class DialogCellProbe extends Instrumentation {
         }
         if (failure[0] == null) {
             String success = phase == null
-                    ? "DIALOG_CELL_PASS: 500 gesture cycles, 500 render cycles, tray dispatch, native local action transitions, localized productivity tools, all six settings destinations and card insets, settings search with Quiet Stories, Download Center back action, Smart View navigation host, encrypted Workspace, full centered title with status badge, proxy surface, APK installer intent, Translator settings and provider tap, native translation bar and photo/video captions, transfer card controls and upload windows, offline WebView and Camera2 capture"
+                    ? "DIALOG_CELL_PASS: 500 gesture cycles, 500 render cycles, tray dispatch, native local action transitions, localized productivity tools, all six settings destinations and card insets, settings search with Quiet Stories, Download Center back action, Smart View navigation host, detached theme/settings callbacks, encrypted Workspace, full centered title with status badge, proxy surface, APK installer intent, Translator settings and provider tap, native translation bar and photo/video captions, transfer card controls and upload windows, offline WebView and Camera2 capture"
                     : "THEME_RESTART_PASS: " + phase;
             result.putString("stream", "\n" + success + "\n");
             finish(Activity.RESULT_OK, result);
@@ -236,6 +237,24 @@ public final class DialogCellProbe extends Instrumentation {
         }
     }
 
+    private void exerciseDetachedSettingsCallbacks() throws Exception {
+        ClassLoader loader = getTargetContext().getClassLoader();
+        Class<?> settingsType = loader.loadClass("org.telegram.ui.SettingsActivity");
+        Object settings = settingsType.getConstructor().newInstance();
+        Method header = settingsType.getDeclaredMethod("setActionBarVisibilityFactor", float.class);
+        header.setAccessible(true);
+        Method update = settingsType.getDeclaredMethod("updateActionBarVisible", boolean.class, boolean.class);
+        update.setAccessible(true);
+        header.invoke(settings, 0.5f);
+        update.invoke(settings, false, true);
+
+        Class<?> tabsType = loader.loadClass("org.telegram.ui.MainTabsActivity");
+        Class<?> pagerType = loader.loadClass("org.telegram.ui.ViewPagerActivity");
+        Method clearHidden = pagerType.getDeclaredMethod("clearAllHiddenFragments");
+        clearHidden.setAccessible(true);
+        clearHidden.invoke(tabsType.getConstructor().newInstance());
+    }
+
     private void exerciseTranslationSurface() throws Exception {
         Context context = getTargetContext();
         ClassLoader loader = context.getClassLoader();
@@ -266,6 +285,37 @@ public final class DialogCellProbe extends Instrumentation {
 
         Class<?> model = loader.loadClass("org.telegram.messenger.MessageObject");
         Class<?> reader = loader.loadClass("org.telegram.ui.NabdhChatReadingTranslation");
+        Method sameLanguage = reader.getDeclaredMethod("sameLanguage", String.class, String.class);
+        sameLanguage.setAccessible(true);
+        for (String invalid : new String[]{null, "_", "-", "", "und", "auto"}) {
+            if (Boolean.TRUE.equals(sameLanguage.invoke(null, invalid, "en"))
+                    || Boolean.TRUE.equals(sameLanguage.invoke(null, "en", invalid))) {
+                throw new AssertionError("Invalid saved translation language was accepted");
+            }
+        }
+        if (!Boolean.TRUE.equals(sameLanguage.invoke(null, "pt_BR", "pt-PT"))) {
+            throw new AssertionError("Regional language matching changed");
+        }
+        Class<?> settings = loader.loadClass("org.telegram.ui.NabdhTranslationSettingsActivity");
+        Method storedLanguage = settings.getDeclaredMethod("storedLanguage", android.content.SharedPreferences.class, String.class);
+        storedLanguage.setAccessible(true);
+        android.content.SharedPreferences saved = context.getSharedPreferences("nabdh_translation_regression_probe", Context.MODE_PRIVATE);
+        try {
+            saved.edit().putInt("target", 3).commit();
+            if (storedLanguage.invoke(null, saved, "target") != null) {
+                throw new AssertionError("Non-string translation language was accepted");
+            }
+            saved.edit().putString("target", "_").commit();
+            if (storedLanguage.invoke(null, saved, "target") != null) {
+                throw new AssertionError("Malformed translation language was accepted");
+            }
+            saved.edit().putString("target", "zh-Hant-TW").commit();
+            if (!"zh-Hant-TW".equals(storedLanguage.invoke(null, saved, "target"))) {
+                throw new AssertionError("Valid language script and region were lost");
+            }
+        } finally {
+            saved.edit().clear().commit();
+        }
         Method eligibleType = reader.getDeclaredMethod("isTextOrCaptionType", int.class);
         eligibleType.setAccessible(true);
         for (String kind : new String[]{"TYPE_TEXT", "TYPE_FILE", "TYPE_GIF", "TYPE_VOICE"}) {

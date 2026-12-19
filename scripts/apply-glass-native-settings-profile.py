@@ -21,6 +21,78 @@ for name, anchor, replacement in changes:
     p.write_text(source.replace(anchor, replacement, 1), encoding="utf-8")
     print(f"Applied rounded native selector: {name}")
 
+# Theme preview clears cached tabs before the next settings view is created.
+def patch_lifecycle(name, changes):
+    path = root / name
+    code = path.read_text(encoding="utf-8")
+    for old, new in changes:
+        if code.count(old) != 1:
+            raise SystemExit(f"{name}: expected one lifecycle anchor: {old[:90]}")
+        code = code.replace(old, new, 1)
+    path.write_text(code, encoding="utf-8")
+
+
+patch_lifecycle("SettingsActivity.java", [
+    ("        if (ignoreClearViews) return;\n        super.clearViews();",
+     """        if (ignoreClearViews) return;
+        if (actionBarVisibleAnimator != null) {
+            actionBarVisibleAnimator.cancel();
+            actionBarVisibleAnimator = null;
+        }
+        super.clearViews();"""),
+    ("""            public void notifyDataSetChanged() {
+                listView.adapter.update(true);
+            }""",
+     """            public void notifyDataSetChanged() {
+                if (search == this && fragmentView != null && listView != null && listView.adapter != null) {
+                    listView.adapter.update(true);
+                }
+            }"""),
+    ("""            public void onScrolled(@NonNull RecyclerView recyclerView, int dx, int dy) {
+                updateActionBarVisible();""",
+     """            public void onScrolled(@NonNull RecyclerView recyclerView, int dx, int dy) {
+                if (recyclerView != listView || fragmentView == null) return;
+                updateActionBarVisible();"""),
+    ("    private void updateActionBarVisible(boolean force, boolean animated) {",
+     """    private void updateActionBarVisible(boolean force, boolean animated) {
+        if (simpleActionBar == null || listView == null || searchItem == null) return;"""),
+    ("        if (listView.adapter != null) {\n            listView.adapter.update(false);",
+     "        if (listView != null && listView.adapter != null) {\n            listView.adapter.update(false);"),
+    ("    private void setActionBarVisibilityFactor(float factor) {",
+     """    private void setActionBarVisibilityFactor(float factor) {
+        if (simpleActionBar == null) return;"""),
+])
+patch_lifecycle("ViewPagerActivity.java", [
+    ("    protected void clearAllHiddenFragments() {",
+     """    protected void clearAllHiddenFragments() {
+        if (viewPager == null || fragmentView == null) return;"""),
+    ("            if (position == visiblePosition) {",
+     "            if (position == visiblePosition || viewPager.getPositionVisibility(position) > 0f) {"),
+])
+patch_lifecycle("MainTabsActivity.java", [
+    ("""            tabs[index].setOnClickListener(v -> {
+                if (viewPager.isManualScrolling() || viewPager.isTouch()) {""",
+     """            tabs[index].setOnClickListener(v -> {
+                if (fragmentView == null || v != tabs[index] || viewPager == null
+                        || viewPager.isManualScrolling() || viewPager.isTouch()) {"""),
+    ("""            public void renderNodeCalculateHash(IBlur3Hash hash) {
+                hash.add(getThemedColor(Theme.key_windowBackgroundWhite));""",
+     """            public void renderNodeCalculateHash(IBlur3Hash hash) {
+                hash.add(getThemedColor(Theme.key_windowBackgroundWhite));
+                if (fragmentView == null || fragmentView != contentView) return;"""),
+    ("""            public void renderNodeUpdateDisplayList(Canvas canvas) {
+                final int width = fragmentView.getMeasuredWidth();
+                final int height = fragmentView.getMeasuredHeight();
+
+                canvas.drawColor(getThemedColor(Theme.key_windowBackgroundWhite));""",
+     """            public void renderNodeUpdateDisplayList(Canvas canvas) {
+                canvas.drawColor(getThemedColor(Theme.key_windowBackgroundWhite));
+                if (fragmentView == null || fragmentView != contentView) return;
+
+                final int width = fragmentView.getMeasuredWidth();
+                final int height = fragmentView.getMeasuredHeight();"""),
+])
+
 # Profile action buttons are painted by a custom View, not a RecyclerView selector.
 # Draw one static, rounded press tint under the currently touched action.
 actions = root / "Components/ProfileActionsView.java"

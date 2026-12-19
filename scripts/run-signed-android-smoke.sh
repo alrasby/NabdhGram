@@ -83,7 +83,20 @@ exercise() {
 
 original_rotation=$(adb shell settings get system user_rotation | tr -d '\r')
 original_automatic=$(adb shell settings get system accelerometer_rotation | tr -d '\r')
+collect_crash_evidence() {
+  adb logcat -d -b crash > "$out/crash.txt" || true
+  adb logcat -d -b system -s ActivityManager > "$out/activity-manager.txt" || true
+  local api
+  api=$(tr -d '\r\n' < "$out/android-api.txt")
+  if [[ "$api" =~ ^[0-9]+$ ]] && (( api >= 30 )); then
+    adb shell dumpsys activity exit-info "$package" > "$out/exit-info.txt" || true
+  fi
+}
 cleanup() {
+  local status=$?
+  if (( status != 0 )) && [[ -s "$out/android-api.txt" ]]; then
+    collect_crash_evidence
+  fi
   adb shell settings put system user_rotation "$original_rotation" || true
   adb shell settings put system accelerometer_rotation "$original_automatic" || true
   adb shell svc wifi enable || true
@@ -134,9 +147,10 @@ adb shell pm revoke "$package" "$camera"
 snapshot revoked
 require_camera "$out/revoked-package.txt" false
 launch after-revoke
-adb logcat -d -b crash > "$out/crash.txt"
-adb logcat -d -b system -s ActivityManager > "$out/activity-manager.txt"
-if grep -Fq "Process: $package" "$out/crash.txt" || grep -Fq "ANR in $package" "$out/activity-manager.txt"; then
+collect_crash_evidence
+process_pattern='net[.]nabdhserv[.]nabdhgram(:[^[:space:],<>]+)?([[:space:],]|$)'
+if grep -Eq "(Process|Cmdline): ${process_pattern}|>>>[[:space:]]*${process_pattern}" "$out/crash.txt" \
+    || grep -Eq "ANR in ${process_pattern}" "$out/activity-manager.txt"; then
   echo 'Signed APK smoke detected a crash or ANR' >&2
   exit 1
 fi
