@@ -101,10 +101,11 @@ permissions:
   actions: read
 
 # Supersede older *PR* commits only. Never cancel a manual dispatch because
-# the very same branch also received a pull_request event.
+# the very same branch also received a pull_request event. Use unique run IDs
+# for main pushes and other events, avoiding pending-run replacement as well.
 concurrency:
-  group: nabdhgram-android-${{ inputs.source_preflight_only && 'preflight' || inputs.dialog_cell_validation && 'dialog-cell' || inputs.internal_phone_build && 'internal-phone' || 'full' }}-${{ github.workflow }}-${{ github.event_name }}-${{ github.head_ref || github.ref_name }}
-  cancel-in-progress: true
+  group: nabdhgram-android-${{ inputs.source_preflight_only && 'preflight' || inputs.dialog_cell_validation && 'dialog-cell' || inputs.internal_phone_build && 'internal-phone' || 'full' }}-${{ github.workflow }}-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || format('run-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build:
