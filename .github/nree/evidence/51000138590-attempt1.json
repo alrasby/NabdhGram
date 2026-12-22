@@ -1,0 +1,46 @@
+{
+  "expected": {
+    "repository": "alrasby/NabdhGram",
+    "id": 51000138590,
+    "run_attempt": 1,
+    "workflow_id": 408988092,
+    "head_sha": "9e6d3506627ba7beb02ad0d9e09fc1dd8957c7b5",
+    "event": "push",
+    "scope": "NabdhGram identity debug main push",
+    "required_jobs": [
+      "build"
+    ],
+    "extra_required_jobs": []
+  },
+  "run": {
+    "id": 51000138590,
+    "run_attempt": 1,
+    "workflow_id": 408988092,
+    "head_sha": "9e6d3506627ba7beb02ad0d9e09fc1dd8957c7b5",
+    "event": "push",
+    "repository": {
+      "full_name": "alrasby/NabdhGram"
+    },
+    "status": "completed",
+    "conclusion": "success"
+  },
+  "jobs": {
+    "total_count": 1,
+    "jobs": [
+      {
+        "id": 157451000244,
+        "name": "build",
+        "head_sha": "9e6d3506627ba7beb02ad0d9e09fc1dd8957c7b5",
+        "run_id": 51000138590,
+        "run_attempt": 1,
+        "status": "completed",
+        "conclusion": "success",
+        "labels": [
+          "ubuntu-24.04"
+        ],
+        "started_at": "2026-12-22T07:26:27Z",
+        "completed_at": "2026-12-22T07:37:46Z"
+      }
+    ]
+  }
+}

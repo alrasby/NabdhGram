@@ -1,5 +1,10 @@
 # Project state — 2026-11-30
 
+## NREE phase 3 — proposed tooling checkpoint (2026-12-22)
+
+Review-only proposal from main `9e6d3506627ba7beb02ad0d9e09fc1dd8957c7b5`: add offline measurement script, its tests, exact-attempt evidence and policy; see [NREE phase 3](.github/NREE-phase3.md). Existing identity debug main-push job consumed 679s by exact attempt-1 Jobs API; scoped to this debug run only. Earlier PR identity, overlay, foundation and retrieval checks are distinct gates and not a duration comparison. Local tooling: 20 tests passed, included records validated. No app/source release, workflow or signature changes; no new build. Next: naturally occurring matched runs and owner review before merge. Existing product acceptance status below is unchanged.
+
+
 ## Isolated Google Play review sandbox
 
 - The optional Play reviewer entry connects to a separately configured HTTPS service. Two dedicated test accounts can exchange messages and accept voice calls. A test assistant supports independent text and audio loopback over the same transport. Production Telegram sign-in and data remain separate.
