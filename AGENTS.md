@@ -12,3 +12,7 @@ Preferred Codex model: GPT-6.2 Sol, Medium reasoning, Standard speed; select it 
 - Arabic/English and RTL, accessibility, device diversity, performance and privacy remain release requirements where affected. Avoid ADB-dependent instructions for ordinary end users.
 
 Pinned Telegram overlays: read the affected scripts and generated-source contracts; preserve upstream interfaces and existing renderer gates. Never claim an AI model or feature shipped from a stub.
+
+## Nabdh Resource-Efficient Engineering (NREE)
+
+Follow the owner-approved [NREE standard](.github/NREE.md) for CI, testing, build, signing, upgrade, release, and cost optimization. Preserve all project-specific acceptance gates. Do not change billing or remove required checks to reduce consumption.
