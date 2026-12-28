@@ -1144,7 +1144,7 @@ jobs:
             python3 nabdhgram/scripts/check-nabdh-16kb-elf.py "$APK"
           fi
           unzip -p "$APK" assets/fonts/Alyamama.ttf |
-            sha256sum -c <(echo 'e854357201d91b3ca7af71266a4f5b6273e13a51fec020a36a3cab0a575362da  -') |
+            sha256sum -c <(echo 'f09eb4ad2eaf1b0a7c990cb9b3b7658414405804d74775269fdddc25efdb1883  -') |
             tee apk-alyamama-verification.txt
           sha256sum "$APK" > apk-sha256.txt
           # Verify which adaptive icon is actually attached to the installed

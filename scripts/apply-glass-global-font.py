@@ -64,6 +64,13 @@ replacement = """    private static final java.util.HashMap<String, Typeface> na
                 boolean bold = userBold || nativeHeading;
                 boolean italic = assetPath.contains("italic");
                 String cacheKey = assetPath + ":" + family + ":" + bold + ":" + italic;
+                if ("imported".equals(family)) {
+                    Typeface imported = NabdhImportedFont.get(ApplicationLoader.applicationContext);
+                    if (imported != null) {
+                        return Typeface.create(imported, (bold ? Typeface.BOLD : Typeface.NORMAL)
+                                | (italic ? Typeface.ITALIC : Typeface.NORMAL));
+                    }
+                }
                 // A reset to Device default must use Telegram's ORIGINAL
                 // bundled font loader, not replace all bold headings with
                 // Typeface.DEFAULT or a stale cached custom family.
@@ -126,4 +133,5 @@ if target.exists():
 if not helper.is_file():
     raise SystemExit("Noto fallback source file missing")
 target.write_bytes(helper.read_bytes())
+(p.parent / "NabdhImportedFont.java").write_bytes(helper.with_name("NabdhImportedFont.java").read_bytes())
 print("NabdhGram font selection wired into Telegram bundled text typefaces.")

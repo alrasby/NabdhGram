@@ -174,7 +174,8 @@ fields = """    // NabdhGram: weak tracking avoids retaining recycled chat cells
         final int uiPercent = Math.max(85, Math.min(115,
                 appearance.getInt("ui_scale_percent", 100)));
         final boolean forceBold = appearance.getBoolean("font_bold", false);
-        final String renderKey = family + ":" + uiPercent + ":" + forceBold;
+        final String renderKey = family + ":" + uiPercent + ":" + forceBold + ":"
+                + org.telegram.messenger.NabdhImportedFont.revision();
         // Resolve packaged faces once per layout pass, never per row/glyph.
         final java.util.HashSet<android.graphics.Typeface> packagedTextFaces =
                 new java.util.HashSet<>();
@@ -334,6 +335,8 @@ fields = """    // NabdhGram: weak tracking avoids retaining recycled chat cells
                                     ? org.telegram.messenger.NabdhNotoFallback.create(
                                             this, (selectedStyle & android.graphics.Typeface.BOLD) != 0,
                                             (selectedStyle & android.graphics.Typeface.ITALIC) != 0)
+                                : "imported".equals(family)
+                                    ? org.telegram.messenger.NabdhImportedFont.get(this)
                                 : fontFile == null
                                     ? android.graphics.Typeface.create(family, android.graphics.Typeface.NORMAL)
                                     : org.telegram.messenger.AndroidUtilities.getTypeface("fonts/" + fontFile);

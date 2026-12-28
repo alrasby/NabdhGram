@@ -86,7 +86,8 @@ resume_replacement = """    // Read persisted typography for both the message an
         boolean bold = getContext().getSharedPreferences(
                 "nabdhgram_appearance", android.content.Context.MODE_PRIVATE)
                 .getBoolean("font_bold", false);
-        String appearanceKey = family + ":" + bold;
+        String appearanceKey = family + ":" + bold + ":"
+                + org.telegram.messenger.NabdhImportedFont.revision();
         if (appearanceKey.equals(nabdhAppliedComposerFamily)) {
             return;
         }

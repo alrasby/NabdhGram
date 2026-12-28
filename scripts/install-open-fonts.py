@@ -28,9 +28,9 @@ for name, (directory, filename) in fonts.items():
         target.write_bytes(data)
     print(f"Installed {name} with OFL license")
 
-source_root = "https://raw.githubusercontent.com/Mestaratype/AlYamama/01702e2f0df18eb89bbdb1bd13dc217919b1d73a"
+source_root = "https://raw.githubusercontent.com/google/fonts/37dff439adab2aaf0abf99c72bd4987b565ae591/ofl/alyamama"
 for source, filename, expected in (
-    ("fonts/variable/Alyamama%5Bwght%5D.ttf", "Alyamama.ttf", "e854357201d91b3ca7af71266a4f5b6273e13a51fec020a36a3cab0a575362da"),
+    ("Alyamama%5Bwght%5D.ttf", "Alyamama.ttf", "f09eb4ad2eaf1b0a7c990cb9b3b7658414405804d74775269fdddc25efdb1883"),
     ("OFL.txt", "Alyamama-OFL.txt", "9034b97c728d88af36129932cc8d6a544f225941a2640e860686fa2f44239294"),
 ):
     with urlopen(f"{source_root}/{source}", timeout=45) as response:

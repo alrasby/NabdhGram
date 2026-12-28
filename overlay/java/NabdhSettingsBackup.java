@@ -101,7 +101,8 @@ public final class NabdhSettingsBackup {
     private static JSONObject build(Context c) throws JSONException {
         SharedPreferences a = appearance(c);
         JSONObject body = new JSONObject();
-        body.put("font_family", a.getString("font_family", "noto-sans"));
+        String family = a.getString("font_family", "noto-sans");
+        body.put("font_family", "imported".equals(family) ? "noto-sans" : family);
         body.put("ui_scale_percent", a.getInt("ui_scale_percent", 100));
         body.put("font_bold", a.getBoolean("font_bold", false));
         body.put("bubble_glass_style", a.getInt("bubble_glass_style", 1));
