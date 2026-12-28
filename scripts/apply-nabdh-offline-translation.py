@@ -54,12 +54,14 @@ strings = {
     "NabdhTranslatorPersonalText": ("Online personal translation", "ترجمة النص الشخصي عبر الإنترنت"),
     "NabdhTranslatorLanguagePacks": ("Translation on this device", "الترجمة على هذا الجهاز"),
     "NabdhTranslatorManagePacks": ("Manage language downloads", "إدارة تنزيل اللغات"),
+    "NabdhPackRetry": ("Retry checking language packs", "إعادة التحقق من حزم اللغات"),
+    "NabdhPackChecking": ("Checking installed language packs…", "جارٍ التحقق من حزم اللغات المثبتة…"),
     "NabdhPackBuiltIn": ("Built in", "مدمجة"),
     "NabdhPackUnavailable": ("Status unavailable", "الحالة غير متاحة"),
     "NabdhPackInstalled": ("Downloaded", "تم التنزيل"),
     "NabdhPackDownload": ("Download", "تنزيل"),
-    "NabdhPackInstructions": ("Choose a language to download or remove its model. These packs translate personal text on your device.",
-                               "اختر لغة لتنزيل نموذجها أو حذفه. تُستخدم هذه الحزم لترجمة النص الشخصي على جهازك."),
+    "NabdhPackInstructions": ("Choose a language to download or remove its model. The on-device provider uses these packs for eligible chat messages and personal text.",
+                               "اختر لغة لتنزيل نموذجها أو حذفه. يستخدم مزوّد الترجمة على الجهاز هذه الحزم لرسائل المحادثة المؤهلة والنص الشخصي."),
 
     "NabdhOfflineTitle": ("Offline translation", "الترجمة دون اتصال"),
     "NabdhOfflineIntro": (

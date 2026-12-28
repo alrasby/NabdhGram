@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Install pinned, OFL-licensed font files into Telegram's assets."""
+import hashlib
 from pathlib import Path
 from urllib.request import urlopen
 import sys
@@ -26,3 +27,15 @@ for name, (directory, filename) in fonts.items():
             raise SystemExit(f"Missing OFL license: {name}")
         target.write_bytes(data)
     print(f"Installed {name} with OFL license")
+
+source_root = "https://raw.githubusercontent.com/google/fonts/37dff439adab2aaf0abf99c72bd4987b565ae591/ofl/alyamama"
+for source, filename, expected in (
+    ("Alyamama%5Bwght%5D.ttf", "Alyamama.ttf", "f09eb4ad2eaf1b0a7c990cb9b3b7658414405804d74775269fdddc25efdb1883"),
+    ("OFL.txt", "Alyamama-OFL.txt", "9034b97c728d88af36129932cc8d6a544f225941a2640e860686fa2f44239294"),
+):
+    with urlopen(f"{source_root}/{source}", timeout=45) as response:
+        data = response.read()
+    if hashlib.sha256(data).hexdigest() != expected:
+        raise SystemExit(f"Alyamama asset checksum mismatch: {filename}")
+    (out / filename).write_bytes(data)
+print("Installed Alyamama variable font with OFL license")

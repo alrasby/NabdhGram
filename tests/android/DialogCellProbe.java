@@ -75,7 +75,7 @@ public final class DialogCellProbe extends Instrumentation {
         }
         if (failure[0] == null) {
             String success = phase == null
-                    ? "DIALOG_CELL_PASS: 500 gesture cycles, 500 render cycles, tray dispatch, native local action transitions, localized productivity tools, all six settings destinations and card insets, settings search with Quiet Stories, Download Center back action, Smart View navigation host, detached theme/settings callbacks, encrypted Workspace, full centered title with status badge, proxy surface, APK installer intent, Translator settings and provider tap, native translation bar and photo/video captions, transfer card controls and upload windows, offline WebView and Camera2 capture"
+                    ? "DIALOG_CELL_PASS: 500 gesture cycles, 500 render cycles, tray dispatch, native local action transitions, localized productivity tools, all six settings destinations and card insets, settings search with Quiet Stories, Download Center back action, Smart View navigation host, detached theme/settings callbacks, encrypted Workspace, full centered title with status badge, proxy surface, APK installer intent, Translator settings and provider tap, native translation bar and photo/video captions, transfer card controls and upload windows, Alyamama font and ML Kit inventory, offline WebView and Camera2 capture"
                     : "THEME_RESTART_PASS: " + phase;
             result.putString("stream", "\n" + success + "\n");
             finish(Activity.RESULT_OK, result);
@@ -284,7 +284,97 @@ public final class DialogCellProbe extends Instrumentation {
         }
 
         Class<?> model = loader.loadClass("org.telegram.messenger.MessageObject");
+        android.graphics.Typeface alyamama = android.graphics.Typeface.createFromAsset(context.getAssets(), "fonts/Alyamama.ttf");
+        android.graphics.Paint arabicText = new android.graphics.Paint();
+        arabicText.setTypeface(alyamama);
+        if (!arabicText.hasGlyph("ي")) throw new AssertionError("Alyamama Arabic glyph could not render");
+
+        Class<?> importer = loader.loadClass("org.telegram.messenger.NabdhImportedFont");
+        Method copyFont = importer.getDeclaredMethod("copyFont", java.io.DataInputStream.class,
+                java.io.DataOutputStream.class);
+        copyFont.setAccessible(true);
+        File imported = File.createTempFile("font-probe", ".ttf", context.getCacheDir());
+        try {
+            try (java.io.DataInputStream input = new java.io.DataInputStream(
+                        context.getAssets().open("fonts/Alyamama.ttf"));
+                 java.io.DataOutputStream output = new java.io.DataOutputStream(new java.io.FileOutputStream(imported))) {
+                copyFont.invoke(null, input, output);
+            }
+            if (new android.graphics.Typeface.Builder(imported).build() == null) {
+                throw new AssertionError("A valid local font was rejected");
+            }
+            try (java.io.DataInputStream input = new java.io.DataInputStream(
+                        new java.io.ByteArrayInputStream(new byte[]{0, 0, 0, 0}));
+                 java.io.DataOutputStream output = new java.io.DataOutputStream(new java.io.ByteArrayOutputStream())) {
+                copyFont.invoke(null, input, output);
+                throw new AssertionError("A non-font document was accepted");
+            } catch (java.lang.reflect.InvocationTargetException expected) {
+                if (!(expected.getCause() instanceof java.io.IOException)) throw expected;
+            }
+        } finally {
+            imported.delete();
+        }
+
+        android.content.SharedPreferences appearance = context.getSharedPreferences(
+                "nabdhgram_appearance", Context.MODE_PRIVATE);
+        String previousFont = appearance.getString("font_family", null);
+        try {
+            appearance.edit().putString("font_family", "alyamama").commit();
+            Class<?> utility = loader.loadClass("org.telegram.messenger.AndroidUtilities");
+            Object face = utility.getMethod("getTypeface", String.class).invoke(null, "fonts/rregular.ttf");
+            Class<?> settingsRow = loader.loadClass("org.telegram.ui.SettingsActivity$SettingCell");
+            Class<?> themeProvider = loader.loadClass("org.telegram.ui.ActionBar.Theme$ResourcesProvider");
+            Object cell = settingsRow.getConstructor(Context.class, themeProvider).newInstance(context, null);
+            settingsRow.getMethod("set", int.class, int.class, int.class,
+                    CharSequence.class, CharSequence.class, CharSequence.class)
+                    .invoke(cell, 0, 0, 0, "إعدادات نبض جرام", "اللغة", "العربية");
+            for (String field : new String[]{"titleView", "subtitleView", "valueView"}) {
+                java.lang.reflect.Field labelField = settingsRow.getDeclaredField(field);
+                labelField.setAccessible(true);
+                if (!face.equals(((TextView) labelField.get(cell)).getTypeface())) {
+                    throw new AssertionError("Native settings ignored Alyamama in " + field);
+                }
+            }
+        } finally {
+            appearance.edit().putString("font_family", previousFont).commit();
+        }
+        status("Alyamama native settings labels and local font validation passed");
+
+        Class<?> packs = loader.loadClass("org.telegram.ui.Components.NabdhTranslationPacksActivity");
+        Method hasPack = packs.getMethod("hasInstalledModel", java.util.Set.class, String.class);
+        Class<?> modelBuilder = loader.loadClass("com.google.mlkit.nl.translate.TranslateRemoteModel$Builder");
+        Object arBuilder = modelBuilder.getConstructor(String.class).newInstance("ar");
+        Object arModel = modelBuilder.getMethod("build").invoke(arBuilder);
+        if (!Boolean.TRUE.equals(hasPack.invoke(null, java.util.Collections.emptySet(), "en"))
+                || Boolean.TRUE.equals(hasPack.invoke(null, java.util.Collections.emptySet(), "ar"))
+                || !Boolean.TRUE.equals(hasPack.invoke(null, java.util.Collections.singleton(arModel), "ar"))) {
+            throw new AssertionError("Offline model readiness differs from the SDK inventory");
+        }
         Class<?> reader = loader.loadClass("org.telegram.ui.NabdhChatReadingTranslation");
+        Method deviceLanguage = reader.getDeclaredMethod("deviceModelLanguage", String.class);
+        deviceLanguage.setAccessible(true);
+        for (String[] pair : new String[][]{{"ar", "ar-OM"}, {"ru", "RU-ru"}, {"uk", "uk_UA"}, {"be", "be-BY"}}) {
+            if (!pair[0].equals(deviceLanguage.invoke(null, pair[1]))) {
+                throw new AssertionError("ML Kit did not resolve the model for " + pair[1]);
+            }
+        }
+        if (deviceLanguage.invoke(null, "am") != null) {
+            throw new AssertionError("ML Kit incorrectly offers an Amharic translation model");
+        }
+        Method localTranslate = reader.getDeclaredMethod("translateDevice", String.class, String.class,
+                String.class, java.util.Set.class, java.util.function.BooleanSupplier.class,
+                java.util.function.BiConsumer.class);
+        localTranslate.setAccessible(true);
+        for (String source : new String[]{"ru", "uk", "be"}) {
+            Integer[] result = {null};
+            localTranslate.invoke(null, "Hello", source, "en", java.util.Collections.singleton(source),
+                    (java.util.function.BooleanSupplier) () -> true,
+                    (java.util.function.BiConsumer<String, Integer>) (translated, reason) -> result[0] = reason);
+            if (!Integer.valueOf(0).equals(result[0])) {
+                throw new AssertionError("Manual source did not bypass language detection or honor exclusions: " + source);
+            }
+        }
+        status("ML Kit Cyrillic model tags and explicit source selection passed");
         Method sameLanguage = reader.getDeclaredMethod("sameLanguage", String.class, String.class);
         sameLanguage.setAccessible(true);
         for (String invalid : new String[]{null, "_", "-", "", "und", "auto"}) {

@@ -29,6 +29,7 @@ public final class NabdhTranslationPacksActivity extends BaseFragment {
     private final Map<String, TextSettingsCell> rows = new LinkedHashMap<>();
     private final Set<String> installed = new LinkedHashSet<>();
     private TextView status;
+    private TextSettingsCell retry;
     private boolean busy;
     private int generation;
 
@@ -53,6 +54,11 @@ public final class NabdhTranslationPacksActivity extends BaseFragment {
         status.setPadding(padding, padding, padding, padding);
         status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         list.addView(status);
+        retry = new TextSettingsCell(context);
+        retry.setText(NabdhStrings.get(context, R.string.NabdhPackRetry), false);
+        retry.setOnClickListener(view -> loadInstalled());
+        retry.setVisibility(View.GONE);
+        list.addView(retry, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
         rows.clear();
         for (String language : NabdhOfflineTranslationActivity.languages()) {
             TextSettingsCell row = new TextSettingsCell(context);
@@ -61,7 +67,8 @@ public final class NabdhTranslationPacksActivity extends BaseFragment {
             list.addView(row, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
         }
         fragmentView = scroll;
-        loadInstalled();
+        status.setText(label(R.string.NabdhPackChecking));
+        render(false);
         return scroll;
     }
 
@@ -81,23 +88,58 @@ public final class NabdhTranslationPacksActivity extends BaseFragment {
         }
     }
 
+    @Override
+    public void onResume() {
+        super.onResume();
+        if (status != null && !busy) loadInstalled();
+    }
+
     private void loadInstalled() {
+        if (status == null || busy) return;
+        readInstalled(null, false, true);
+    }
+
+    private void readInstalled(String changed, boolean remove, boolean operationSucceeded) {
         int token = ++generation;
         busy = true;
-        status.setText(label(R.string.NabdhOfflineDownloading));
+        retry.setVisibility(View.GONE);
+        status.setText(label(R.string.NabdhPackChecking));
         render(false);
-        RemoteModelManager.getInstance().getDownloadedModels(TranslateRemoteModel.class)
-                .addOnCompleteListener(task -> {
-                    if (token != generation) return;
-                    busy = false;
-                    if (task.isSuccessful()) {
+        try {
+            RemoteModelManager.getInstance().getDownloadedModels(TranslateRemoteModel.class)
+                    .addOnCompleteListener(task -> {
+                        if (token != generation || status == null) return;
+                        if (!task.isSuccessful() || task.getResult() == null) {
+                            showReadFailure();
+                            return;
+                        }
                         installed.clear();
                         for (TranslateRemoteModel model : task.getResult()) installed.add(model.getLanguage());
-                    }
-                    status.setText(label(task.isSuccessful()
-                            ? R.string.NabdhPackInstructions : R.string.NabdhOfflineFailed));
-                    render(task.isSuccessful());
-                });
+                        busy = false;
+                        int result = R.string.NabdhPackInstructions;
+                        if (changed != null) {
+                            boolean verified = operationSucceeded && installed.contains(changed) != remove;
+                            result = verified ? (remove ? R.string.NabdhOfflineDeleted : R.string.NabdhPackInstalled)
+                                    : (remove ? R.string.NabdhOfflineFailed : R.string.NabdhOfflineDownloadFailed);
+                        }
+                        status.setText(label(result));
+                        render(true);
+                    });
+        } catch (RuntimeException unavailable) {
+            showReadFailure();
+        }
+    }
+
+    private void showReadFailure() {
+        busy = false;
+        status.setText(label(R.string.NabdhOfflineFailed));
+        retry.setVisibility(View.VISIBLE);
+        render(false);
+    }
+
+    public static boolean hasInstalledModel(Set<TranslateRemoteModel> models, String language) {
+        return TranslateLanguage.ENGLISH.equals(language) || language != null && models != null
+                && models.stream().anyMatch(model -> language.equals(model.getLanguage()));
     }
 
     private void select(String language) {
@@ -114,30 +156,39 @@ public final class NabdhTranslationPacksActivity extends BaseFragment {
     }
 
     private void change(String language, boolean remove) {
-        if (busy) return;
+        if (status == null || busy || !rows.containsKey(language)
+                || TranslateLanguage.ENGLISH.equals(language)) return;
         int token = ++generation;
         busy = true;
         status.setText(label(remove ? R.string.NabdhOfflineDelete : R.string.NabdhOfflineDownloading));
         render(true);
-        TranslateRemoteModel model = new TranslateRemoteModel.Builder(language).build();
-        RemoteModelManager manager = RemoteModelManager.getInstance();
-        var pending = remove ? manager.deleteDownloadedModel(model)
-                : manager.download(model, new DownloadConditions.Builder().requireWifi().build());
-        pending.addOnCompleteListener(task -> {
-            if (token != generation) return;
-            busy = false;
-            if (task.isSuccessful()) {
-                if (remove) installed.remove(language);
-                else installed.add(language);
-            }
-            status.setText(label(task.isSuccessful()
-                    ? remove ? R.string.NabdhOfflineDeleted : R.string.NabdhPackInstalled
-                    : remove ? R.string.NabdhOfflineFailed : R.string.NabdhOfflineDownloadFailed));
-            render(true);
-        });
+        try {
+            TranslateRemoteModel model = new TranslateRemoteModel.Builder(language).build();
+            RemoteModelManager manager = RemoteModelManager.getInstance();
+            var pending = remove ? manager.deleteDownloadedModel(model)
+                    : manager.download(model, new DownloadConditions.Builder().requireWifi().build());
+            pending.addOnCompleteListener(task -> {
+                if (token == generation && status != null) {
+                    readInstalled(language, remove, task.isSuccessful());
+                }
+            });
+        } catch (RuntimeException unavailable) {
+            readInstalled(language, remove, false);
+        }
     }
 
-    @Override public void onFragmentDestroy() {
+    @Override
+    public void clearViews() {
+        generation++;
+        busy = false;
+        rows.clear();
+        status = null;
+        retry = null;
+        super.clearViews();
+    }
+
+    @Override
+    public void onFragmentDestroy() {
         generation++;
         rows.clear();
         super.onFragmentDestroy();

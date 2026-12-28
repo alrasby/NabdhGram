@@ -6,7 +6,7 @@ import sys
 
 FAMILIES = (
     "system-default", "readex-pro", "vazirmatn", "noto-sans-arabic",
-    "tajawal", "rubik", "noto-sans", "serif",
+    "tajawal", "rubik", "alyamama", "noto-sans", "serif",
 )
 
 
@@ -66,6 +66,13 @@ def check(root):
         raise ValueError("Native Typeface fallback changed")
     if 'applicationContext' not in bridge or '"font_family"' not in bridge:
         raise ValueError("Font preferences bridge changed")
+    if 'R.string.NabdhFontAlyamama' not in menu or '"alyamama".equals(family) ? "Alyamama.ttf"' not in bridge:
+        raise ValueError("Alyamama preview and renderer do not point to the bundled font")
+    if not all(asset in noto_installer for asset in ("Alyamama.ttf", "Alyamama-OFL.txt", "hashlib.sha256(data)")):
+        raise ValueError("Alyamama font and license must be pinned and verified")
+    backup = (root / "overlay/java/NabdhSettingsBackup.java").read_text(encoding="utf-8")
+    if '"alyamama"' not in backup:
+        raise ValueError("Alyamama does not survive appearance backup restoration")
     print("PASS: unique catalog; Noto Arabic width and fallback; DejaVu fully retired")
 
 

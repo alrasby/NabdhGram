@@ -33,6 +33,16 @@ def patch_lifecycle(name, changes):
 
 
 patch_lifecycle("SettingsActivity.java", [
+    ("        versionView = new TextView(context);",
+     """        versionView = new TextView(context);
+        versionView.setTypeface(AndroidUtilities.getTypeface("fonts/rregular.ttf"));"""),
+    ("            titleView.setText(title);\n            subtitleView.setVisibility((twoLines",
+     """            android.graphics.Typeface face = AndroidUtilities.getTypeface("fonts/rregular.ttf");
+            titleView.setTypeface(face);
+            subtitleView.setTypeface(face);
+            valueView.setTypeface(face);
+            titleView.setText(title);
+            subtitleView.setVisibility((twoLines"""),
     ("        if (ignoreClearViews) return;\n        super.clearViews();",
      """        if (ignoreClearViews) return;
         if (actionBarVisibleAnimator != null) {

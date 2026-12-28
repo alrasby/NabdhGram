@@ -274,12 +274,12 @@ s = s.replace(anchor, anchor + """
             }
             // Distinct options only: keep Latin, Arabic-first and serif choices.
             String[] families = {"system-default", "readex-pro", "vazirmatn", "noto-sans-arabic",
-                    "tajawal", "rubik", "noto-sans", "serif"};
+                    "tajawal", "rubik", "alyamama", "noto-sans", "serif"};
             int[] names = {R.string.NabdhFontSystemDefault, R.string.NabdhFontReadex, R.string.NabdhFontVazirmatn,
                     R.string.NabdhFontNotoSansArabic, R.string.NabdhFontTajawal,
-                    R.string.NabdhFontRubik, R.string.NabdhFontNotoSans, R.string.NabdhFontSerif};
+                    R.string.NabdhFontRubik, R.string.NabdhFontAlyamama, R.string.NabdhFontNotoSans, R.string.NabdhFontSerif};
             String[] assets = {null, "ReadexPro.ttf", "Vazirmatn.ttf", "NotoSansArabic.ttf",
-                    "Tajawal.ttf", "Rubik.ttf", "NotoSans.ttf", null};
+                    "Tajawal.ttf", "Rubik.ttf", "Alyamama.ttf", "NotoSans.ttf", null};
             android.graphics.Typeface[] fonts = new android.graphics.Typeface[families.length];
             for (int i = 0; i < families.length; i++) {
                 if (assets[i] != null) {
@@ -302,8 +302,10 @@ s = s.replace(anchor, anchor + """
                 }
             }
             final int initialFontIndex = java.util.Arrays.asList(families).indexOf(selectedFont);
+            android.graphics.Typeface importedFont = org.telegram.messenger.NabdhImportedFont.get(context);
             final android.graphics.Typeface activeFont = initialFontIndex >= 0
-                    ? fonts[initialFontIndex] : android.graphics.Typeface.DEFAULT;
+                    ? fonts[initialFontIndex] : "imported".equals(selectedFont) && importedFont != null
+                    ? importedFont : android.graphics.Typeface.DEFAULT;
             // Re-layout visible labels immediately after a typography setting changes.
             final Runnable refreshTypography = () -> {
                 // Preferences are displayed as fragments inside LaunchActivity.
@@ -405,7 +407,37 @@ s = s.replace(anchor, anchor + """
                 fontOptions.add(option);
                 choices.addView(option);
             }
+            android.widget.RadioButton importedOption = new android.widget.RadioButton(context);
+            importedOption.setId(View.generateViewId());
+            importedOption.setText(nabdhText(context, R.string.NabdhFontImported));
+            importedOption.setTextSize(16);
+            importedOption.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
+            importedOption.setTypeface(activeFont, android.graphics.Typeface.NORMAL);
+            importedOption.setVisibility(importedFont == null ? View.GONE : View.VISIBLE);
+            importedOption.setChecked(importedFont != null && "imported".equals(selectedFont));
+            nabdhFontImported = face -> {
+                prefs.edit().putString("font_family", "imported").apply();
+                importedOption.setVisibility(View.VISIBLE);
+                for (android.widget.RadioButton item : fontOptions) {
+                    item.setChecked(item == importedOption);
+                    item.setTypeface(face, android.graphics.Typeface.NORMAL);
+                }
+                fontTitle.setTypeface(face, android.graphics.Typeface.NORMAL);
+                explanation.setTypeface(face, android.graphics.Typeface.NORMAL);
+                org.telegram.messenger.AndroidUtilities.mediumTypeface = null;
+                refreshDrawnText.run();
+                refreshTypography.run();
+            };
+            importedOption.setOnClickListener(v -> {
+                android.graphics.Typeface saved = org.telegram.messenger.NabdhImportedFont.get(context);
+                if (saved != null) nabdhFontImported.accept(saved);
+            });
+            fontOptions.add(importedOption);
+            choices.addView(importedOption);
             fontCard.addView(choices);
+            org.telegram.ui.Components.NabdhCompactSettings.row(context, fontCard,
+                    nabdhText(context, R.string.NabdhFontImport), null,
+                    R.drawable.msg_openin, this::nabdhPickFont);
             TextView note = new TextView(context);
             note.setText(context.getString(R.string.NabdhFontScope));
             note.setTag("nabdh:secondary-text");
@@ -520,14 +552,14 @@ s = s.replace(anchor, anchor + """
 """, 1)
 
 for lang, labels in {
-    "values": ("Application font", "Readex Pro", "Sans-serif", "Serif", "Noto Sans is the default. Some Telegram screens use their own typography.", "Vazirmatn", "Noto Sans Arabic", "Tajawal", "Rubik", "Noto Sans"),
-    "values-ar": ("خط التطبيق", "Readex Pro", "Sans-serif", "Serif", "الخط الافتراضي هو Noto Sans. تستخدم بعض شاشات Telegram خطوطها الخاصة.", "Vazirmatn", "Noto Sans Arabic", "Tajawal", "Rubik", "Noto Sans"),
+    "values": ("Application font", "Readex Pro", "Sans-serif", "Serif", "Noto Sans is the default. Some Telegram screens use their own typography.", "Vazirmatn", "Noto Sans Arabic", "Tajawal", "Rubik", "Noto Sans", "Alyamama"),
+    "values-ar": ("خط التطبيق", "Readex Pro", "Sans-serif", "Serif", "الخط الافتراضي هو Noto Sans. تستخدم بعض شاشات Telegram خطوطها الخاصة.", "Vazirmatn", "Noto Sans Arabic", "Tajawal", "Rubik", "Noto Sans", "اليمامة"),
 }.items():
     res = root / "TMessagesProj/src/main/res" / lang / "nabdhgram_settings.xml"
     xml = res.read_text(encoding="utf-8")
     if xml.count("</resources>") != 1:
         raise SystemExit("Unexpected resource structure for font labels")
-    keys = ("NabdhFontTitle", "NabdhFontReadex", "NabdhFontSans", "NabdhFontSerif", "NabdhFontScope", "NabdhFontVazirmatn", "NabdhFontNotoSansArabic", "NabdhFontTajawal", "NabdhFontRubik", "NabdhFontNotoSans")
+    keys = ("NabdhFontTitle", "NabdhFontReadex", "NabdhFontSans", "NabdhFontSerif", "NabdhFontScope", "NabdhFontVazirmatn", "NabdhFontNotoSansArabic", "NabdhFontTajawal", "NabdhFontRubik", "NabdhFontNotoSans", "NabdhFontAlyamama")
     extra = "".join('    <string name="' + k + '">' + escape(v).replace("'", "\\'") + '</string>\n' for k, v in zip(keys, labels))
     extra += ('    <string name="NabdhFontSystemDefault">'
               + 'Device default font'
@@ -542,6 +574,13 @@ for locale, texts in {
     extra = "".join('    <string name="' + key + '">' + escape(value) + '</string>\n'
         for key, value in zip(("NabdhFontUiSize", "NabdhFontChatSize",
                                "NabdhFontBold", "NabdhFontRefreshInfo"), texts))
+    imported_labels = (("Import a font (TTF or OTF)", "Imported font",
+                        "Choose a valid TTF or OTF font up to 16 MB.")
+                       if locale == "values" else
+                       ("استيراد خط من الجهاز (TTF أو OTF)", "الخط المستورد",
+                        "اختر ملف خط TTF أو OTF صالحًا بحجم لا يتجاوز 16 ميغابايت."))
+    extra += "".join('    <string name="' + key + '">' + escape(value) + '</string>\n'
+        for key, value in zip(("NabdhFontImport", "NabdhFontImported", "NabdhFontImportError"), imported_labels))
     f.write_text(xml.replace("</resources>", extra + "</resources>", 1), encoding="utf-8")
 child.write_text(s, encoding="utf-8")
 

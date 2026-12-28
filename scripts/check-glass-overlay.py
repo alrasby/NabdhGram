@@ -27,7 +27,7 @@ document_cell = (ui / "Cells/ChatMessageCell.java").read_text(encoding="utf-8")
 font_assets = root / "TMessagesProj/src/main/assets/fonts"
 # These five fonts have explicit legacy name checks in both LaunchActivity and
 # AndroidUtilities; modern composite families are verified separately.
-font_files = ("ReadexPro.ttf", "Vazirmatn.ttf", "NotoSansArabic.ttf", "Tajawal.ttf", "Rubik.ttf")
+font_files = ("ReadexPro.ttf", "Vazirmatn.ttf", "NotoSansArabic.ttf", "Tajawal.ttf", "Rubik.ttf", "Alyamama.ttf")
 new_font_files = ("NotoSans.ttf",)
 noto_fallback = (root / "TMessagesProj/src/main/java/org/telegram/messenger/NabdhNotoFallback.java").read_text(encoding="utf-8")
 localized = (ui / "NabdhStrings.java").read_text(encoding="utf-8")

@@ -174,12 +174,13 @@ fields = """    // NabdhGram: weak tracking avoids retaining recycled chat cells
         final int uiPercent = Math.max(85, Math.min(115,
                 appearance.getInt("ui_scale_percent", 100)));
         final boolean forceBold = appearance.getBoolean("font_bold", false);
-        final String renderKey = family + ":" + uiPercent + ":" + forceBold;
+        final String renderKey = family + ":" + uiPercent + ":" + forceBold + ":"
+                + org.telegram.messenger.NabdhImportedFont.revision();
         // Resolve packaged faces once per layout pass, never per row/glyph.
         final java.util.HashSet<android.graphics.Typeface> packagedTextFaces =
                 new java.util.HashSet<>();
         for (String filename : new String[]{"ReadexPro.ttf", "Vazirmatn.ttf",
-                "NotoSansArabic.ttf", "Tajawal.ttf", "Rubik.ttf"}) {
+                "NotoSansArabic.ttf", "Tajawal.ttf", "Rubik.ttf", "Alyamama.ttf"}) {
             android.graphics.Typeface face =
                     org.telegram.messenger.AndroidUtilities.getTypeface("fonts/" + filename);
             if (face != null) {
@@ -312,7 +313,8 @@ fields = """    // NabdhGram: weak tracking avoids retaining recycled chat cells
                         String fontFile = "readex-pro".equals(family) ? "ReadexPro.ttf"
                                 : "vazirmatn".equals(family) ? "Vazirmatn.ttf"
                                 : "tajawal".equals(family) ? "Tajawal.ttf"
-                                : "rubik".equals(family) ? "Rubik.ttf" : null;
+                                : "rubik".equals(family) ? "Rubik.ttf"
+                                : "alyamama".equals(family) ? "Alyamama.ttf" : null;
                         boolean deviceDefault = "system-default".equals(family);
                         boolean secondary = "nabdh:secondary-text".equals(label.getTag());
                         int selectedStyle = forceBold && !secondary
@@ -333,6 +335,8 @@ fields = """    // NabdhGram: weak tracking avoids retaining recycled chat cells
                                     ? org.telegram.messenger.NabdhNotoFallback.create(
                                             this, (selectedStyle & android.graphics.Typeface.BOLD) != 0,
                                             (selectedStyle & android.graphics.Typeface.ITALIC) != 0)
+                                : "imported".equals(family)
+                                    ? org.telegram.messenger.NabdhImportedFont.get(this)
                                 : fontFile == null
                                     ? android.graphics.Typeface.create(family, android.graphics.Typeface.NORMAL)
                                     : org.telegram.messenger.AndroidUtilities.getTypeface("fonts/" + fontFile);

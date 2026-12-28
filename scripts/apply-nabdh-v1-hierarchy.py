@@ -252,6 +252,24 @@ methods = r'''    private int nabdhCategoryDescription() {
                 new NabdhGramFeatureCategoryActivity(titleRes, descriptionRes, id)));
     }
 
+    private java.util.function.Consumer<android.graphics.Typeface> nabdhFontImported;
+    private boolean nabdhFontImportPending;
+
+    private void nabdhPickFont() {
+        if (nabdhFontImportPending) return;
+        android.content.Intent picker = new android.content.Intent(android.content.Intent.ACTION_OPEN_DOCUMENT);
+        picker.addCategory(android.content.Intent.CATEGORY_OPENABLE);
+        picker.setType("*/*");
+        picker.addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        try {
+            startActivityForResult(picker, org.telegram.messenger.NabdhImportedFont.PICK_REQUEST);
+        } catch (android.content.ActivityNotFoundException error) {
+            Context context = getParentActivity();
+            if (context != null) android.widget.Toast.makeText(context,
+                    nabdhText(context, R.string.NabdhFontImportError), android.widget.Toast.LENGTH_LONG).show();
+        }
+    }
+
     // Inspect the header and compute a bounded checksum for a user-selected URI.
     private boolean nabdhFileInspectionPending;
 
@@ -269,6 +287,35 @@ methods = r'''    private int nabdhCategoryDescription() {
     public void onActivityResultFragment(int requestCode, int resultCode,
                                          android.content.Intent data) {
         super.onActivityResultFragment(requestCode, resultCode, data);
+        if (requestCode == org.telegram.messenger.NabdhImportedFont.PICK_REQUEST) {
+            Context context = getParentActivity();
+            if (context == null || nabdhFontImported == null || nabdhFontImportPending
+                    || resultCode != android.app.Activity.RESULT_OK || data == null || data.getData() == null) return;
+            nabdhFontImportPending = true;
+            android.net.Uri uri = data.getData();
+            Context app = context.getApplicationContext();
+            org.telegram.messenger.DispatchQueuePoolBackground.execute(() -> {
+                android.graphics.Typeface loaded = null;
+                try {
+                    loaded = org.telegram.messenger.NabdhImportedFont.install(app, uri);
+                } catch (java.io.IOException | RuntimeException invalid) {
+                    // Keep the current font when the selected document cannot be imported.
+                }
+                android.graphics.Typeface font = loaded;
+                org.telegram.messenger.AndroidUtilities.runOnUIThread(() -> {
+                    nabdhFontImportPending = false;
+                    Context parent = getParentActivity();
+                    if (parent == null || isFinished || !isLastFragment()) return;
+                    if (font != null && nabdhFontImported != null) {
+                        nabdhFontImported.accept(font);
+                    } else {
+                        android.widget.Toast.makeText(parent, nabdhText(parent, R.string.NabdhFontImportError),
+                                android.widget.Toast.LENGTH_LONG).show();
+                    }
+                });
+            });
+            return;
+        }
         if (featureId != 102 || requestCode != 6102
                 || resultCode != android.app.Activity.RESULT_OK
                 || data == null || data.getData() == null || getParentActivity() == null) {

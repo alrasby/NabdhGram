@@ -21,7 +21,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.WeakHashMap;
 import java.util.function.BooleanSupplier;
-import java.util.function.Consumer;
+import java.util.function.BiConsumer;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.LanguageDetector;
@@ -38,6 +38,7 @@ import org.telegram.ui.Components.NabdhChatLock;
 import org.telegram.ui.Components.NabdhCompactSettings;
 import org.telegram.ui.Components.NabdhMessageTools;
 import org.telegram.ui.Components.NabdhOfflineTranslationActivity;
+import org.telegram.ui.Components.NabdhTranslationPacksActivity;
 import org.telegram.ui.Components.RecyclerListView;
 import org.telegram.ui.Components.TranslateAlert2;
 
@@ -142,10 +143,10 @@ final class NabdhChatReadingTranslation {
 
     private void initPreferences() {
         var preferences = preferences();
-        source = LanguageDetector.hasSupport()
+        deviceProvider = onDeviceSelected();
+        source = deviceProvider || LanguageDetector.hasSupport()
                 ? NabdhTranslationSettingsActivity.storedLanguage(preferences, dialogKey("source")) : null;
         target = savedTarget(preferences);
-        deviceProvider = onDeviceSelected();
         localEngine = !chatProviderAvailable() || preferences.getBoolean(NabdhTranslationSettingsActivity.LOCAL_ENGINE, false);
         keepFormatting = preferences.getBoolean(NabdhTranslationSettingsActivity.KEEP_FORMATTING, true);
         showOriginal = preferences.getBoolean(NabdhTranslationSettingsActivity.DISPLAY_ORIGINAL, false);
@@ -351,7 +352,7 @@ final class NabdhChatReadingTranslation {
     }
 
     private void choose(boolean from) {
-        if (from && !LanguageDetector.hasSupport()) {
+        if (from && !deviceProvider && !LanguageDetector.hasSupport()) {
             message(R.string.NabdhReadDetectorUnavailable);
             return;
         }
@@ -458,7 +459,7 @@ final class NabdhChatReadingTranslation {
         }
         Set<String> excluded = restrictedLanguages();
         if (deviceProvider) {
-            translateDeviceBatch(token, new ArrayList<>(messages.values()), excluded, 0);
+            translateDeviceBatch(token, new ArrayList<>(messages.values()), excluded, 0, 0);
         } else if (source == null && excluded.isEmpty()) {
             request(token, messages);
         } else {
@@ -466,7 +467,8 @@ final class NabdhChatReadingTranslation {
         }
     }
 
-    private void translateDeviceBatch(int token, ArrayList<MessageObject> items, Set<String> excluded, int index) {
+    private void translateDeviceBatch(int token, ArrayList<MessageObject> items, Set<String> excluded,
+                                      int index, int failure) {
         if (!running(token)) return;
         if (index == items.size()) {
             boolean explicit = progress != null;
@@ -475,17 +477,17 @@ final class NabdhChatReadingTranslation {
             chat.nabdhUpdateReadingShortcut();
             onScrollIdle();
             if (explicit && items.stream().noneMatch(item -> results.containsKey(item.getId()))) {
-                message(R.string.NabdhTranslatorDeviceSkipped);
+                message(failure == 0 ? R.string.NabdhTranslatorDeviceSkipped : failure);
             }
             return;
         }
         MessageObject item = items.get(index);
         if (visibleMessages().get(item.getId()) != item) {
-            translateDeviceBatch(token, items, excluded, index + 1);
+            translateDeviceBatch(token, items, excluded, index + 1, failure);
             return;
         }
         String original = item.messageOwner.message;
-        translateDevice(original, source, target, excluded, () -> running(token), result -> {
+        translateDevice(original, source, target, excluded, () -> running(token), (result, reason) -> {
             if (!running(token)) return;
             // A recycled cell can hold another post while ML Kit is working.
             if (visibleMessages().get(item.getId()) == item
@@ -493,7 +495,7 @@ final class NabdhChatReadingTranslation {
                 rememberAttempt(item.getId(), original);
                 if (!TextUtils.isEmpty(result)) saveDeviceResult(item.getId(), original, result);
             }
-            translateDeviceBatch(token, items, excluded, index + 1);
+            translateDeviceBatch(token, items, excluded, index + 1, failure == 0 ? reason : failure);
         });
     }
 
@@ -508,42 +510,66 @@ final class NabdhChatReadingTranslation {
         }
     }
 
+    static String deviceModelLanguage(String tag) {
+        return TextUtils.isEmpty(tag) ? null : TranslateLanguage.fromLanguageTag(
+                tag.split("[-_]", 2)[0].toLowerCase(java.util.Locale.ROOT));
+    }
+
     private static void translateDevice(String original, String from, String to, Set<String> excluded,
-                                        BooleanSupplier current, Consumer<String> callback) {
+                                        BooleanSupplier current, BiConsumer<String, Integer> callback) {
         // Both language identification and model inference run on the device.
-        if (TextUtils.isEmpty(to) || !LanguageDetector.hasSupport()) {
-            AndroidUtilities.runOnUIThread(() -> {
-                if (current.getAsBoolean()) callback.accept(null);
-            });
+        String targetModel = deviceModelLanguage(to);
+        if (!current.getAsBoolean()) return;
+        if (targetModel == null) {
+            callback.accept(null, R.string.NabdhTranslatorDeviceUnsupported);
+            return;
+        }
+        // A manually selected source does not depend on the language detector.
+        if (from != null) {
+            translateDeviceSource(original, from, targetModel, excluded, current, callback);
+            return;
+        }
+        if (!LanguageDetector.hasSupport()) {
+            if (current.getAsBoolean()) callback.accept(null, R.string.NabdhTranslatorDeviceDetectionFailed);
             return;
         }
         LanguageDetector.detectLanguage(original, detected -> AndroidUtilities.runOnUIThread(() -> {
             if (!current.getAsBoolean()) return;
-            if (detected == null || "und".equals(detected) || sameLanguage(to, detected)
-                    || (from != null && !sameLanguage(from, detected))
-                    || excluded.stream().anyMatch(code -> sameLanguage(code, detected))) {
-                callback.accept(null);
+            if (detected == null || "und".equals(detected)) {
+                callback.accept(null, R.string.NabdhTranslatorDeviceDetectionFailed);
                 return;
             }
-            translateDevicePair(original, detected, to, current, callback);
+            translateDeviceSource(original, detected, targetModel, excluded, current, callback);
         }), error -> AndroidUtilities.runOnUIThread(() -> {
-            if (current.getAsBoolean()) callback.accept(null);
+            if (current.getAsBoolean()) callback.accept(null, R.string.NabdhTranslatorDeviceDetectionFailed);
         }));
     }
 
-    private static void translateDevicePair(String text, String from, String to,
-                                            BooleanSupplier current, Consumer<String> callback) {
+    private static void translateDeviceSource(String text, String source, String target,
+                                              Set<String> excluded, BooleanSupplier current,
+                                              BiConsumer<String, Integer> callback) {
+        String sourceModel = deviceModelLanguage(source);
+        if (sourceModel == null) {
+            callback.accept(null, R.string.NabdhTranslatorDeviceUnsupported);
+        } else if (sourceModel.equals(target) || excluded.stream().anyMatch(code -> sameLanguage(code, source))) {
+            callback.accept(null, 0);
+        } else {
+            translateDevicePair(text, sourceModel, target, current, callback);
+        }
+    }
+
+    private static void translateDevicePair(String text, String source, String target,
+                                            BooleanSupplier current, BiConsumer<String, Integer> callback) {
         try {
-            String source = TranslateLanguage.fromLanguageTag(from.split("[-_]", 2)[0]);
-            String target = TranslateLanguage.fromLanguageTag(to.split("[-_]", 2)[0]);
-            if (source == null || target == null || source.equals(target)) {
-                callback.accept(null);
-                return;
-            }
             RemoteModelManager.getInstance().getDownloadedModels(TranslateRemoteModel.class).addOnCompleteListener(models -> {
                 if (!current.getAsBoolean()) return;
-                if (!models.isSuccessful() || !hasModel(models.getResult(), source) || !hasModel(models.getResult(), target)) {
-                    callback.accept(null);
+                if (!models.isSuccessful()) {
+                    callback.accept(null, R.string.NabdhTranslatorDeviceFailed);
+                    return;
+                }
+                if (!NabdhTranslationPacksActivity.hasInstalledModel(models.getResult(), source)
+                        || !NabdhTranslationPacksActivity.hasInstalledModel(models.getResult(), target)) {
+                    callback.accept(null, R.string.NabdhTranslatorDevicePacksMissing);
                     return;
                 }
                 Translator translator;
@@ -551,29 +577,28 @@ final class NabdhChatReadingTranslation {
                     translator = Translation.getClient(new TranslatorOptions.Builder()
                             .setSourceLanguage(source).setTargetLanguage(target).build());
                 } catch (RuntimeException unavailable) {
-                    callback.accept(null);
+                    callback.accept(null, R.string.NabdhTranslatorDeviceFailed);
                     return;
                 }
                 try {
                     translator.translate(text).addOnCompleteListener(translation -> {
                         translator.close();
                         if (current.getAsBoolean()) {
-                            callback.accept(translation.isSuccessful() ? translation.getResult() : null);
+                            if (translation.isSuccessful() && !TextUtils.isEmpty(translation.getResult())) {
+                                callback.accept(translation.getResult(), 0);
+                            } else {
+                                callback.accept(null, R.string.NabdhTranslatorDeviceFailed);
+                            }
                         }
                     });
                 } catch (RuntimeException unavailable) {
                     translator.close();
-                    callback.accept(null);
+                    callback.accept(null, R.string.NabdhTranslatorDeviceFailed);
                 }
             });
         } catch (RuntimeException unavailable) {
-            callback.accept(null);
+            callback.accept(null, R.string.NabdhTranslatorDeviceFailed);
         }
-    }
-
-    private static boolean hasModel(Set<TranslateRemoteModel> models, String language) {
-        return TranslateLanguage.ENGLISH.equals(language) || models != null
-                && models.stream().anyMatch(model -> language.equals(model.getLanguage()));
     }
 
     private void rememberAttempt(int id, String original) {
@@ -722,11 +747,11 @@ final class NabdhChatReadingTranslation {
             int token = singleGeneration;
             String original = item.messageOwner.message;
             translateDevice(original, source, target, restrictedLanguages(),
-                    () -> token == singleGeneration && onDeviceSelected() && chooserVisible(), result -> {
+                    () -> token == singleGeneration && onDeviceSelected() && chooserVisible(), (result, reason) -> {
                 if (token != singleGeneration || !onDeviceSelected() || !chooserVisible()
                         || !eligible(item) || !TextUtils.equals(original, item.messageOwner.message)) return;
                 if (TextUtils.isEmpty(result)) {
-                    message(R.string.NabdhTranslatorDeviceSkipped);
+                    message(reason == 0 ? R.string.NabdhTranslatorDeviceSkipped : reason);
                 } else if (inline) {
                     saveDeviceResult(item.getId(), original, result);
                     refresh();
