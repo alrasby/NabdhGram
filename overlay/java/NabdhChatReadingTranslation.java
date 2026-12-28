@@ -38,6 +38,7 @@ import org.telegram.ui.Components.NabdhChatLock;
 import org.telegram.ui.Components.NabdhCompactSettings;
 import org.telegram.ui.Components.NabdhMessageTools;
 import org.telegram.ui.Components.NabdhOfflineTranslationActivity;
+import org.telegram.ui.Components.NabdhTranslationPacksActivity;
 import org.telegram.ui.Components.RecyclerListView;
 import org.telegram.ui.Components.TranslateAlert2;
 
@@ -542,7 +543,9 @@ final class NabdhChatReadingTranslation {
             }
             RemoteModelManager.getInstance().getDownloadedModels(TranslateRemoteModel.class).addOnCompleteListener(models -> {
                 if (!current.getAsBoolean()) return;
-                if (!models.isSuccessful() || !hasModel(models.getResult(), source) || !hasModel(models.getResult(), target)) {
+                if (!models.isSuccessful()
+                        || !NabdhTranslationPacksActivity.hasInstalledModel(models.getResult(), source)
+                        || !NabdhTranslationPacksActivity.hasInstalledModel(models.getResult(), target)) {
                     callback.accept(null);
                     return;
                 }
@@ -569,11 +572,6 @@ final class NabdhChatReadingTranslation {
         } catch (RuntimeException unavailable) {
             callback.accept(null);
         }
-    }
-
-    private static boolean hasModel(Set<TranslateRemoteModel> models, String language) {
-        return TranslateLanguage.ENGLISH.equals(language) || models != null
-                && models.stream().anyMatch(model -> language.equals(model.getLanguage()));
     }
 
     private void rememberAttempt(int id, String original) {

@@ -338,12 +338,12 @@ public final class NabdhOfflineTranslationActivity extends BaseFragment {
             RemoteModelManager.getInstance().getDownloadedModels(TranslateRemoteModel.class)
                     .addOnCompleteListener(task -> {
                         if (!live(token)) return;
-                        if (!task.isSuccessful()) {
+                        if (!task.isSuccessful() || task.getResult() == null) {
                             complete(token, R.string.NabdhOfflineFailed);
                             return;
                         }
                         Set<TranslateRemoteModel> models = task.getResult();
-                        if (!hasModel(models, source) || !hasModel(models, target)) {
+                        if (!NabdhTranslationPacksActivity.hasInstalledModel(models, source) || !NabdhTranslationPacksActivity.hasInstalledModel(models, target)) {
                             complete(token, R.string.NabdhOfflineNeedModels);
                             return;
                         }
@@ -456,12 +456,6 @@ public final class NabdhOfflineTranslationActivity extends BaseFragment {
         complete(token, translation == null ? error : 0);
     }
 
-    private static boolean hasModel(Set<TranslateRemoteModel> models, String language) {
-        if (TranslateLanguage.ENGLISH.equals(language)) return true;
-        for (TranslateRemoteModel model : models) if (language.equals(model.getLanguage())) return true;
-        return false;
-    }
-
     private void translateWithInstalledModels(int token, String text) {
         try {
             running = makeTranslator();
@@ -486,7 +480,7 @@ public final class NabdhOfflineTranslationActivity extends BaseFragment {
                         if (!live(token)) return;
                         complete(token, task.isSuccessful() ? 0 : R.string.NabdhOfflineFailed);
                         if (!task.isSuccessful() || !isLastFragment()) return;
-                        if (task.getResult().isEmpty()) {
+                        if (task.getResult() == null || task.getResult().isEmpty()) {
                             status.setText(label(status.getContext(), R.string.NabdhOfflineNoModels));
                             return;
                         }

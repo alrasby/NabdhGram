@@ -164,7 +164,7 @@ public final class NabdhSettingsBackup {
         v.monet = s.getBoolean("monet_enabled");
         v.voice = s.getBoolean("voice_boost_enabled");
         if (!Arrays.asList("system-default", "readex-pro", "vazirmatn",
-                "noto-sans", "noto-sans-arabic", "tajawal", "rubik", "sans-serif", "serif").contains(v.font)
+                "noto-sans", "noto-sans-arabic", "tajawal", "rubik", "alyamama", "sans-serif", "serif").contains(v.font)
                 || (!"auto".equals(v.language) && !"ar".equals(v.language)
                 && !"en".equals(v.language))
                 || v.uiScale < 85 || v.uiScale > 115

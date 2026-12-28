@@ -96,10 +96,11 @@ replacement = """    private static final java.util.HashMap<String, Typeface> na
                                 ApplicationLoader.applicationContext, bold, italic);
                     } else if ("readex-pro".equals(family) || "vazirmatn".equals(family)
                             || "tajawal".equals(family)
-                            || "rubik".equals(family)) {
+                            || "rubik".equals(family) || "alyamama".equals(family)) {
                         String fontFile = "vazirmatn".equals(family) ? "Vazirmatn.ttf"
                                 : "tajawal".equals(family) ? "Tajawal.ttf"
-                                : "rubik".equals(family) ? "Rubik.ttf" : "ReadexPro.ttf";
+                                : "rubik".equals(family) ? "Rubik.ttf"
+                                : "alyamama".equals(family) ? "Alyamama.ttf" : "ReadexPro.ttf";
                         Typeface bundled = getTypeface("fonts/" + fontFile);
                         if (bundled != null) {
                             selected = Typeface.create(bundled,

@@ -75,7 +75,7 @@ public final class DialogCellProbe extends Instrumentation {
         }
         if (failure[0] == null) {
             String success = phase == null
-                    ? "DIALOG_CELL_PASS: 500 gesture cycles, 500 render cycles, tray dispatch, native local action transitions, localized productivity tools, all six settings destinations and card insets, settings search with Quiet Stories, Download Center back action, Smart View navigation host, detached theme/settings callbacks, encrypted Workspace, full centered title with status badge, proxy surface, APK installer intent, Translator settings and provider tap, native translation bar and photo/video captions, transfer card controls and upload windows, offline WebView and Camera2 capture"
+                    ? "DIALOG_CELL_PASS: 500 gesture cycles, 500 render cycles, tray dispatch, native local action transitions, localized productivity tools, all six settings destinations and card insets, settings search with Quiet Stories, Download Center back action, Smart View navigation host, detached theme/settings callbacks, encrypted Workspace, full centered title with status badge, proxy surface, APK installer intent, Translator settings and provider tap, native translation bar and photo/video captions, transfer card controls and upload windows, Alyamama font and ML Kit inventory, offline WebView and Camera2 capture"
                     : "THEME_RESTART_PASS: " + phase;
             result.putString("stream", "\n" + success + "\n");
             finish(Activity.RESULT_OK, result);
@@ -284,6 +284,21 @@ public final class DialogCellProbe extends Instrumentation {
         }
 
         Class<?> model = loader.loadClass("org.telegram.messenger.MessageObject");
+        android.graphics.Typeface alyamama = android.graphics.Typeface.createFromAsset(context.getAssets(), "fonts/Alyamama.ttf");
+        android.graphics.Paint arabicText = new android.graphics.Paint();
+        arabicText.setTypeface(alyamama);
+        if (!arabicText.hasGlyph("ي")) throw new AssertionError("Alyamama Arabic glyph could not render");
+
+        Class<?> packs = loader.loadClass("org.telegram.ui.Components.NabdhTranslationPacksActivity");
+        Method hasPack = packs.getMethod("hasInstalledModel", java.util.Set.class, String.class);
+        Class<?> modelBuilder = loader.loadClass("com.google.mlkit.nl.translate.TranslateRemoteModel$Builder");
+        Object arBuilder = modelBuilder.getConstructor(String.class).newInstance("ar");
+        Object arModel = modelBuilder.getMethod("build").invoke(arBuilder);
+        if (!Boolean.TRUE.equals(hasPack.invoke(null, java.util.Collections.emptySet(), "en"))
+                || Boolean.TRUE.equals(hasPack.invoke(null, java.util.Collections.emptySet(), "ar"))
+                || !Boolean.TRUE.equals(hasPack.invoke(null, java.util.Collections.singleton(arModel), "ar"))) {
+            throw new AssertionError("Offline model readiness differs from the SDK inventory");
+        }
         Class<?> reader = loader.loadClass("org.telegram.ui.NabdhChatReadingTranslation");
         Method sameLanguage = reader.getDeclaredMethod("sameLanguage", String.class, String.class);
         sameLanguage.setAccessible(true);

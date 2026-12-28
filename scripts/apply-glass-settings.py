@@ -274,12 +274,12 @@ s = s.replace(anchor, anchor + """
             }
             // Distinct options only: keep Latin, Arabic-first and serif choices.
             String[] families = {"system-default", "readex-pro", "vazirmatn", "noto-sans-arabic",
-                    "tajawal", "rubik", "noto-sans", "serif"};
+                    "tajawal", "rubik", "alyamama", "noto-sans", "serif"};
             int[] names = {R.string.NabdhFontSystemDefault, R.string.NabdhFontReadex, R.string.NabdhFontVazirmatn,
                     R.string.NabdhFontNotoSansArabic, R.string.NabdhFontTajawal,
-                    R.string.NabdhFontRubik, R.string.NabdhFontNotoSans, R.string.NabdhFontSerif};
+                    R.string.NabdhFontRubik, R.string.NabdhFontAlyamama, R.string.NabdhFontNotoSans, R.string.NabdhFontSerif};
             String[] assets = {null, "ReadexPro.ttf", "Vazirmatn.ttf", "NotoSansArabic.ttf",
-                    "Tajawal.ttf", "Rubik.ttf", "NotoSans.ttf", null};
+                    "Tajawal.ttf", "Rubik.ttf", "Alyamama.ttf", "NotoSans.ttf", null};
             android.graphics.Typeface[] fonts = new android.graphics.Typeface[families.length];
             for (int i = 0; i < families.length; i++) {
                 if (assets[i] != null) {
@@ -520,14 +520,14 @@ s = s.replace(anchor, anchor + """
 """, 1)
 
 for lang, labels in {
-    "values": ("Application font", "Readex Pro", "Sans-serif", "Serif", "Noto Sans is the default. Some Telegram screens use their own typography.", "Vazirmatn", "Noto Sans Arabic", "Tajawal", "Rubik", "Noto Sans"),
-    "values-ar": ("خط التطبيق", "Readex Pro", "Sans-serif", "Serif", "الخط الافتراضي هو Noto Sans. تستخدم بعض شاشات Telegram خطوطها الخاصة.", "Vazirmatn", "Noto Sans Arabic", "Tajawal", "Rubik", "Noto Sans"),
+    "values": ("Application font", "Readex Pro", "Sans-serif", "Serif", "Noto Sans is the default. Some Telegram screens use their own typography.", "Vazirmatn", "Noto Sans Arabic", "Tajawal", "Rubik", "Noto Sans", "Alyamama"),
+    "values-ar": ("خط التطبيق", "Readex Pro", "Sans-serif", "Serif", "الخط الافتراضي هو Noto Sans. تستخدم بعض شاشات Telegram خطوطها الخاصة.", "Vazirmatn", "Noto Sans Arabic", "Tajawal", "Rubik", "Noto Sans", "اليمامة"),
 }.items():
     res = root / "TMessagesProj/src/main/res" / lang / "nabdhgram_settings.xml"
     xml = res.read_text(encoding="utf-8")
     if xml.count("</resources>") != 1:
         raise SystemExit("Unexpected resource structure for font labels")
-    keys = ("NabdhFontTitle", "NabdhFontReadex", "NabdhFontSans", "NabdhFontSerif", "NabdhFontScope", "NabdhFontVazirmatn", "NabdhFontNotoSansArabic", "NabdhFontTajawal", "NabdhFontRubik", "NabdhFontNotoSans")
+    keys = ("NabdhFontTitle", "NabdhFontReadex", "NabdhFontSans", "NabdhFontSerif", "NabdhFontScope", "NabdhFontVazirmatn", "NabdhFontNotoSansArabic", "NabdhFontTajawal", "NabdhFontRubik", "NabdhFontNotoSans", "NabdhFontAlyamama")
     extra = "".join('    <string name="' + k + '">' + escape(v).replace("'", "\\'") + '</string>\n' for k, v in zip(keys, labels))
     extra += ('    <string name="NabdhFontSystemDefault">'
               + 'Device default font'

@@ -33,6 +33,11 @@ Review-only proposal from main `9e6d3506627ba7beb02ad0d9e09fc1dd8957c7b5`: add o
 
 - A follow-up recording shows the exit after applying Emerald Night in Saved Messages, returning to Chats, and tapping Settings. Theme rebuilds now cancel the old settings header animation, skip callbacks for cleared views, and keep pages that are visible during a pager transition. The Android probe exercises callbacks on detached settings and tab views. The phone did not provide an exception trace.
 
+- Alyamama is an opt-in Appearance font. The build fetches a single variable face and OFL license from Mestaratype at a pinned commit with verified hashes. The font participates in previews, rendering and appearance backup.
+- ML Kit pack management refreshes the inventory after downloads and deletes, retries an unavailable inventory and ignores callbacks from discarded views. Final-package checks report per-ABI native symbols matched by ELF Build ID, require the Play R8 mapping, verify the exact packaged font and check both ELF and APK ZIP alignment. A stripped library without matching metadata is reported as missing coverage. AndroidX origin must be corroborated separately from the resolved dependency artifact.
+
+- Native symbol provenance reference: all four `libdatastore_shared_counter.so` files in owner-signed APK 74279 are byte-identical to Google Maven's `androidx.datastore:datastore-core-android:1.1.7` AAR. The publisher's AAR ships these libraries stripped and contains no corresponding debug symbol files. The arm64 Build ID is `17db37bd6770ac00dd2d1d2828839fd23a7959a3`. The current Release checks verify provenance again on the actual package rather than carrying the old result forward.
+
 ## Android build reuse
 
 - The owner-signed workflow verifies emulator evidence before dispatching Release. A version-code increase directly after a tested merge can reuse that evidence if the app source and build inputs are otherwise identical. The standalone phone-debug evidence option applies only to debug invocations. Signed candidates still run clean-install and signed-upgrade smoke tests before APK upload.
