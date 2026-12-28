@@ -143,10 +143,10 @@ final class NabdhChatReadingTranslation {
 
     private void initPreferences() {
         var preferences = preferences();
-        source = LanguageDetector.hasSupport()
+        deviceProvider = onDeviceSelected();
+        source = deviceProvider || LanguageDetector.hasSupport()
                 ? NabdhTranslationSettingsActivity.storedLanguage(preferences, dialogKey("source")) : null;
         target = savedTarget(preferences);
-        deviceProvider = onDeviceSelected();
         localEngine = !chatProviderAvailable() || preferences.getBoolean(NabdhTranslationSettingsActivity.LOCAL_ENGINE, false);
         keepFormatting = preferences.getBoolean(NabdhTranslationSettingsActivity.KEEP_FORMATTING, true);
         showOriginal = preferences.getBoolean(NabdhTranslationSettingsActivity.DISPLAY_ORIGINAL, false);
@@ -352,7 +352,7 @@ final class NabdhChatReadingTranslation {
     }
 
     private void choose(boolean from) {
-        if (from && !LanguageDetector.hasSupport()) {
+        if (from && !deviceProvider && !LanguageDetector.hasSupport()) {
             message(R.string.NabdhReadDetectorUnavailable);
             return;
         }
@@ -511,15 +511,22 @@ final class NabdhChatReadingTranslation {
     }
 
     static String deviceModelLanguage(String tag) {
-        return TextUtils.isEmpty(tag) ? null : TranslateLanguage.fromLanguageTag(tag.split("[-_]", 2)[0]);
+        return TextUtils.isEmpty(tag) ? null : TranslateLanguage.fromLanguageTag(
+                tag.split("[-_]", 2)[0].toLowerCase(java.util.Locale.ROOT));
     }
 
     private static void translateDevice(String original, String from, String to, Set<String> excluded,
                                         BooleanSupplier current, BiConsumer<String, Integer> callback) {
         // Both language identification and model inference run on the device.
         String targetModel = deviceModelLanguage(to);
-        if (targetModel == null || (from != null && deviceModelLanguage(from) == null)) {
-            if (current.getAsBoolean()) callback.accept(null, R.string.NabdhTranslatorDeviceUnsupported);
+        if (!current.getAsBoolean()) return;
+        if (targetModel == null) {
+            callback.accept(null, R.string.NabdhTranslatorDeviceUnsupported);
+            return;
+        }
+        // A manually selected source does not depend on the language detector.
+        if (from != null) {
+            translateDeviceSource(original, from, targetModel, excluded, current, callback);
             return;
         }
         if (!LanguageDetector.hasSupport()) {
@@ -532,20 +539,23 @@ final class NabdhChatReadingTranslation {
                 callback.accept(null, R.string.NabdhTranslatorDeviceDetectionFailed);
                 return;
             }
-            if (sameLanguage(to, detected) || (from != null && !sameLanguage(from, detected))
-                    || excluded.stream().anyMatch(code -> sameLanguage(code, detected))) {
-                callback.accept(null, 0);
-                return;
-            }
-            String sourceModel = deviceModelLanguage(detected);
-            if (sourceModel == null) {
-                callback.accept(null, R.string.NabdhTranslatorDeviceUnsupported);
-                return;
-            }
-            translateDevicePair(original, sourceModel, targetModel, current, callback);
+            translateDeviceSource(original, detected, targetModel, excluded, current, callback);
         }), error -> AndroidUtilities.runOnUIThread(() -> {
             if (current.getAsBoolean()) callback.accept(null, R.string.NabdhTranslatorDeviceDetectionFailed);
         }));
+    }
+
+    private static void translateDeviceSource(String text, String source, String target,
+                                              Set<String> excluded, BooleanSupplier current,
+                                              BiConsumer<String, Integer> callback) {
+        String sourceModel = deviceModelLanguage(source);
+        if (sourceModel == null) {
+            callback.accept(null, R.string.NabdhTranslatorDeviceUnsupported);
+        } else if (sourceModel.equals(target) || excluded.stream().anyMatch(code -> sameLanguage(code, source))) {
+            callback.accept(null, 0);
+        } else {
+            translateDevicePair(text, sourceModel, target, current, callback);
+        }
     }
 
     private static void translateDevicePair(String text, String source, String target,

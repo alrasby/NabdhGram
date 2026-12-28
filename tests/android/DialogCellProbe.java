@@ -351,6 +351,30 @@ public final class DialogCellProbe extends Instrumentation {
             throw new AssertionError("Offline model readiness differs from the SDK inventory");
         }
         Class<?> reader = loader.loadClass("org.telegram.ui.NabdhChatReadingTranslation");
+        Method deviceLanguage = reader.getDeclaredMethod("deviceModelLanguage", String.class);
+        deviceLanguage.setAccessible(true);
+        for (String[] pair : new String[][]{{"ar", "ar-OM"}, {"ru", "RU-ru"}, {"uk", "uk_UA"}, {"be", "be-BY"}}) {
+            if (!pair[0].equals(deviceLanguage.invoke(null, pair[1]))) {
+                throw new AssertionError("ML Kit did not resolve the model for " + pair[1]);
+            }
+        }
+        if (deviceLanguage.invoke(null, "am") != null) {
+            throw new AssertionError("ML Kit incorrectly offers an Amharic translation model");
+        }
+        Method localTranslate = reader.getDeclaredMethod("translateDevice", String.class, String.class,
+                String.class, java.util.Set.class, java.util.function.BooleanSupplier.class,
+                java.util.function.BiConsumer.class);
+        localTranslate.setAccessible(true);
+        for (String source : new String[]{"ru", "uk", "be"}) {
+            Integer[] result = {null};
+            localTranslate.invoke(null, "Hello", source, "en", java.util.Collections.singleton(source),
+                    (java.util.function.BooleanSupplier) () -> true,
+                    (java.util.function.BiConsumer<String, Integer>) (translated, reason) -> result[0] = reason);
+            if (!Integer.valueOf(0).equals(result[0])) {
+                throw new AssertionError("Manual source did not bypass language detection or honor exclusions: " + source);
+            }
+        }
+        status("ML Kit Cyrillic model tags and explicit source selection passed");
         Method sameLanguage = reader.getDeclaredMethod("sameLanguage", String.class, String.class);
         sameLanguage.setAccessible(true);
         for (String invalid : new String[]{null, "_", "-", "", "und", "auto"}) {
