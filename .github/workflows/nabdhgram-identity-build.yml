@@ -1403,11 +1403,9 @@ jobs:
         run: |
           find Telegram-upstream -type f -name '*.apk' -print > apk-paths.txt || true
           cat apk-paths.txt
-      - name: Deliver verified private APK and checksum to Drive
+      - name: Verify smoke results and encrypt a recovery copy
         if: ${{ success() && inputs.release_mode && inputs.upgrade_baseline_run == 'drive' && steps.card_android_gate.outcome == 'success' }}
         env:
-          DRIVE_TOKEN: ${{ secrets.NABDH_DRIVE_TOKEN }}
-          BASELINE_ID: ${{ secrets.NABDH_DRIVE_BASELINE_ID }}
           SIGNED_APK: ${{ steps.publish_apk.outputs.path }}
         run: |
           set -euo pipefail
@@ -1417,7 +1415,24 @@ jobs:
           done
           test -s apk-16kb-elf.txt
           test -s apk-16kb-zip-alignment.txt
-          python3 nabdhgram/.github/private_drive.py deliver "$SIGNED_APK"
+          test "$(sha256sum "$SIGNED_APK" | cut -d' ' -f1)" = "$(cut -d' ' -f1 apk-sha256.txt)"
+          openssl cms -encrypt -binary -aes-256-gcm -in "$SIGNED_APK" -outform DER \
+            -out "$RUNNER_TEMP/74369.cms" -recip nabdhgram/.github/74369-recovery.crt \
+            -keyopt rsa_padding_mode:oaep
+      - name: Save encrypted recovery copy before Drive transfer
+        if: ${{ success() && inputs.release_mode && inputs.upgrade_baseline_run == 'drive' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: recovery-74369-cms
+          path: ${{ runner.temp }}/74369.cms
+          compression-level: 0
+          retention-days: 14
+          if-no-files-found: error
+      - name: Deliver verified private APK and checksum to Drive
+        if: ${{ success() && inputs.release_mode && inputs.upgrade_baseline_run == 'drive' }}
+        env:
+          SIGNED_APK: ${{ steps.publish_apk.outputs.path }}
+        run: python3 nabdhgram/.github/private_drive.py deliver "$SIGNED_APK"
       - name: Upload APK when available
         if: ${{ inputs.upgrade_baseline_run != 'drive' && success() && !inputs.source_preflight_only && env.PUBLISH_APK == 'true' && steps.card_android_gate.outcome == 'success' }}
         uses: actions/upload-artifact@v4

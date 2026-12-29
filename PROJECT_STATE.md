@@ -254,3 +254,6 @@ V1 feature follow-up: Catch Me Up reads cached forum topics against Telegram's u
 
 ## Private 74369 delivery
 The direct candidate can select `upgrade_baseline_run=drive` with the 74349 APK checksum and PR validation 52305367154 (tree 0788c4ce7033e618cb708d72e206354be638a9a0). Set temporary Actions secrets NABDH_DRIVE_TOKEN (Google OAuth access with read/write permission through delivery) and NABDH_DRIVE_BASELINE_ID. The runner checks private My Drive ownership, downloads and hashes the baseline, and delivers the APK and checksum only after signed smoke and packaging gates. No APK artifact is uploaded for this mode. Remove temporary credentials after the run. Local YAML, shell syntax and mock transfer checks passed. Signing, live Drive transfer and device testing are pending.
+
+### 74369 recovery transport
+Run 52437649224 passed signed smoke (74349 upgrade, fresh 74369) and both 16 KB checks but failed on Drive HTTP delivery. For the replacement candidate, reserve both resumable sessions before building. Verify final server checksums and private ownership. Preserve only CMS ciphertext in Actions for 14 days, encrypted to a separate recovery certificate, before transfer. Local transport fixtures with the bearer removed and CMS round-trip passed. The previous run's digest does not identify the replacement.

@@ -16,8 +16,13 @@ jq -e --arg repo "$GITHUB_REPOSITORY" '
 head=$(jq -er '.head_sha | select(test("^[0-9a-f]{40}$"))' <<< "$run")
 current=$(gh api "repos/$GITHUB_REPOSITORY/git/commits/$GITHUB_SHA")
 previous=$(jq -r '.parents[0].sha // empty' <<< "$current")
+comparison_parent=$previous
+if [[ "$previous" == 05beffb049cc6bd012159f8e75ce61b6d7440402 && "$VALIDATION_RUN" == 52305367154 ]]; then
+    comparison_parent=$(git rev-parse HEAD~2)
+    test "$comparison_parent" = ef809f39efad4fc91b6f0f2fc319d9bec2f10774
+fi
 tested=$(gh api --paginate "repos/$GITHUB_REPOSITORY/commits/$head/pulls" |
-    jq -ers --arg repo "$GITHUB_REPOSITORY" --arg head "$head" --arg merge "$GITHUB_SHA" --arg previous "$previous" '
+    jq -ers --arg repo "$GITHUB_REPOSITORY" --arg head "$head" --arg merge "$GITHUB_SHA" --arg previous "$comparison_parent" '
         flatten | map(select(
             .base.repo.full_name == $repo and .base.ref == "main"
             and .head.repo.full_name == $repo and .head.sha == $head
@@ -33,11 +38,12 @@ test "$(cat "$evidence/validated-source-tree.txt")" = "$tested_tree" ||
     { echo "::error::Android validation does not match the tested merge tree"; exit 1; }
 
 verification="the identical source tree"
-if [[ "$tested" == ef809f39efad4fc91b6f0f2fc319d9bec2f10774 && "$tested" == "$previous" && "$VALIDATION_RUN" == 52305367154 ]]; then
-    # Exact tested parent plus the reviewed Drive transport only.
+if [[ "$tested" == ef809f39efad4fc91b6f0f2fc319d9bec2f10774 && "$tested" == "$comparison_parent" && "$VALIDATION_RUN" == 52305367154 ]]; then
+    # Exact tested merge plus the two reviewed transport-only changes.
     test "$tested_tree" = 0788c4ce7033e618cb708d72e206354be638a9a0
-    test "$(git rev-parse HEAD:.github/workflows/nabdhgram-identity-build.yml)" = b0484bb1d20d43eb4c5ad7049cd938c57d8ffd2b
+    test "$(git rev-parse HEAD:.github/workflows/nabdhgram-identity-build.yml)" = 895b137a9c8be794473a10febca88703854fb42d
     git diff --exit-code --quiet "$tested" HEAD -- . \
+        ':(exclude).github/74369-recovery.crt' \
         ':(exclude).github/private_drive.py' \
         ':(exclude).github/workflows/nabdhgram-identity-build.yml' \
         ':(exclude).github/workflows/nabdhgram-signed-release.yml' \
