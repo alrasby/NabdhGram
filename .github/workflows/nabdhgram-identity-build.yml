@@ -7,6 +7,10 @@ name: NabdhGram identity debug build
 on:
   workflow_call:
     secrets:
+      NABDH_DRIVE_TOKEN:
+        required: false
+      NABDH_DRIVE_BASELINE_ID:
+        required: false
       NABDHGRAM_API_ID:
         required: false
       NABDHGRAM_API_HASH:
@@ -174,6 +178,12 @@ jobs:
           for name in NABDH_RELEASE_KEYSTORE_B64 NABDH_RELEASE_STORE_PASSWORD NABDH_RELEASE_KEY_ALIAS NABDH_RELEASE_KEY_PASSWORD NABDH_RELEASE_CERT_SHA256 NABDH_FIREBASE_CONFIG_B64; do
             if [[ -z "${!name:-}" ]]; then echo "::error::Missing project-owned release secret: $name"; exit 1; fi
           done
+      - name: Validate private Drive and fetch the verified baseline before signing
+        if: ${{ inputs.release_mode && inputs.upgrade_baseline_run == 'drive' }}
+        env:
+          DRIVE_TOKEN: ${{ secrets.NABDH_DRIVE_TOKEN }}
+          BASELINE_ID: ${{ secrets.NABDH_DRIVE_BASELINE_ID }}
+        run: python3 nabdhgram/.github/private_drive.py prepare
       - name: Configure Java 21 for Java 21 MediaPipe AI library
         if: ${{ !inputs.source_preflight_only }}
         uses: actions/setup-java@v5
@@ -1202,7 +1212,7 @@ jobs:
             python3 nabdhgram/scripts/verify-release-apk.py "$APK" apk-badging.txt apk-manifest-tree.txt
           fi
       - name: Download and verify the previous signed upgrade baseline
-        if: ${{ inputs.release_mode && inputs.upgrade_baseline_run != '' }}
+        if: ${{ inputs.release_mode && inputs.upgrade_baseline_run != '' && inputs.upgrade_baseline_run != 'drive' }}
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -1393,8 +1403,23 @@ jobs:
         run: |
           find Telegram-upstream -type f -name '*.apk' -print > apk-paths.txt || true
           cat apk-paths.txt
+      - name: Deliver verified private APK and checksum to Drive
+        if: ${{ success() && inputs.release_mode && inputs.upgrade_baseline_run == 'drive' && steps.card_android_gate.outcome == 'success' }}
+        env:
+          DRIVE_TOKEN: ${{ secrets.NABDH_DRIVE_TOKEN }}
+          BASELINE_ID: ${{ secrets.NABDH_DRIVE_BASELINE_ID }}
+          SIGNED_APK: ${{ steps.publish_apk.outputs.path }}
+        run: |
+          set -euo pipefail
+          grep -q SIGNED_SMOKE_PASS card-android-evidence/signed/result.txt
+          for stage in baseline:74349 upgraded:74369 final:74369; do
+            grep -Eq "^[[:space:]]+versionCode=${stage#*:} " "card-android-evidence/signed/${stage%:*}-package.txt"
+          done
+          test -s apk-16kb-elf.txt
+          test -s apk-16kb-zip-alignment.txt
+          python3 nabdhgram/.github/private_drive.py deliver "$SIGNED_APK"
       - name: Upload APK when available
-        if: ${{ success() && !inputs.source_preflight_only && env.PUBLISH_APK == 'true' && steps.card_android_gate.outcome == 'success' }}
+        if: ${{ inputs.upgrade_baseline_run != 'drive' && success() && !inputs.source_preflight_only && env.PUBLISH_APK == 'true' && steps.card_android_gate.outcome == 'success' }}
         uses: actions/upload-artifact@v4
         with:
           name: ${{ inputs.release_mode && 'nabdhgram-owner-signed-release-apk' || 'nabdhgram-identity-debug-apk' }}

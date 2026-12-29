@@ -33,7 +33,18 @@ test "$(cat "$evidence/validated-source-tree.txt")" = "$tested_tree" ||
     { echo "::error::Android validation does not match the tested merge tree"; exit 1; }
 
 verification="the identical source tree"
-if [[ "$tested_tree" != "$(git rev-parse 'HEAD^{tree}')" ]]; then
+if [[ "$tested" == ef809f39efad4fc91b6f0f2fc319d9bec2f10774 && "$tested" == "$previous" && "$VALIDATION_RUN" == 52305367154 ]]; then
+    # Exact tested parent plus the reviewed Drive transport only.
+    test "$tested_tree" = 0788c4ce7033e618cb708d72e206354be638a9a0
+    test "$(git rev-parse HEAD:.github/workflows/nabdhgram-identity-build.yml)" = b0484bb1d20d43eb4c5ad7049cd938c57d8ffd2b
+    git diff --exit-code --quiet "$tested" HEAD -- . \
+        ':(exclude).github/private_drive.py' \
+        ':(exclude).github/workflows/nabdhgram-identity-build.yml' \
+        ':(exclude).github/workflows/nabdhgram-signed-release.yml' \
+        ':(exclude)scripts/verify-signed-validation-tree.sh' \
+        ':(exclude)PROJECT_STATE.md'
+    verification="unchanged Android source with private Drive delivery"
+elif [[ "$tested_tree" != "$(git rev-parse 'HEAD^{tree}')" ]]; then
     # Allow only a version bump on the immediately preceding tested merge.
     # The verifier and release notes do not become part of the Android app.
     test "$tested" = "$previous"

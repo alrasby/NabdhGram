@@ -30,7 +30,7 @@ on:
         type: string
         default: ''
       upgrade_baseline_run:
-        description: 'Actions run containing the previously verified signed APK'
+        description: 'Use drive for private 74349 upgrade, otherwise a previous Actions run ID'
         type: string
         default: ''
       upgrade_baseline_sha256:
@@ -70,9 +70,14 @@ jobs:
             [[ "$GITHUB_REF" == refs/heads/main && "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ && "$EXPECTED_SHA" == "$GITHUB_SHA" ]] ||
               { echo "::error::Approved revision is no longer main; request again"; exit 1; }
           fi
+          if [[ "$UPGRADE_BASELINE_RUN" == drive ]]; then
+            [[ "$CANDIDATE_ONLY" == true && "$VALIDATION_RUN" == 52305367154 &&
+               "$UPGRADE_BASELINE_SHA" == 0d075f8d2ca821129693a7dfec185e22d49a7be7b1b1c89013904afba256af8b &&
+               "$GITHUB_RUN_ATTEMPT" == 1 && "$GITHUB_ACTOR" == "$GITHUB_REPOSITORY_OWNER" ]]
+          fi
           if [[ "$CANDIDATE_ONLY" == true ]]; then
             [[ "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ && "$PLAY_REVIEW_DEMO" != true &&
-               "$UPGRADE_BASELINE_RUN" =~ ^[0-9]+$ && "$UPGRADE_BASELINE_SHA" =~ ^[a-f0-9]{64}$ ]] ||
+               ("$UPGRADE_BASELINE_RUN" =~ ^[0-9]+$ || "$UPGRADE_BASELINE_RUN" == drive) && "$UPGRADE_BASELINE_SHA" =~ ^[a-f0-9]{64}$ ]] ||
               { echo "::error::Phone candidates require an exact main revision and a verified upgrade baseline"; exit 1; }
             echo "Signed device-test candidate only — real-device upgrade/visual acceptance pending; not approved for public distribution." >> "$GITHUB_STEP_SUMMARY"
           else
@@ -88,6 +93,8 @@ jobs:
           fi
       - uses: actions/checkout@v4
         if: ${{ inputs.android_validation_run != '' }}
+        with:
+          fetch-depth: 2
       - name: Verify successful Android validation of the identical tree
         if: ${{ inputs.android_validation_run != '' }}
         shell: bash
