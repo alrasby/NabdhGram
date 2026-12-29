@@ -1,0 +1,26 @@
+name: Check private release access
+on:
+  push:
+    branches: [check/drive-access-74369]
+permissions:
+  contents: read
+jobs:
+  access:
+    if: github.actor == github.repository_owner
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check Drive configuration without printing values
+        env:
+          HAS_TOKEN: ${{ secrets.NABDH_DRIVE_TOKEN != '' }}
+          HAS_BASELINE: ${{ secrets.NABDH_DRIVE_BASELINE_ID != '' }}
+        run: |
+          test "$HAS_TOKEN" = true && test "$HAS_BASELINE" = true
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify private baseline and upload access
+        env:
+          DRIVE_TOKEN: ${{ secrets.NABDH_DRIVE_TOKEN }}
+          BASELINE_ID: ${{ secrets.NABDH_DRIVE_BASELINE_ID }}
+        run: python3 .github/private_drive.py prepare
