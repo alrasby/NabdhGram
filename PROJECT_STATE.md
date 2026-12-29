@@ -257,3 +257,6 @@ The direct candidate can select `upgrade_baseline_run=drive` with the 74349 APK 
 
 ### 74369 recovery transport
 Run 52437649224 passed signed smoke (74349 upgrade, fresh 74369) and both 16 KB checks but failed on Drive HTTP delivery. For the replacement candidate, reserve both resumable sessions before building. Verify final server checksums and private ownership. Preserve only CMS ciphertext in Actions for 14 days, encrypted to a separate recovery certificate, before transfer. Local transport fixtures with the bearer removed and CMS round-trip passed. The previous run's digest does not identify the replacement.
+
+### Private upgrade baseline 74369
+Verified run 52447264777, main 8d70eb816167c22e4b51095c2fcb64c97a863fd9. The private Drive APK matched the run checksum. Signed clean installation, upgrade from 74349 and ELF/ZIP checks passed on the prior run. Baseline and certificate are pinned in .github/drive-baseline.json and archived on release-checksums at bbd2907. Direct candidates use a dedicated drive.file OAuth client, reserve sessions, and preserve a per-version checksum and provenance record. One-time operator consent and the live connection check are pending. See [.github/DRIVE-SETUP.md](.github/DRIVE-SETUP.md). No new app build or key change.

@@ -1,0 +1,8 @@
+{
+  "package": "net.nabdhserv.nabdhgram",
+  "apk": "nabdhgram-release-v74369-13.4.6.apk",
+  "sha256": "c1721bd7901c745866ad9d2875dafd747909f4508486cbead3d7500a093badc5",
+  "certificate_sha256": "c5684f539f2f673c8a6ebc5b857a90c3dff5252a78a8939967431eb3882cf457",
+  "commit": "8d70eb816167c22e4b51095c2fcb64c97a863fd9",
+  "run": "52447264777"
+}

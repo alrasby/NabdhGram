@@ -30,11 +30,11 @@ on:
         type: string
         default: ''
       upgrade_baseline_run:
-        description: 'Use drive for private 74349 upgrade, otherwise a previous Actions run ID'
+        description: 'Private phone candidates use drive and the pinned baseline by default'
         type: string
         default: ''
       upgrade_baseline_sha256:
-        description: 'SHA-256 of the previous APK, not the artifact ZIP'
+        description: 'Leave blank for pinned Drive baseline, otherwise provide the previous APK SHA-256'
         type: string
         default: ''
 
@@ -61,7 +61,7 @@ jobs:
           CANDIDATE_ONLY: ${{ inputs.candidate_only }}
           PLAY_REVIEW_DEMO: ${{ inputs.play_review_demo }}
           REVIEW_SANDBOX_URL: ${{ inputs.play_review_sandbox_url }}
-          UPGRADE_BASELINE_RUN: ${{ inputs.upgrade_baseline_run }}
+          UPGRADE_BASELINE_RUN: ${{ inputs.upgrade_baseline_run || (inputs.candidate_only && 'drive') || '' }}
           UPGRADE_BASELINE_SHA: ${{ inputs.upgrade_baseline_sha256 }}
           VALIDATION_RUN: ${{ inputs.android_validation_run }}
         run: |
@@ -71,14 +71,13 @@ jobs:
               { echo "::error::Approved revision is no longer main; request again"; exit 1; }
           fi
           if [[ "$UPGRADE_BASELINE_RUN" == drive ]]; then
-            [[ "$CANDIDATE_ONLY" == true && "$VALIDATION_RUN" == 52305367154 &&
-               "$UPGRADE_BASELINE_SHA" == 0d075f8d2ca821129693a7dfec185e22d49a7be7b1b1c89013904afba256af8b &&
+            [[ "$CANDIDATE_ONLY" == true && "$VALIDATION_RUN" =~ ^[0-9]+$ &&
                "$GITHUB_RUN_ATTEMPT" == 1 && "$GITHUB_ACTOR" == "$GITHUB_REPOSITORY_OWNER" ]]
           fi
           if [[ "$CANDIDATE_ONLY" == true ]]; then
             [[ "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ && "$PLAY_REVIEW_DEMO" != true &&
-               ("$UPGRADE_BASELINE_RUN" =~ ^[0-9]+$ || "$UPGRADE_BASELINE_RUN" == drive) && "$UPGRADE_BASELINE_SHA" =~ ^[a-f0-9]{64}$ ]] ||
-              { echo "::error::Phone candidates require an exact main revision and a verified upgrade baseline"; exit 1; }
+               "$UPGRADE_BASELINE_RUN" == drive ]] ||
+              { echo "::error::Phone candidates require pinned private Drive delivery"; exit 1; }
             echo "Signed device-test candidate only — real-device upgrade/visual acceptance pending; not approved for public distribution." >> "$GITHUB_STEP_SUMMARY"
           else
             echo "Owner-signed artifacts — verify real-device QA before distribution." >> "$GITHUB_STEP_SUMMARY"
@@ -122,6 +121,6 @@ jobs:
       play_review_demo: ${{ inputs.play_review_demo }}
       play_review_sandbox_url: ${{ inputs.play_review_sandbox_url }}
       publish_artifacts: true
-      upgrade_baseline_run: ${{ inputs.upgrade_baseline_run }}
+      upgrade_baseline_run: ${{ inputs.upgrade_baseline_run || (inputs.candidate_only && 'drive') || '' }}
       upgrade_baseline_sha256: ${{ inputs.upgrade_baseline_sha256 }}
     secrets: inherit

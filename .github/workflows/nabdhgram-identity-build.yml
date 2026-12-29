@@ -7,9 +7,7 @@ name: NabdhGram identity debug build
 on:
   workflow_call:
     secrets:
-      NABDH_DRIVE_TOKEN:
-        required: false
-      NABDH_DRIVE_BASELINE_ID:
+      NABDH_DRIVE_OAUTH:
         required: false
       NABDHGRAM_API_ID:
         required: false
@@ -181,8 +179,8 @@ jobs:
       - name: Validate private Drive and fetch the verified baseline before signing
         if: ${{ inputs.release_mode && inputs.upgrade_baseline_run == 'drive' }}
         env:
-          DRIVE_TOKEN: ${{ secrets.NABDH_DRIVE_TOKEN }}
-          BASELINE_ID: ${{ secrets.NABDH_DRIVE_BASELINE_ID }}
+          NABDH_DRIVE_OAUTH: ${{ secrets.NABDH_DRIVE_OAUTH }}
+          BASELINE_SHA: ${{ inputs.upgrade_baseline_sha256 }}
         run: python3 nabdhgram/.github/private_drive.py prepare
       - name: Configure Java 21 for Java 21 MediaPipe AI library
         if: ${{ !inputs.source_preflight_only }}
@@ -961,6 +959,11 @@ jobs:
             grep -Fq "ndk.debugSymbolLevel = 'SYMBOL_TABLE'" "Telegram-upstream/$file"
           done
 
+      - name: Verify upgrade baseline and original certificate before compilation
+        if: ${{ inputs.release_mode && inputs.upgrade_baseline_run == 'drive' }}
+        env:
+          NABDH_RELEASE_CERT_SHA256: ${{ secrets.NABDH_RELEASE_CERT_SHA256 }}
+        run: python3 nabdhgram/.github/private_drive.py baseline
       - name: Validate final APK manifest merge before expensive compilation
         if: ${{ !inputs.source_preflight_only }}
         working-directory: Telegram-upstream
@@ -1410,21 +1413,19 @@ jobs:
         run: |
           set -euo pipefail
           grep -q SIGNED_SMOKE_PASS card-android-evidence/signed/result.txt
-          for stage in baseline:74349 upgraded:74369 final:74369; do
-            grep -Eq "^[[:space:]]+versionCode=${stage#*:} " "card-android-evidence/signed/${stage%:*}-package.txt"
-          done
+          python3 nabdhgram/.github/private_drive.py verify "$SIGNED_APK"
           test -s apk-16kb-elf.txt
           test -s apk-16kb-zip-alignment.txt
           test "$(sha256sum "$SIGNED_APK" | cut -d' ' -f1)" = "$(cut -d' ' -f1 apk-sha256.txt)"
           openssl cms -encrypt -binary -aes-256-gcm -in "$SIGNED_APK" -outform DER \
-            -out "$RUNNER_TEMP/74369.cms" -recip nabdhgram/.github/74369-recovery.crt \
+            -out "$RUNNER_TEMP/signed-release.cms" -recip nabdhgram/.github/74369-recovery.crt \
             -keyopt rsa_padding_mode:oaep
       - name: Save encrypted recovery copy before Drive transfer
         if: ${{ success() && inputs.release_mode && inputs.upgrade_baseline_run == 'drive' }}
         uses: actions/upload-artifact@v4
         with:
-          name: recovery-74369-cms
-          path: ${{ runner.temp }}/74369.cms
+          name: recovery-${{ github.run_id }}-cms
+          path: ${{ runner.temp }}/signed-release.cms
           compression-level: 0
           retention-days: 14
           if-no-files-found: error

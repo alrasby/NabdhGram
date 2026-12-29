@@ -1,0 +1,17 @@
+name: Verify private Drive connection
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/main' && github.actor == github.repository_owner
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Refresh restricted token and verify the private signed baseline
+        env:
+          NABDH_DRIVE_OAUTH: ${{ secrets.NABDH_DRIVE_OAUTH }}
+        run: python3 .github/private_drive.py check
