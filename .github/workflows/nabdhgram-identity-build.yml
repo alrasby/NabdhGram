@@ -176,6 +176,7 @@ jobs:
           for name in NABDH_RELEASE_KEYSTORE_B64 NABDH_RELEASE_STORE_PASSWORD NABDH_RELEASE_KEY_ALIAS NABDH_RELEASE_KEY_PASSWORD NABDH_RELEASE_CERT_SHA256 NABDH_FIREBASE_CONFIG_B64; do
             if [[ -z "${!name:-}" ]]; then echo "::error::Missing project-owned release secret: $name"; exit 1; fi
           done
+          java nabdhgram/.github/VerifyReleaseKey.java
       - name: Validate private Drive and fetch the verified baseline before signing
         if: ${{ inputs.release_mode && inputs.upgrade_baseline_run == 'drive' }}
         env:

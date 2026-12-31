@@ -1,5 +1,10 @@
 # Project state — 2026-11-30
 
+## Signing continuity — 74369
+
+- Every Release must pass .github/VerifyReleaseKey.java before compilation. The certificate pin comes from release-checksums/74369.json (run 52447264777) and stays fixed across baseline upgrades. APK and AAB verification still checks the validated digest after compilation.
+- For an independent check, the owner can dispatch verify-release-key.yml on main. It verifies an in-memory random challenge without Gradle, exports or changes to secrets.
+
 ## NREE phase 3 — proposed tooling checkpoint (2026-12-22)
 
 Review-only proposal from main `9e6d3506627ba7beb02ad0d9e09fc1dd8957c7b5`: add offline measurement script, its tests, exact-attempt evidence and policy; see [NREE phase 3](.github/NREE-phase3.md). Existing identity debug main-push job consumed 679s by exact attempt-1 Jobs API; scoped to this debug run only. Earlier PR identity, overlay, foundation and retrieval checks are distinct gates and not a duration comparison. Local tooling: 20 tests passed, included records validated. No app/source release, workflow or signature changes; no new build. Next: naturally occurring matched runs and owner review before merge. Existing product acceptance status below is unchanged.

@@ -1,0 +1,23 @@
+name: Verify release signing identity (74369)
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.repository == 'alrasby/NabdhGram' && github.ref == 'refs/heads/main' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/VerifyReleaseKey.java
+          sparse-checkout-cone-mode: false
+      - name: Verify certificate and in-memory private key proof
+        env:
+          NABDH_RELEASE_KEYSTORE_B64: ${{ secrets.NABDH_RELEASE_KEYSTORE_B64 }}
+          NABDH_RELEASE_STORE_PASSWORD: ${{ secrets.NABDH_RELEASE_STORE_PASSWORD }}
+          NABDH_RELEASE_KEY_ALIAS: ${{ secrets.NABDH_RELEASE_KEY_ALIAS }}
+          NABDH_RELEASE_KEY_PASSWORD: ${{ secrets.NABDH_RELEASE_KEY_PASSWORD }}
+          NABDH_RELEASE_CERT_SHA256: ${{ secrets.NABDH_RELEASE_CERT_SHA256 }}
+        run: java .github/VerifyReleaseKey.java
