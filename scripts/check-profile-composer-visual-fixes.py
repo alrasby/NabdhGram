@@ -28,11 +28,12 @@ check(about.count("rippleBackground = new android.graphics.drawable.RippleDrawab
       "profile biography ripple mask is not inset to rounded Glass card")
 check("if (container.getBackground() != null)" in about
       and "container.setBackground(rippleBackground);" in about
-      and "fadePaint.setXfermode(DST_OUT);" in about,
+      and "bottomShadow.setBackground(shadowDrawable);" in about
+      and "bottomShadow.setAlpha((float) Math.pow(1f - expandT, 2f));" in about,
       "profile link/expansion/shadow original behavior is not preserved")
-check(profile.count(".setRoundRadius(") >= 3
-      and profile.count("NabdhGlassRowDecoration.isGlassCard(view)") >= 6
-      and profile.count("NabdhGlassRowDecoration.newProfileScrim()") == 3,
+check(profile.count(".setRoundRadius(") >= 4
+      and profile.count("NabdhGlassRowDecoration.isGlassCard(view)") >= 8
+      and profile.count("NabdhGlassRowDecoration.newProfileScrim()") == 4,
       "profile long-press menu clone not clipped to the Glass card")
 
 check("messageEditText.setBackgroundDrawable(null);" in composer

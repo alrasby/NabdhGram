@@ -24,6 +24,8 @@ import org.telegram.messenger.TranslateController;
 import org.telegram.messenger.UserConfig;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.TLGen_messages_TranslatedText;
+import org.telegram.tlgen.TLMethod_messages_translateText;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.Components.ChatActivityEnterView;
 import org.telegram.ui.Components.EditTextBoldCursor;
@@ -105,7 +107,7 @@ final class NabdhDraftTools {
     private static void request(ChatActivity chat, ChatActivityEnterView editor, String original,
                                 TLRPC.TL_textWithEntities source, int account, String target) {
         if (!sameDraft(chat, editor, original)) return;
-        TLRPC.TL_messages_translateText request = new TLRPC.TL_messages_translateText();
+        TLMethod_messages_translateText request = new TLMethod_messages_translateText();
         request.flags |= 2;
         request.text.add(source);
         request.to_lang = TranslateController.normalizeLanguage(target);
@@ -117,7 +119,7 @@ final class NabdhDraftTools {
             if (!progress.isShowing()) return;
             progress.dismiss();
             if (!sameDraft(chat, editor, original)) return;
-            if (response instanceof TLRPC.TL_messages_translateResult result && !result.result.isEmpty()
+            if (response instanceof TLGen_messages_TranslatedText result && !result.result.isEmpty()
                     && result.result.get(0) != null && !TextUtils.isEmpty(result.result.get(0).text)) {
                 TLRPC.TL_textWithEntities translated = result.result.get(0);
                 preview(chat, editor, original, translated, target);

@@ -24,26 +24,26 @@ if notification.count(old_event) != 1:
 notification = notification.replace(old_event, new_event, 1)
 
 anchor = """                KeepAliveJob.finishJob();
-                Utilities.stageQueue.postRunnable(() -> AccountInstance.getInstance(currentAccount).getMessagesController().processUpdates((TLRPC.Updates) message, false));"""
+                Utilities.stageQueue.postRunnable(() -> AccountInstance.getInstance(currentAccount).getMessagesController().processUpdates((TLGen_Updates) message, false));"""
 replacement = """                KeepAliveJob.finishJob();
                 // Before login, the server signals QR approval with
                 // updateLoginToken. Do not depend on an authenticated
                 // MessagesController to deliver this special update.
                 // Observe both the short-update and normal-update envelopes.
                 boolean nabdhQrApproval = false;
-                if (message instanceof TLRPC.TL_updateShort) {
-                    nabdhQrApproval = ((TLRPC.TL_updateShort) message).update
-                            instanceof org.telegram.tgnet.tl.TL_update.TL_updateLoginToken;
-                } else if (message instanceof TLRPC.TL_updates) {
-                    for (TLRPC.Update update : ((TLRPC.TL_updates) message).updates) {
-                        if (update instanceof org.telegram.tgnet.tl.TL_update.TL_updateLoginToken) {
+                if (message instanceof TLGen_Updates_updateShort) {
+                    nabdhQrApproval = ((TLGen_Updates_updateShort) message).update
+                            instanceof TLGen_Update_updateLoginToken;
+                } else if (message instanceof TLGen_Updates_updates) {
+                    for (TLGen_Update update : ((TLGen_Updates_updates) message).updates) {
+                        if (update instanceof TLGen_Update_updateLoginToken) {
                             nabdhQrApproval = true;
                             break;
                         }
                     }
-                } else if (message instanceof TLRPC.TL_updatesCombined) {
-                    for (TLRPC.Update update : ((TLRPC.TL_updatesCombined) message).updates) {
-                        if (update instanceof org.telegram.tgnet.tl.TL_update.TL_updateLoginToken) {
+                } else if (message instanceof TLGen_Updates_updatesCombined) {
+                    for (TLGen_Update update : ((TLGen_Updates_updatesCombined) message).updates) {
+                        if (update instanceof TLGen_Update_updateLoginToken) {
                             nabdhQrApproval = true;
                             break;
                         }
@@ -53,7 +53,7 @@ replacement = """                KeepAliveJob.finishJob();
                     AndroidUtilities.runOnUIThread(() -> NotificationCenter.getInstance(currentAccount)
                             .postNotificationName(NotificationCenter.nabdhQrTokenAccepted));
                 }
-                Utilities.stageQueue.postRunnable(() -> AccountInstance.getInstance(currentAccount).getMessagesController().processUpdates((TLRPC.Updates) message, false));"""
+                Utilities.stageQueue.postRunnable(() -> AccountInstance.getInstance(currentAccount).getMessagesController().processUpdates((TLGen_Updates) message, false));"""
 if connection.count(anchor) != 1:
     raise SystemExit("Telegram incoming update processing anchor changed")
 connection = connection.replace(anchor, replacement, 1)

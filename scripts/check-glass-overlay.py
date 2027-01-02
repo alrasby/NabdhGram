@@ -458,7 +458,7 @@ checks = {
         token in dialogs for token in (
             "if (dialog.isFolder) continue;",
             "if (position == firstPinned) return 1;", 
-            "!((TLRPC.Dialog) item).isFolder", 
+            "!((TLGen_Dialog) item).isFolder",
         )
     ),
     "archive/pinned separation retains original adapter indices":
@@ -590,7 +590,7 @@ checks = {
         "pinnedGroupPaint" not in dialogs and "onDrawOver(Canvas" not in dialogs,
     "archive row excluded without extra section":
         "if (dialog.isFolder) continue;" in dialogs
-        and "((TLRPC.Dialog) row).isFolder) return 0;" in dialogs,
+        and "((TLGen_Dialog) row).isFolder) return 0;" in dialogs,
     "decoration not adapter mutation": "new RecyclerView.ItemDecoration()" in dialogs
         and "itemInternals.add(regularFirst" not in dialogs,
     "main chats only": "viewPage.dialogsType == DIALOGS_TYPE_DEFAULT && folderId == 0 && communityId == 0" in dialogs,
@@ -703,12 +703,12 @@ checks["Account root is opaque with adapter-owned rounded cards"] = (
 # Telegram masks the collapsed text with DST_OUT. Keep that fade on Glass
 # and scope the custom ripple to profile biographies.
 about = (ui / "Cells/AboutLinkCell.java").read_text(encoding="utf-8")
-checks["Profile bio keeps its native text fade and rounded Glass ripple"] = (
+checks["Profile bio keeps its native shadow and rounded Glass ripple"] = (
     "public void nabdhApplyProfileGlassRipple()" in about
     and "aboutLinkCell.nabdhApplyProfileGlassRipple();" in profile
-    and "final float bottomAlpha = shouldExpand ? bottomShadow.getAlpha() : 0f;" in about
-    and "fadePaint.setXfermode(DST_OUT);" in about
-    and "bottomShadow.draw(canvas);" not in about
+    and "viewAlpha = bottomShadow.getAlpha();" in about
+    and "bottomShadow.setAlpha((float) Math.pow(1f - expandT, 2f));" in about
+    and "bottomShadow.draw(canvas);" in about
 )
 checks["Android 12 night and day startup styles share approved icon"] = all(
     '<item name="android:windowSplashScreenAnimatedIcon">@drawable/nabdhgram_launcher_foreground</item>' in

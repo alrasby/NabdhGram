@@ -21,7 +21,8 @@ import org.telegram.messenger.ChatObject;
 import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.UserConfig;
-import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.TLGen_Chat;
+import org.telegram.tlgen.TLGen_Dialog;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -100,13 +101,13 @@ public final class NabdhChannelFeedActivity extends Activity {
         MessagesController controller = MessagesController.getInstance(account);
         if (controller == null || controller.dialogs_dict == null) return posts;
         for (int i = 0; i < controller.dialogs_dict.size(); i++) {
-            TLRPC.Dialog dialog = controller.dialogs_dict.valueAt(i);
+            TLGen_Dialog dialog = controller.dialogs_dict.valueAt(i);
             if (dialog == null || dialog.id >= 0) continue;
             // An opt-in locked channel must not leak cached post text through
             // this independent feed, even when its ChatActivity PIN gate works.
             if (org.telegram.ui.Components.NabdhChatLock.isLocked(
                     getApplicationContext(), account, dialog.id)) continue;
-            TLRPC.Chat chat = controller.getChat(-dialog.id);
+            TLGen_Chat chat = controller.getChat(-dialog.id);
             if (chat == null || !ChatObject.isChannel(chat) || chat.megagroup) continue;
             ArrayList<MessageObject> messages = controller.dialogMessage.get(dialog.id);
             if (messages == null || messages.isEmpty()) continue;

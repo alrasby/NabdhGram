@@ -7,8 +7,11 @@ import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.R;
 import org.telegram.messenger.Utilities;
 import org.telegram.tgnet.ConnectionsManager;
-import org.telegram.tgnet.TLRPC;
-import org.telegram.tgnet.tl.TL_stories;
+import org.telegram.tlgen.TLGen_Update;
+import org.telegram.tlgen.TLGen_Updates;
+import org.telegram.tlgen.TLGen_StoriesStealthMode;
+import org.telegram.tlgen.TLGen_Update_updateStoriesStealthMode;
+import org.telegram.tlgen.TLMethod_stories_activateStealthMode;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.NabdhStrings;
@@ -57,15 +60,15 @@ public final class NabdhVisibilityPrivacy {
                 if (fragment.getCurrentAccount() != account || fragment.getUserConfig().getClientUserId() != userId
                         || !fragment.getUserConfig().isPremium()
                         || !canActivate(messages.getStoriesController().getStealthMode(), connection.getCurrentTime())) return;
-                TL_stories.TL_stories_activateStealthMode request = new TL_stories.TL_stories_activateStealthMode();
+                TLMethod_stories_activateStealthMode request = new TLMethod_stories_activateStealthMode();
                 request.past = true;
                 request.future = true;
                 connection.sendRequest(request, (response, error) -> {
-                    TLRPC.Updates updates = response instanceof TLRPC.Updates result ? result : null;
+                    TLGen_Updates updates = response instanceof TLGen_Updates result ? result : null;
                     boolean confirmed = false;
                     if (updates != null) {
-                        for (TLRPC.Update update : updates.updates) {
-                            if (update instanceof TL_stories.TL_updateStoriesStealthMode stealth
+                        for (TLGen_Update update : updates.updates) {
+                            if (update instanceof TLGen_Update_updateStoriesStealthMode stealth
                                     && stealth.stealth_mode != null) {
                                 confirmed = true;
                                 break;
@@ -105,7 +108,7 @@ public final class NabdhVisibilityPrivacy {
             public void run() {
                 if (!dialog.isShowing() || fragment.getCurrentAccount() != account
                         || fragment.getUserConfig().getClientUserId() != userId) return;
-                TL_stories.TL_storiesStealthMode state = messages.getStoriesController().getStealthMode();
+                TLGen_StoriesStealthMode state = messages.getStoriesController().getStealthMode();
                 int now = connection.getCurrentTime();
                 String warning = NabdhStrings.get(activity, R.string.NabdhVisibilityStoryWarning);
                 if (!fragment.getUserConfig().isPremium()) {
@@ -133,7 +136,7 @@ public final class NabdhVisibilityPrivacy {
                 .create());
     }
 
-    private static boolean canActivate(TL_stories.TL_storiesStealthMode state, int now) {
+    private static boolean canActivate(TLGen_StoriesStealthMode state, int now) {
         return state == null || (state.active_until_date <= now && state.cooldown_until_date <= now);
     }
 

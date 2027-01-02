@@ -59,7 +59,7 @@ hybrid = "    private final static int map_list_menu_hybrid = 4;"
 replace(location, hybrid, hybrid + "\n    private static final int NABDH_OPEN_MAP = 11050;")
 action = "                } else if (id == open_in) {"
 replace(location, action, """                } else if (id == NABDH_OPEN_MAP && nabdhCanOpenMap()) {
-                    TLRPC.GeoPoint point = messageObject.messageOwner.media.geo;
+                    TLGen_GeoPoint point = messageObject.messageOwner.media.geo;
                     NabdhOpenMapActivity fragment = new NabdhOpenMapActivity(point.lat, point._long);
                     fragment.setCurrentAccount(currentAccount);
                     presentFragment(fragment);
@@ -77,8 +77,8 @@ replace(location, anchor, """    private boolean nabdhCanOpenMap() {
                 || getContext() == null || messageObject.messageOwner.media == null
                 || org.telegram.ui.Components.NabdhChatLock.isLocked(getContext(), currentAccount,
                         messageObject.getDialogId())) return false;
-        TLRPC.GeoPoint point = messageObject.messageOwner.media.geo;
-        return point != null && !(point instanceof TLRPC.TL_geoPointEmpty)
+        TLGen_GeoPoint point = messageObject.messageOwner.media.geo;
+        return point != null && !(point instanceof TLGen_GeoPoint_geoPointEmpty)
                 && Math.abs(point.lat) <= 85.051129 && Math.abs(point._long) <= 180;
     }
 

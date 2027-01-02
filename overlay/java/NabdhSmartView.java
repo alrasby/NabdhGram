@@ -20,7 +20,10 @@ import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.R;
 import org.telegram.messenger.SendMessagesHelper;
 import org.telegram.tgnet.ConnectionsManager;
-import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.TLGen_Chat;
+import org.telegram.tlgen.TLGen_Dialog;
+import org.telegram.tlgen.TLGen_User;
+import org.telegram.tlgen.TLGen_UserFull;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BottomSheet;
 import org.telegram.ui.ActionBar.Theme;
@@ -89,8 +92,8 @@ public final class NabdhSmartView {
         MessagesController controller = MessagesController.getInstance(account);
         var peer = controller.getUserOrChat(dialogId);
         AvatarDrawable avatar = new AvatarDrawable();
-        if (peer instanceof TLRPC.User user) avatar.setInfo(account, user);
-        else if (peer instanceof TLRPC.Chat chat) avatar.setInfo(account, chat);
+        if (peer instanceof TLGen_User user) avatar.setInfo(account, user);
+        else if (peer instanceof TLGen_Chat chat) avatar.setInfo(account, chat);
         if (peer != null) image.setForUserOrChat(peer, avatar);
         heading.addView(image, new LinearLayout.LayoutParams(dp(44), dp(44)));
         LinearLayout title = column();
@@ -101,7 +104,7 @@ public final class NabdhSmartView {
         name.setSingleLine(true);
         name.setEllipsize(TextUtils.TruncateAt.END);
         title.addView(name);
-        TLRPC.Dialog dialog = controller.dialogs_dict.get(dialogId);
+        TLGen_Dialog dialog = controller.dialogs_dict.get(dialogId);
         int unread = dialog == null ? 0 : dialog.unread_count;
         title.addView(text(unread > 0 ? LocaleController.formatPluralString("NewMessages", unread)
                 : label(R.string.NabdhSmartViewTitle), 13, Theme.key_dialogTextGray));
@@ -144,10 +147,10 @@ public final class NabdhSmartView {
         if (controller.isForum(dialogId) || controller.isMonoForum(dialogId)
                 || controller.getSendPaidMessagesStars(dialogId) > 0) return false;
         if (dialogId > 0) {
-            TLRPC.User user = controller.getUser(dialogId);
+            TLGen_User user = controller.getUser(dialogId);
             return user != null && !user.deleted;
         }
-        TLRPC.Chat chat = controller.getChat(-dialogId);
+        TLGen_Chat chat = controller.getChat(-dialogId);
         return chat != null && !ChatObject.isNotInChat(chat) && ChatObject.canSendMessages(chat)
                 && (!ChatObject.isChannel(chat) || chat.megagroup || ChatObject.canPost(chat));
     }
@@ -158,8 +161,8 @@ public final class NabdhSmartView {
         if (controller.blockePeers.indexOfKey(dialogId) >= 0) return false;
         if (dialogId < 0) return ChatObject.canSendPlain(controller.getChat(-dialogId));
 
-        TLRPC.User user = controller.getUser(dialogId);
-        TLRPC.UserFull full = controller.getUserFull(dialogId);
+        TLGen_User user = controller.getUser(dialogId);
+        TLGen_UserFull full = controller.getUserFull(dialogId);
         return dialogId == parent.getUserConfig().getClientUserId() || parent.getUserConfig().isPremium()
                 || (!user.contact_require_premium && (full == null || !full.contact_require_premium));
     }

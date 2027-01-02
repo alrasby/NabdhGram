@@ -25,7 +25,8 @@ import org.telegram.messenger.SendMessagesHelper;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.LocaleController;
 import org.telegram.tgnet.ConnectionsManager;
-import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.TLGen_Contact;
+import org.telegram.tlgen.TLGen_User;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.NabdhToolUi;
 
@@ -191,12 +192,12 @@ public final class NabdhMessageSchedulerActivity extends Activity {
     private void reloadContacts() {
         ArrayList<ContactChoice> choices = new ArrayList<>();
         MessagesController controller = MessagesController.getInstance(account);
-        ArrayList<TLRPC.TL_contact> telegramContacts = ContactsController.getInstance(account).contacts;
+        ArrayList<TLGen_Contact> telegramContacts = ContactsController.getInstance(account).contacts;
         if (telegramContacts != null) {
-            for (TLRPC.TL_contact entry : new ArrayList<>(telegramContacts)) {
+            for (TLGen_Contact entry : new ArrayList<>(telegramContacts)) {
                 if (entry == null || entry.user_id <= 0
                         || entry.user_id == UserConfig.getInstance(account).getClientUserId()) continue;
-                TLRPC.User user = controller.getUser(entry.user_id);
+                TLGen_User user = controller.getUser(entry.user_id);
                 if (user == null || user.deleted) continue;
                 String first = user.first_name == null ? "" : user.first_name;
                 String last = user.last_name == null ? "" : user.last_name;
@@ -393,7 +394,7 @@ public final class NabdhMessageSchedulerActivity extends Activity {
                     MessagesController controller = MessagesController.getInstance(account);
                     // Validate all recipients before sending any request.
                     for (ContactChoice choice : recipients) {
-                        TLRPC.User user = controller.getUser(choice.id);
+                        TLGen_User user = controller.getUser(choice.id);
                         if (user == null || user.deleted) {
                             notifyUser(local("A contact is unavailable; reload contacts",
                                     "إحدى جهات الاتصال غير متاحة؛ حدّث القائمة"));

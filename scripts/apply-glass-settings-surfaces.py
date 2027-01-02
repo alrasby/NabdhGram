@@ -718,7 +718,7 @@ new_scrim = """.setRoundRadius(
                                 && org.telegram.ui.Components.NabdhGlassRowDecoration.isGlassCard(view)
                                 ? org.telegram.ui.Components.NabdhGlassRowDecoration.newProfileScrim()
                                 : listView.getClipBackground(view))"""
-if profile_src.count(old_scrim) != 3:
+if profile_src.count(old_scrim) != 4:
     raise SystemExit("Profile selection scrim anchors changed")
 profile_src = profile_src.replace(old_scrim, new_scrim)
 profile_path.write_text(profile_src, encoding="utf-8")

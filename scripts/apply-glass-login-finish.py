@@ -149,7 +149,7 @@ s = s.replace(firebase_original, firebase_compatible, 1)
 # Non-sensitive route diagnostic: records only Telegram TL code type, available
 # fallback type and numeric RPC status. Does NOT log phone, code, hash, api hash,
 # SMS contents, account ID, passwords or authorization tokens.
-route_anchor = "        if (res.type instanceof TLRPC.TL_auth_sentCodeTypeFirebaseSms && !res.type.verifiedFirebase && !isRequestingFirebaseSms) {"
+route_anchor = "        if (res.type instanceof TLGen_auth_SentCodeType_sentCodeTypeFirebaseSms && !res.type.verifiedFirebase && !isRequestingFirebaseSms) {"
 route_trace = """        if (BuildVars.LOGS_ENABLED) {
             FileLog.d("NabdhGram auth delivery type="
                     + (res.type == null ? "none" : res.type.getClass().getSimpleName())
@@ -171,8 +171,8 @@ request_trace = """            final long nabdhSendCodeStartedMs = android.os.Sy
                             + " connection_state=" + getConnectionsManager().getConnectionState());
                 }"""
 # The same callback syntax exists in other auth stages; target only the
-# phone entry request after TL_auth_sendCode, never the other requests.
-phone_send_anchor = "TLRPC.TL_auth_sendCode sendCode = new TLRPC.TL_auth_sendCode();"
+# phone entry request after TLMethod_auth_sendCode, never the other requests.
+phone_send_anchor = "TLMethod_auth_sendCode sendCode = new TLMethod_auth_sendCode();"
 if s.count(phone_send_anchor) != 1:
     raise SystemExit("Phone auth_sendCode constructor changed")
 before_send, after_send = s.split(phone_send_anchor, 1)
@@ -269,14 +269,14 @@ s = replace_once(s,
 s = replace_once(s,
     """                ConnectionsManager.getInstance(currentAccount).cleanup(false);
 
-                TLRPC.TL_auth_sendCode sendCode = new TLRPC.TL_auth_sendCode();""",
+                TLMethod_auth_sendCode sendCode = new TLMethod_auth_sendCode();""",
     """                ConnectionsManager.getInstance(currentAccount).cleanup(false);
                 // Wake the original native MTProto transport after reset.
                 if (ApplicationLoader.isNetworkOnline()) {
                     ConnectionsManager.getInstance(currentAccount).resumeNetworkMaybe();
                 }
 
-                TLRPC.TL_auth_sendCode sendCode = new TLRPC.TL_auth_sendCode();""",
+                TLMethod_auth_sendCode sendCode = new TLMethod_auth_sendCode();""",
     "MTProto resume after login state cleanup")
 
 
@@ -304,8 +304,8 @@ auth_trace = """                    final long nabdhSignInStartedMs = android.os
                                     + " result=" + (error == null ? "accepted" : "error_code_" + error.code));
                         }"""
 # The same callback shape appears in another authorization route.
-# Instrument only the SMS/Telegram-code TL_auth_signIn branch, not other flows.
-sign_in_anchor = "                    TLRPC.TL_auth_signIn req = new TLRPC.TL_auth_signIn();"
+# Instrument only the SMS/Telegram-code TLMethod_auth_signIn branch, not other flows.
+sign_in_anchor = "                    TLMethod_auth_signIn req = new TLMethod_auth_signIn();"
 if s.count(sign_in_anchor) != 1:
     raise SystemExit("Telegram SMS auth sign-in branch changed")
 sign_in_before, sign_in_after = s.split(sign_in_anchor, 1)
@@ -316,9 +316,9 @@ s = sign_in_before + sign_in_anchor + sign_in_after
 
 # Measure post-auth local initialization separately from the server RPC.
 # Only duration and connection state are logged, never identity or tokens.
-post_auth = """    private void onAuthSuccess(TLRPC.TL_auth_authorization res, boolean afterSignup) {
+post_auth = """    private void onAuthSuccess(TLGen_auth_Authorization_authorization res, boolean afterSignup) {
         MessagesController.getInstance(currentAccount).cleanup();"""
-post_auth_instrumented = """    private void onAuthSuccess(TLRPC.TL_auth_authorization res, boolean afterSignup) {
+post_auth_instrumented = """    private void onAuthSuccess(TLGen_auth_Authorization_authorization res, boolean afterSignup) {
         final long nabdhLocalAuthStarted = android.os.SystemClock.elapsedRealtime();
         MessagesController.getInstance(currentAccount).cleanup();"""
 s = replace_once(s, post_auth, post_auth_instrumented, "post-auth initialization start")

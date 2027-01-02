@@ -174,6 +174,9 @@ def main():
         old = (indent + "stringBuilder.append(session.app_name);\n"
                + indent + 'stringBuilder.append(" ").append(session.app_version);')
         new = textwrap.indent(textwrap.dedent(session_label), indent).rstrip()
+        if relative == "Cells/SessionCell.java":
+            old = old.replace("stringBuilder", "detail")
+            new = new.replace("stringBuilder", "detail")
         if src.count(old) != 1:
             raise SystemExit(f"{relative}: native app_name+app_version display anchor changed")
         target.write_text(src.replace(old, new, 1), encoding="utf-8")

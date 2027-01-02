@@ -32,6 +32,10 @@ import org.telegram.messenger.R;
 import org.telegram.messenger.TranslateController;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.TLGen_InputPeer;
+import org.telegram.tlgen.TLGen_InputPeer_inputPeerEmpty;
+import org.telegram.tlgen.TLGen_messages_TranslatedText;
+import org.telegram.tlgen.TLMethod_messages_translateText;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.Cells.ChatMessageCell;
 import org.telegram.ui.Components.NabdhChatLock;
@@ -675,12 +679,12 @@ final class NabdhChatReadingTranslation {
             return;
         }
         int account = chat.getCurrentAccount();
-        TLRPC.InputPeer peer = MessagesController.getInstance(account).getInputPeer(chat.getDialogId());
-        if (peer == null || peer instanceof TLRPC.TL_inputPeerEmpty) {
+        TLGen_InputPeer peer = MessagesController.getInstance(account).getInputPeer(chat.getDialogId());
+        if (peer == null || peer instanceof TLGen_InputPeer_inputPeerEmpty) {
             finish();
             return;
         }
-        TLRPC.TL_messages_translateText req = new TLRPC.TL_messages_translateText();
+        TLMethod_messages_translateText req = new TLMethod_messages_translateText();
         req.flags = 1;
         req.peer = peer;
         req.id.addAll(originals.keySet());
@@ -693,7 +697,7 @@ final class NabdhChatReadingTranslation {
                     boolean mayApply = running(token);
                     finish();
                     if (!mayApply) return;
-                    if (!(response instanceof TLRPC.TL_messages_translateResult result)
+                    if (!(response instanceof TLGen_messages_TranslatedText result)
                             || result.result.size() != originals.size()) {
                         followScroll = false;
                         chat.nabdhUpdateReadingShortcut();
@@ -762,12 +766,12 @@ final class NabdhChatReadingTranslation {
             return true;
         }
         int account = chat.getCurrentAccount();
-        TLRPC.InputPeer peer = MessagesController.getInstance(account).getInputPeer(chat.getDialogId());
-        if (peer == null || peer instanceof TLRPC.TL_inputPeerEmpty) return false;
+        TLGen_InputPeer peer = MessagesController.getInstance(account).getInputPeer(chat.getDialogId());
+        if (peer == null || peer instanceof TLGen_InputPeer_inputPeerEmpty) return false;
         cancelSingle();
         int token = singleGeneration;
         String original = item.messageOwner.message;
-        TLRPC.TL_messages_translateText request = new TLRPC.TL_messages_translateText();
+        TLMethod_messages_translateText request = new TLMethod_messages_translateText();
         request.flags = 1;
         request.peer = peer;
         request.id.add(messageId);
@@ -778,7 +782,7 @@ final class NabdhChatReadingTranslation {
                     singleRequestId = 0;
                     if (!chooserVisible() || onDeviceSelected() || !chatProviderAvailable() || !eligible(item)
                             || !TextUtils.equals(original, item.messageOwner.message)) return;
-                    if (response instanceof TLRPC.TL_messages_translateResult result
+                    if (response instanceof TLGen_messages_TranslatedText result
                             && result.result.size() == 1 && result.result.get(0) != null
                             && !TextUtils.isEmpty(result.result.get(0).text)) {
                         rememberAttempt(messageId, original);

@@ -423,7 +423,7 @@ public final class DialogCellProbe extends Instrumentation {
             boolean video = "TYPE_VIDEO".equals(kind);
             boolean isCaption = video || "TYPE_PHOTO".equals(kind);
             Object message = newTl(loader, "TL_message");
-            Object peer = newTl(loader, "TL_peerChannel");
+            Object peer = loader.loadClass("org.telegram.tlgen.TLGen_Peer_peerChannel").getConstructor().newInstance();
             peer.getClass().getField("channel_id").setLong(peer, 123L);
             messageType.getField("peer_id").set(message, peer);
             messageType.getField("id").setInt(message, 42);
@@ -1568,7 +1568,7 @@ public final class DialogCellProbe extends Instrumentation {
         Class<?> configType = loader.loadClass("org.telegram.messenger.UserConfig");
         int account = configType.getField("selectedAccount").getInt(null);
         Object controller = controllerType.getMethod("getInstance", int.class).invoke(null, account);
-        Object dialog = loader.loadClass("org.telegram.tgnet.TLRPC$TL_dialog")
+        Object dialog = loader.loadClass("org.telegram.tlgen.TLGen_Dialog_dialog")
                 .getConstructor().newInstance();
         long id = (Long) loader.loadClass("org.telegram.messenger.DialogObject")
                 .getMethod("makeEncryptedDialogId", long.class).invoke(null, 42L);
@@ -1590,7 +1590,7 @@ public final class DialogCellProbe extends Instrumentation {
             if (!Integer.valueOf(0).equals(move.invoke(controller, 777000L, 1, -1, 0L))) {
                 throw new AssertionError("Telegram service dialog accepted for archive");
             }
-            Class<?> peer = loader.loadClass("org.telegram.tgnet.TLRPC$InputPeer");
+            Class<?> peer = loader.loadClass("org.telegram.tlgen.TLGen_InputPeer");
             Method pin = controllerType.getMethod("pinDialog",
                     long.class, boolean.class, peer, long.class);
             Field pinned = dialog.getClass().getField("pinned");
