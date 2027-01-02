@@ -14,7 +14,14 @@ def check(root):
     auth = ui.read_text(encoding="utf-8")
     c = conn.read_text(encoding="utf-8")
     n = event.read_text(encoding="utf-8")
+    qr_password = auth.partition("private void nabdhQrStartPassword() {")[2].partition("\n    }")[0]
     checks = {
+        "QR 2FA uses generated Telegram password types": (
+            "TLMethod_account_getPassword passwordRequest = new TLMethod_account_getPassword();" in qr_password
+            and "response instanceof TLGen_account_Password" in qr_password
+            and "TwoStepVerificationActivity.canHandleCurrentPassword(password, true)" in qr_password
+            and "TL_account." not in qr_password
+        ),
         "Telegram QR signal is named and unique": n.count("public static final int nabdhQrTokenAccepted = totalEvents++;") == 1,
         "Short server update detection": "message instanceof TLGen_Updates_updateShort" in c
             and "TLGen_Update_updateLoginToken" in c,

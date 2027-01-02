@@ -333,12 +333,12 @@ fields = """
         if (nabdhQrDialog == null || !nabdhQrDialog.isShowing()) return;
         final AlertDialog current = nabdhQrDialog;
         current.dismiss();
-        TL_account.getPassword passwordRequest = new TL_account.getPassword();
+        TLMethod_account_getPassword passwordRequest = new TLMethod_account_getPassword();
         getConnectionsManager().sendRequest(passwordRequest,
                 (response, error) -> AndroidUtilities.runOnUIThread(() -> {
                     if (getParentActivity() == null) return;
-                    if (error == null && response instanceof TL_account.Password) {
-                        TL_account.Password password = (TL_account.Password) response;
+                    if (error == null && response instanceof TLGen_account_Password) {
+                        TLGen_account_Password password = (TLGen_account_Password) response;
                         if (!TwoStepVerificationActivity.canHandleCurrentPassword(password, true)) {
                             AlertsCreator.showUpdateAppAlert(getParentActivity(),
                                     getString(R.string.UpdateAppAlert), true);
