@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Minimal security hardening for pinned Telegram 13.2.2 / NabdhGram.
+"""Minimal security hardening for pinned Telegram 13.5.0 / NabdhGram.
 
 Does not intercept messages, contacts, WebView traffic or Telegram VoIP.
 Protects internal services and media notification PendingIntents; removes
@@ -31,8 +31,8 @@ source = once(source,
     '"Could not open Opus audio (errno %d)", err[1]',
     "omit audio path from file-open errors")
 source = once(source,
-    '"op_open_memory %s (%ld B): %d (errno %d)", path, file_len, error, err[1]',
-    '"Could not decode Opus audio: %d (errno %d)", error, err[1]',
+    '"op_open_memory %s (%ld B): %d (errno %d)", path, file_len, err[0], err[1]',
+    '"Could not decode Opus audio: %d (errno %d)", err[0], err[1]',
     "omit audio path from decoder errors")
 dictation.write_text(source, encoding="utf-8")
 
@@ -72,11 +72,12 @@ for name in ("android.permission.INSTALL_SHORTCUT",
 # The SMS Retriever broadcast is exported for Google Play Services, but
 # only an authenticated sender holding Google's signature permission may
 # provide an OTP. This is a RECEIVER permission, not a new app permission.
-m = once(m,
-         'android:name=".SmsReceiver"\n            android:exported="true">',
+# Telegram 13.5 already enforces this permission. Fail if it regresses.
+sms_receiver = (
          'android:name=".SmsReceiver"\n            android:exported="true"\n'
-         '            android:permission="com.google.android.gms.auth.api.phone.permission.SEND">',
-         "Google Play Services SMS Retriever sender authentication")
+         '            android:permission="com.google.android.gms.auth.api.phone.permission.SEND">')
+if m.count(sms_receiver) != 1:
+    raise SystemExit("FAIL security Google Play Services SMS Retriever sender authentication")
 # Only internal, explicitly started Telegram services with NO intent-filters.
 # Account/contacts sync, telecom, browser browsing and FCM remain exported.
 internal_services = (

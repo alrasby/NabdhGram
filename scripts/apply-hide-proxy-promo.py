@@ -34,14 +34,14 @@ helper = """    // Telegram itself manages promotional MTProxy peers and exposes
                 .getBoolean("hide_proxy_sponsors", true)) return;
         MessagesController controller = getMessagesController();
         if (controller.promoDialogType != MessagesController.PROMO_TYPE_PROXY) return;
-        java.util.ArrayList<TLRPC.Dialog> visible =
+        java.util.ArrayList<TLGen_Dialog> visible =
                 getDialogsArray(currentAccount, DIALOGS_TYPE_DEFAULT, 0, false);
         if (visible == null) return;
         // MTProxy promotion can move below pinned and archived rows.
         // Search every loaded row, never only the first five; only Telegram's
         // own promo flag qualifies. A user-pinned chat does not.
         for (int i = 0; i < visible.size(); ++i) {
-            TLRPC.Dialog candidate = visible.get(i);
+            TLGen_Dialog candidate = visible.get(i);
             if (candidate != null && controller.isPromoDialog(candidate.id, false)) {
                 // Telegram may reintroduce the same sponsor after reconnect.
                 // Re-attempt its native dismissal on reload and app resume,

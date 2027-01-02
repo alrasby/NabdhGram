@@ -46,8 +46,8 @@ addition = r'''
                         int lastPinned = -1;
                         for (int i = 0; i < count; i++) {
                             Object item = viewPage.dialogsAdapter.getItem(i);
-                            if (!(item instanceof TLRPC.Dialog)) continue;
-                            TLRPC.Dialog dialog = (TLRPC.Dialog) item;
+                            if (!(item instanceof TLGen_Dialog)) continue;
+                            TLGen_Dialog dialog = (TLGen_Dialog) item;
                             if (dialog.isFolder) continue; // archive has its own native row
                             if (dialog.pinned) {
                                 if (firstPinned < 0) firstPinned = i;
@@ -57,9 +57,9 @@ addition = r'''
                         if (lastPinned >= 0) {
                             for (int i = lastPinned + 1; i < count; i++) {
                                 Object item = viewPage.dialogsAdapter.getItem(i);
-                                if (item instanceof TLRPC.Dialog
-                                        && !((TLRPC.Dialog) item).isFolder
-                                        && !((TLRPC.Dialog) item).pinned) {
+                                if (item instanceof TLGen_Dialog
+                                        && !((TLGen_Dialog) item).isFolder
+                                        && !((TLGen_Dialog) item).pinned) {
                                     firstOther = i;
                                     break;
                                 }
@@ -70,7 +70,7 @@ addition = r'''
                     private int sectionAt(int position) {
                         if (position == RecyclerView.NO_POSITION || position < 0) return 0;
                         Object row = viewPage.dialogsAdapter.getItem(position);
-                        if (!(row instanceof TLRPC.Dialog) || ((TLRPC.Dialog) row).isFolder) return 0;
+                        if (!(row instanceof TLGen_Dialog) || ((TLGen_Dialog) row).isFolder) return 0;
                         updateSections();
                         // Exactly one label for the first pinned row, and one
                         // after the last pinned row. No per-group repetitions.

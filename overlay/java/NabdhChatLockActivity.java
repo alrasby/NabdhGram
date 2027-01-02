@@ -13,7 +13,9 @@ import android.widget.Toast;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.DialogObject;
-import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.TLGen_Chat;
+import org.telegram.tlgen.TLGen_Dialog;
+import org.telegram.tlgen.TLGen_User;
 import org.telegram.ui.Components.NabdhChatLock;
 
 /** Explicit PIN setup and per-conversation opt-in. No chat messages read. */
@@ -155,15 +157,15 @@ public final class NabdhChatLockActivity extends Activity {
         }
         int shown = 0;
         for (int i = 0; i < controller.dialogs_dict.size() && shown < 200; i++) {
-            TLRPC.Dialog dialog = controller.dialogs_dict.valueAt(i);
+            TLGen_Dialog dialog = controller.dialogs_dict.valueAt(i);
             if (dialog == null || dialog.id == 0 ||
                     DialogObject.isEncryptedDialog(dialog.id)) continue;
             String title = null;
             if (dialog.id < 0) {
-                TLRPC.Chat chat = controller.getChat(-dialog.id);
+                TLGen_Chat chat = controller.getChat(-dialog.id);
                 if (chat != null) title = chat.title;
             } else {
-                TLRPC.User person = controller.getUser(dialog.id);
+                TLGen_User person = controller.getUser(dialog.id);
                 if (person != null) {
                     String first = person.first_name == null ? "" : person.first_name;
                     String last = person.last_name == null ? "" : person.last_name;

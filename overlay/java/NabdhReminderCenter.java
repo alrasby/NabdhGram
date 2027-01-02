@@ -18,7 +18,8 @@ import org.telegram.messenger.DialogObject;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.R;
 import org.telegram.messenger.UserObject;
-import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.TLGen_Chat;
+import org.telegram.tlgen.TLGen_User;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.NabdhStrings;
@@ -77,10 +78,10 @@ public final class NabdhReminderCenter {
 
     private static String chatLabel(BaseFragment page, long id) {
         if (id > 0 && !DialogObject.isEncryptedDialog(id)) {
-            TLRPC.User user = page.getMessagesController().getUser(id);
+            TLGen_User user = page.getMessagesController().getUser(id);
             if (user != null) return UserObject.getUserName(user);
         } else if (id < 0) {
-            TLRPC.Chat chat = page.getMessagesController().getChat(-id);
+            TLGen_Chat chat = page.getMessagesController().getChat(-id);
             if (chat != null) return chat.title;
         }
         return text(page, R.string.NabdhV1MessageReminderTitle);

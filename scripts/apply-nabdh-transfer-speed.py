@@ -121,8 +121,14 @@ edit(native / "DownloadRequestBudget.h",
         const uint32_t window = small ? limit : ultra ? 2 * limit + limit / 2 : fast ? limit + limit / 2 : limit;""")
 edit(native / "DownloadRequestBudget.h", "if (bytes > limit || current > limit - bytes)",
      "if (bytes > window || current > window - bytes)")
+# 13.5 moved scheduling to the engine and stopped retaining the slow flag.
+# Keep it on the same queue as networkAvailable so queued boosts also stop.
+edit(native / "ConnectionsManager.h", "    bool networkAvailable = true;",
+     "    bool networkAvailable = true;\n    bool networkSlow = false;")
+edit(native / "ConnectionsManager.cpp", "        engineNetworkChanged(value, type);",
+     "        networkSlow = slow;\n        engineNetworkChanged(value, type);")
 anchor = "                    if (!downloadBudget.acquire(datacenterId, (request->requestFlags & RequestFlagSmallDownload) != 0, bytes)) {"
-edit(native / "ConnectionsManager.cpp", anchor, """                    const bool fast = !networkSlow && (request->requestFlags & RequestFlagNabdhDownloadFast) != 0;
+edit(native / "ConnectionsManagerEngine.cpp", anchor, """                    const bool fast = !networkSlow && (request->requestFlags & RequestFlagNabdhDownloadFast) != 0;
                     const bool ultra = !networkSlow && (request->requestFlags & RequestFlagNabdhDownloadUltra) != 0;
                     if (!downloadBudget.acquire(datacenterId, (request->requestFlags & RequestFlagSmallDownload) != 0,
                                                 bytes, fast, ultra)) {""")

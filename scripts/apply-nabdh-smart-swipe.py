@@ -68,7 +68,7 @@ palette = """
 
     private void nabdhRunSmartAction(long dialogId, int action) {
         if (getParentActivity() == null || actionBar.isActionModeShowed()) return;
-        TLRPC.Dialog dialog = getMessagesController().dialogs_dict.get(dialogId);
+        TLGen_Dialog dialog = getMessagesController().dialogs_dict.get(dialogId);
         if (dialog == null || DialogObject.isFolderDialogId(dialogId)
                 || getMessagesController().isPromoDialog(dialogId, false)) return;
         if (action == 0) {
@@ -106,7 +106,7 @@ palette = """
             final int previousPin = dialog.pinnedNum;
             final int result = getMessagesController().addDialogToFolder(
                     dialogId, targetFolder, -1, 0);
-            final TLRPC.Dialog updated = getMessagesController().dialogs_dict.get(dialogId);
+            final TLGen_Dialog updated = getMessagesController().dialogs_dict.get(dialogId);
             if (result == 0 || updated == null || updated.folder_id != targetFolder) {
                 android.widget.Toast.makeText(getParentActivity(),
                         rtl ? "لم تنتقل المحادثة" : "Chat was not moved",
@@ -150,7 +150,7 @@ palette = """
 
             @Override public boolean configure(DialogCell row, DialogCell.NabdhSmartAction callback) {
                 long id = row.getDialogId();
-                TLRPC.Dialog dialog = getMessagesController().dialogs_dict.get(id);
+                TLGen_Dialog dialog = getMessagesController().dialogs_dict.get(id);
                 if (dialog == null) return false;
                 row.nabdhSetSmartSwipeActions(callback, getMessagesController().isDialogMuted(id, 0),
                         isDialogPinned(dialog), dialog.folder_id != 0);

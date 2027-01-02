@@ -24,6 +24,10 @@ import org.telegram.messenger.R;
 import org.telegram.messenger.UserObject;
 import org.telegram.tgnet.NativeByteBuffer;
 import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.TLGen_Chat;
+import org.telegram.tlgen.TLGen_Dialog;
+import org.telegram.tlgen.TLGen_Dialog_dialog;
+import org.telegram.tlgen.TLGen_User;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.NabdhStrings;
@@ -235,11 +239,11 @@ public final class NabdhMessageTools {
         List<String> summaries = new ArrayList<>();
         List<Long> sources = new ArrayList<>();
         List<Boolean> forums = new ArrayList<>();
-        List<TLRPC.Dialog> dialogs = controller.getAllDialogs();
+        List<TLGen_Dialog> dialogs = controller.getAllDialogs();
         for (int i = 0; i < Math.min(dialogs.size(), MAX_SCAN)
                 && summaries.size() < MAX_DIGEST_DIALOGS; i++) {
-            TLRPC.Dialog dialog = dialogs.get(i);
-            if (!(dialog instanceof TLRPC.TL_dialog)) continue;
+            TLGen_Dialog dialog = dialogs.get(i);
+            if (!(dialog instanceof TLGen_Dialog_dialog)) continue;
             boolean forum = controller.isForum(dialog.id);
             if (dialog.id > 0 && forum) continue;
             int unread = dialog.unread_count;
@@ -247,11 +251,11 @@ public final class NabdhMessageTools {
             if (unread <= 0 || !canAccess(fragment, dialog.id)) continue;
             String title;
             if (dialog.id > 0) {
-                TLRPC.User user = controller.getUser(dialog.id);
+                TLGen_User user = controller.getUser(dialog.id);
                 if (user == null) continue;
                 title = UserObject.getUserName(user);
             } else {
-                TLRPC.Chat chat = controller.getChat(-dialog.id);
+                TLGen_Chat chat = controller.getChat(-dialog.id);
                 if (chat == null) continue;
                 title = chat.title;
             }

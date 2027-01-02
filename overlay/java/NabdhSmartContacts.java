@@ -18,7 +18,8 @@ import org.telegram.messenger.R;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.UserObject;
 import org.telegram.messenger.Utilities;
-import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.TLGen_Contact;
+import org.telegram.tlgen.TLGen_User;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.Theme;
@@ -112,8 +113,8 @@ final class NabdhSmartContacts {
         Context app = page.getContext().getApplicationContext();
         MessagesController messages = MessagesController.getInstance(account);
         ArrayList<Entry> contacts = new ArrayList<>();
-        for (TLRPC.TL_contact contact : ContactsController.getInstance(account).contacts) {
-            TLRPC.User user = messages.getUser(contact.user_id);
+        for (TLGen_Contact contact : ContactsController.getInstance(account).contacts) {
+            TLGen_User user = messages.getUser(contact.user_id);
             if (user != null) contacts.add(new Entry(user.id, UserObject.getUserName(user), "", "", false));
         }
         Utilities.searchQueue.postRunnable(() -> {
@@ -165,7 +166,7 @@ final class NabdhSmartContacts {
         if (page.getParentActivity() == null || peer <= 0) return;
         int account = page.getCurrentAccount();
         long owner = UserConfig.getInstance(account).getClientUserId();
-        TLRPC.User user = MessagesController.getInstance(account).getUser(peer);
+        TLGen_User user = MessagesController.getInstance(account).getUser(peer);
         if (user == null || owner == 0 || !ContactsController.getInstance(account).isContact(peer)) return;
         Context app = page.getContext().getApplicationContext();
         String name = UserObject.getUserName(user);

@@ -90,7 +90,7 @@ source = replace_once(source, anchor, """            case NABDH_FORWARD_PRO: {
                         ChatObject.isChannel(currentChat), null, null, false, false,
                         false, null, getResourceProvider()) {
                     @Override
-                    protected void onSend(LongSparseArray<TLRPC.Dialog> recipients, int count,
+                    protected void onSend(LongSparseArray<TLGen_Dialog> recipients, int count,
                                           TLRPC.TL_forumTopic topic, boolean showToast) {
                         createUndoView();
                         if (undoView == null || !showToast) return;

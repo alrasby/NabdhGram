@@ -16,13 +16,13 @@ def check(root):
     n = event.read_text(encoding="utf-8")
     checks = {
         "Telegram QR signal is named and unique": n.count("public static final int nabdhQrTokenAccepted = totalEvents++;") == 1,
-        "Short server update detection": "message instanceof TLRPC.TL_updateShort" in c
-            and "TL_update.TL_updateLoginToken" in c,
-        "Batch server update detection": "message instanceof TLRPC.TL_updates" in c
-            and "message instanceof TLRPC.TL_updatesCombined" in c,
+        "Short server update detection": "message instanceof TLGen_Updates_updateShort" in c
+            and "TLGen_Update_updateLoginToken" in c,
+        "Batch server update detection": "message instanceof TLGen_Updates_updates" in c
+            and "message instanceof TLGen_Updates_updatesCombined" in c,
         "Unauth update delivered without destroying original processor":
             "postNotificationName(NotificationCenter.nabdhQrTokenAccepted)" in c
-            and "getMessagesController().processUpdates((TLRPC.Updates) message, false)" in c,
+            and "getMessagesController().processUpdates((TLGen_Updates) message, false)" in c,
         "QR observer registered": "addWeakObserver(this, NotificationCenter.nabdhQrTokenAccepted)" in auth,
         "QR observer removed": "removeObserver(this, NotificationCenter.nabdhQrTokenAccepted)" in auth,
         "QR accepted update handled": "id == NotificationCenter.nabdhQrTokenAccepted && account == currentAccount" in auth
@@ -34,9 +34,9 @@ def check(root):
             "if (nabdhQrApprovalPending && error == null" in auth
             and "nabdhQrApprovalPending = false;" in auth,
         "Existing QR success and 2FA retained":
-            "TL_auth_loginTokenSuccess" in auth
+            "TLGen_auth_LoginToken_loginTokenSuccess" in auth
             and "SESSION_PASSWORD_NEEDED" in auth
-            and "TL_auth_importLoginToken" in auth,
+            and "TLMethod_auth_importLoginToken" in auth,
         "No auth secrets logged": "FileLog.d(url)" not in auth and "FileLog.d(token.token)" not in auth,
     }
     for label, ok in checks.items():

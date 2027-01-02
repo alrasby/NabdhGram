@@ -1,5 +1,10 @@
 # Project state — 2026-11-30
 
+## Telegram Android 13.5.0 source upgrade
+
+- Pin official DrKLO/Telegram 6121048fa20114a8a44534ffad0758a5587be63d (7494). Direct APK 74949 and Play bundle 74951 are candidate codes. Keep 74369 as the signed upgrade baseline and certificate reference.
+- Migrate overlays to the generated Telegram types, native transfer engine and profile rendering. Retain SMS sender authentication and redacted audio diagnostics. Android validation must use this tree. No new signed release or device acceptance is recorded here.
+
 ## Signing continuity — 74369
 
 - Every Release must pass .github/VerifyReleaseKey.java before compilation. The certificate pin comes from release-checksums/74369.json (run 52447264777) and stays fixed across baseline upgrades. APK and AAB verification still checks the validated digest after compilation.

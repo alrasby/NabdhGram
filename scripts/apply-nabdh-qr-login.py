@@ -219,7 +219,7 @@ fields = """
         getConnectionsManager().resumeNetworkMaybe();
         nabdhWatchQrRequest(generation);
 
-        TLRPC.TL_auth_exportLoginToken request = new TLRPC.TL_auth_exportLoginToken();
+        TLMethod_auth_exportLoginToken request = new TLMethod_auth_exportLoginToken();
         request.api_id = BuildVars.APP_ID;
         request.api_hash = BuildVars.APP_HASH;
         for (int account = 0; account < UserConfig.MAX_ACCOUNT_COUNT; account++) {
@@ -240,7 +240,7 @@ fields = """
                     nabdhQrWaiting = false;
                     nabdhSetQrLoading(false);
                     if (nabdhQrApprovalPending && error == null
-                            && response instanceof TLRPC.TL_auth_loginToken) {
+                            && response instanceof TLGen_auth_LoginToken_loginToken) {
                         // A scan arrived while the old request was pending;
                         // consume one approval signal before rendering.
                         nabdhQrApprovalPending = false;
@@ -255,8 +255,8 @@ fields = """
     private void nabdhProcessQrToken(TLObject response, TLRPC.TL_error error,
                                     int generation, int flags) {
         if (!nabdhQrActive(generation)) return;
-        if (response instanceof TLRPC.TL_auth_loginToken) {
-            TLRPC.TL_auth_loginToken token = (TLRPC.TL_auth_loginToken) response;
+        if (response instanceof TLGen_auth_LoginToken_loginToken) {
+            TLGen_auth_LoginToken_loginToken token = (TLGen_auth_LoginToken_loginToken) response;
             final String url = "tg://login?token=" + Base64.encodeToString(token.token,
                     Base64.URL_SAFE | Base64.NO_WRAP | Base64.NO_PADDING);
             try {
@@ -290,12 +290,12 @@ fields = """
                 if (nabdhQrActive(generation)) nabdhRequestQrToken();
             };
             AndroidUtilities.runOnUIThread(nabdhQrRefresh, refreshAfterMs);
-        } else if (response instanceof TLRPC.TL_auth_loginTokenMigrateTo) {
-            TLRPC.TL_auth_loginTokenMigrateTo migration =
-                    (TLRPC.TL_auth_loginTokenMigrateTo) response;
+        } else if (response instanceof TLGen_auth_LoginToken_loginTokenMigrateTo) {
+            TLGen_auth_LoginToken_loginTokenMigrateTo migration =
+                    (TLGen_auth_LoginToken_loginTokenMigrateTo) response;
             getConnectionsManager().setDefaultDatacenterId(migration.dc_id);
             nabdhQrWaiting = true;
-            TLRPC.TL_auth_importLoginToken importRequest = new TLRPC.TL_auth_importLoginToken();
+            TLMethod_auth_importLoginToken importRequest = new TLMethod_auth_importLoginToken();
             importRequest.token = migration.token;
             nabdhWatchQrRequest(generation);
             nabdhQrRequestId = getConnectionsManager().sendRequest(importRequest,
@@ -307,16 +307,16 @@ fields = """
                         nabdhSetQrLoading(false);
                         nabdhProcessQrToken(result, importError, generation, flags);
                     }), flags);
-        } else if (response instanceof TLRPC.TL_auth_loginTokenSuccess) {
-            TLRPC.auth_Authorization auth =
-                    ((TLRPC.TL_auth_loginTokenSuccess) response).authorization;
+        } else if (response instanceof TLGen_auth_LoginToken_loginTokenSuccess) {
+            TLGen_auth_Authorization auth =
+                    ((TLGen_auth_LoginToken_loginTokenSuccess) response).authorization;
             AlertDialog current = nabdhQrDialog;
             if (current != null) current.dismiss();
-            if (auth instanceof TLRPC.TL_auth_authorization) {
-                onAuthSuccess((TLRPC.TL_auth_authorization) auth);
-            } else if (auth instanceof TLRPC.TL_auth_authorizationSignUpRequired) {
-                TLRPC.TL_auth_authorizationSignUpRequired signup =
-                        (TLRPC.TL_auth_authorizationSignUpRequired) auth;
+            if (auth instanceof TLGen_auth_Authorization_authorization) {
+                onAuthSuccess((TLGen_auth_Authorization_authorization) auth);
+            } else if (auth instanceof TLGen_auth_Authorization_authorizationSignUpRequired) {
+                TLGen_auth_Authorization_authorizationSignUpRequired signup =
+                        (TLGen_auth_Authorization_authorizationSignUpRequired) auth;
                 if (signup.terms_of_service != null) currentTermsOfService = signup.terms_of_service;
                 setPage(VIEW_REGISTER, true, new Bundle(), false);
             }

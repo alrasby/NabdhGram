@@ -82,7 +82,7 @@ def inspect(path):
     if len(versions) != 1:
         raise SystemExit("Unexpected release version summary")
     play, direct = map(int, matches[1].groups())
-    if tuple(map(int, versions[0].groups())) != (74210 + direct, 74210 + play) or play <= direct:
+    if tuple(map(int, versions[0].groups())) != (74940 + direct, 74940 + play) or play <= direct:
         raise SystemExit("Inconsistent signed variant versions")
     edits = sorted([matches[1], versions[0]], key=lambda match: match.start(), reverse=True)
     for match in edits:
